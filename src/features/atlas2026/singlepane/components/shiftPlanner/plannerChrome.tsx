@@ -39,7 +39,7 @@ export function SpiralBinding() {
     if (!page) return
     const measure = () => {
       const slots = Math.floor(page.clientHeight / SPIRAL_TILE)
-      const count = Math.max(0, slots - 2)
+      const count = Math.max(0, slots - 3)
       setLayout({ count, inset: (page.clientHeight - count * SPIRAL_TILE) / 2 })
     }
     measure()

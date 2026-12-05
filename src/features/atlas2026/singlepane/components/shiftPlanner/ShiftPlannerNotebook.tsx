@@ -169,7 +169,19 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
     setDialog({ type: kind, slotId: active.id })
   }
 
+  const pageRef = React.useRef<HTMLDivElement>(null)
+  const [binderHeight, setBinderHeight] = React.useState<number | null>(null)
   const noteSave = React.useRef(false)
+
+  React.useLayoutEffect(() => {
+    const page = pageRef.current
+    if (!page || tab !== 'planner') return
+    const measure = () => setBinderHeight(page.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [tab, board, calendarView, selectedKey, noteDraft, hint])
 
   async function submitNote() {
     if (!board || noteSave.current) return
@@ -187,7 +199,11 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
       <div className="flex items-stretch">
         <div className="relative min-w-0 flex-1">
           <SpiralBinding />
-          <div className="relative overflow-hidden rounded-[32px] py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]" style={{ backgroundColor: PLANNER_PAGE, border: '6px solid #95928f' }}>
+          <div
+            ref={pageRef}
+            className="relative overflow-hidden rounded-[32px] border border-white/15 py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+            style={{ backgroundColor: PLANNER_PAGE, minHeight: binderHeight ?? undefined }}
+          >
             {planner.error ? <p className="mb-3 text-xs text-[#ffb4b4]">{planner.error}</p> : null}
             {planner.phase === 'loading' && !board ? <p className="text-sm text-white/60">loading the board</p> : null}
             {tab === 'planner' ? (
