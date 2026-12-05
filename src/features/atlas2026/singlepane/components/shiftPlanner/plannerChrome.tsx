@@ -28,21 +28,22 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
-const SPIRAL_COUNT = 10
+const SPIRAL_TILE = 48
 
 export function SpiralBinding() {
   return (
-    <div className="pointer-events-none absolute bottom-3 left-0 top-3 z-20 flex w-16 -translate-x-[38%] flex-col items-center justify-between" aria-hidden>
-      {Array.from({ length: SPIRAL_COUNT }, (_, index) => (
-        <img
-          key={index}
-          src={spiralSrc}
-          alt=""
-          className="h-16 w-16 object-contain"
-          style={{ mixBlendMode: 'screen' }}
-        />
-      ))}
-    </div>
+    <div
+      className="pointer-events-none absolute bottom-0 left-0 top-0 z-20 -translate-x-[38%]"
+      aria-hidden
+      style={{
+        width: SPIRAL_TILE,
+        backgroundImage: `url("${spiralSrc}")`,
+        backgroundRepeat: 'repeat-y',
+        backgroundSize: `${SPIRAL_TILE}px auto`,
+        backgroundPosition: 'left top',
+        mixBlendMode: 'screen'
+      }}
+    />
   )
 }
 
@@ -56,7 +57,7 @@ export function PlannerTabList({
   onSelect: (key: PlannerTabKey) => void
 }) {
   return (
-    <div className="flex w-16 shrink-0 flex-col gap-1.5 pt-16" role="tablist" aria-label="planner sections">
+    <div className="flex w-20 shrink-0 flex-col gap-1.5 pt-16" role="tablist" aria-label="planner sections">
       {PLANNER_TABS.map((tab) => {
         const selected = tab.key === active
         const ink = usesLightTextOnZCodeColor(tab.color) ? SP_COLORS.white : '#1b1b1b'
@@ -67,12 +68,12 @@ export function PlannerTabList({
             role="tab"
             aria-selected={selected}
             onClick={() => onSelect(tab.key)}
-            className={`relative rounded-r-2xl border border-black/20 font-bold tracking-wide transition-[width,padding] ${selected ? 'w-16 py-8 text-[15px]' : 'w-12 py-5 text-[13px] opacity-90'}`}
+            className={`relative rounded-r-2xl border border-black/20 font-bold tracking-wide transition-[width,padding] ${selected ? 'w-20 py-8 text-[22px]' : 'w-16 py-5 text-[18px] opacity-90'}`}
             style={{ backgroundColor: tab.color, color: ink }}
           >
-            <span className="block [writing-mode:vertical-rl] rotate-180">{tab.label}</span>
+            <span className="block [writing-mode:vertical-rl]">{tab.label}</span>
             {tab.key === 'offers' && offerCount > 0 ? (
-              <span className="absolute right-1 top-1 rounded-full bg-black px-1 text-[10px] text-white">{offerCount}</span>
+              <span className="absolute right-1 top-1 rounded-full bg-black px-1.5 text-[12px] text-white">{offerCount}</span>
             ) : null}
           </button>
         )
