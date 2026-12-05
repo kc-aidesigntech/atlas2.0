@@ -86,11 +86,6 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
   const [noteDraft, setNoteDraft] = React.useState('')
   const board = planner.board
   const selectedKey = dayKey(selected)
-  const savedNote = board?.dayNotes.find((note) => note.onDate === selectedKey)?.body ?? ''
-
-  React.useEffect(() => {
-    setNoteDraft(savedNote)
-  }, [savedNote, selectedKey])
 
   function selectDay(date: Date) {
     setSelected(date)
@@ -174,15 +169,16 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
     setDialog({ type: kind, slotId: active.id })
   }
 
-  const noteSave = React.useRef<string | null>(null)
+  const noteSave = React.useRef(false)
 
   async function submitNote() {
-    if (!board) return
-    const body = noteDraft
-    if (body === savedNote || noteSave.current === body) return
-    noteSave.current = body
+    if (!board || noteSave.current) return
+    const body = noteDraft.trim()
+    if (!body) return
+    noteSave.current = true
     const saved = await planner.run(() => saveDayNote(selectedKey, body))
-    if (!saved) noteSave.current = null
+    noteSave.current = false
+    if (saved) setNoteDraft('')
   }
 
   return (
@@ -191,7 +187,7 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
       <div className="flex items-stretch">
         <div className="relative min-w-0 flex-1">
           <SpiralBinding />
-          <div className="relative overflow-hidden rounded-[32px] border border-white/10 py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]" style={{ backgroundColor: PLANNER_PAGE }}>
+          <div className="relative overflow-hidden rounded-[32px] py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]" style={{ backgroundColor: PLANNER_PAGE, border: '6px solid #95928f' }}>
             {planner.error ? <p className="mb-3 text-xs text-[#ffb4b4]">{planner.error}</p> : null}
             {planner.phase === 'loading' && !board ? <p className="text-sm text-white/60">loading the board</p> : null}
             {tab === 'planner' ? (
@@ -407,7 +403,6 @@ function PlannerPage({
           placeholder="Add priorities for your shift..."
           value={noteDraft}
           onChange={(event) => onNote(event.target.value)}
-          onBlur={onSubmitNote}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
@@ -418,7 +413,7 @@ function PlannerPage({
           enter
         </button>
       </div>
-      <p className="mt-2 text-[15px] text-white/45">saved notes show on the priorities tab.</p>
+      <p className="mt-2 text-[15px] text-white/45">each enter adds a line on the priorities tab.</p>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-[32px] font-bold tracking-tight">{heading}</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -609,16 +604,20 @@ function PrioritiesPage({ board, selectedKey }: { board: ShiftBoard | null; sele
   return (
     <div role="tabpanel" aria-label="priorities">
       <h2 className="text-[40px] font-bold tracking-tight">priorities</h2>
-      <p className="mt-1.5 text-[17px] text-white/65">huddle reports, eotds, and notes through {selectedKey}.</p>
+      <p className="mt-1.5 text-[17px] text-white/65">priority lines, huddle reports, and eotds through {selectedKey}.</p>
       <div className="mt-4 flex flex-col gap-4">
         {ordered.map((day) => {
-          const note = notes.find((entry) => entry.onDate === day)
+          const dayNotes = notes.filter((entry) => entry.onDate === day).slice().sort((left, right) => left.createdAt.localeCompare(right.createdAt))
           const dayReports = reports.filter((report) => dayKeyFromIso(report.startsAt) === day)
-          if (!note && dayReports.length === 0 && day !== selectedKey) return null
+          if (dayNotes.length === 0 && dayReports.length === 0 && day !== selectedKey) return null
           return (
-            <section key={day} className="rounded-2xl border border-white/10 px-3 py-3">
-              <h3 className="text-sm font-semibold">{day}</h3>
-              {note?.body ? <p className="mt-2 text-sm text-white/80">{note.body}</p> : <p className="mt-2 text-xs text-white/40">no priorities note</p>}
+            <section key={day} className="rounded-2xl border border-white/10 px-4 py-3">
+              <h3 className="text-[17px] font-semibold">{day}</h3>
+              {dayNotes.length === 0 ? <p className="mt-2 text-[15px] text-white/40">no priorities yet</p> : (
+                <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-[17px] text-white/85">
+                  {dayNotes.map((note) => <li key={note.id}>{note.body}</li>)}
+                </ol>
+              )}
               {dayReports.map((report) => (
                 <div key={report.id} className="mt-3 border-t border-white/10 pt-2 text-sm">
                   <p className="text-xs uppercase tracking-wide text-white/50">{report.kind === 'huddle' ? 'huddle' : 'eotd'} · {report.slotLabel}</p>

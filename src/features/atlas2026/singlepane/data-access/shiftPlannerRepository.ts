@@ -83,6 +83,7 @@ export interface DayNote {
   id: string
   onDate: string
   body: string
+  createdAt: string
 }
 
 export interface AttendanceRow {
@@ -233,7 +234,12 @@ function parseBoard(data: unknown): ShiftBoard {
     }),
     dayNotes: rows(row.day_notes).flatMap((entry) => {
       if (typeof entry.id !== 'string' || typeof entry.on_date !== 'string') return []
-      return [{ id: entry.id, onDate: entry.on_date.slice(0, 10), body: typeof entry.body === 'string' ? entry.body : '' }]
+      return [{
+        id: entry.id,
+        onDate: entry.on_date.slice(0, 10),
+        body: typeof entry.body === 'string' ? entry.body : '',
+        createdAt: typeof entry.created_at === 'string' ? entry.created_at : ''
+      }]
     }),
     attendance: rows(row.attendance).flatMap((entry) => {
       if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || (entry.kind !== 'callout' && entry.kind !== 'no_call_no_show')) return []

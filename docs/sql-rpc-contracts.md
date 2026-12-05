@@ -70,7 +70,7 @@ The notebook under My Wallet reads `atlas.fn_shift_planner_load` and writes thro
 | `atlas.fn_shift_set_unavailability` | start, end, note | Inserts the caller's window | `authenticated` |
 | `atlas.fn_shift_clear_unavailability` | `target_id` | Deletes the caller's window | `authenticated` |
 | `atlas.fn_shift_save_report` | slot id, `huddle` or `eotd`, payload | Upserts one report. `it_sucked` and `confused` set `supervision_flag`. | `authenticated`; the assignee, and only while the shift window contains now |
-| `atlas.fn_shift_save_day_note` | `on_date`, `body` | Upserts the caller's priorities note. An empty body deletes it. | `authenticated` |
+| `atlas.fn_shift_save_day_note` | `on_date`, `body` | Inserts one priority line for the caller on that day. An empty body is rejected. | `authenticated` |
 | `atlas.fn_shift_log_attendance` | slot id, person id, `callout` or `no_call_no_show`, note | Inserts the row and recomputes standing. Three callouts or one no-call no-show sets `schedule_removed`. A no-show on a sourced stay sets `separation_recommended`. Future slots they did not source return to open. | `authenticated`; `supervision.give` |
 | `atlas.fn_shift_offer_designation` | person id, designation | Inserts a designation notice | `authenticated`; `fn_can_manage_tiers()` |
 | `atlas.fn_shift_offer_secondment` | person id, host, start, end | Inserts a secondment (Travel Peer) notice | `authenticated`; `supervision.give` |

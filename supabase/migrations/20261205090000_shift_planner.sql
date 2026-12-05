@@ -151,12 +151,14 @@ create table if not exists atlas.shift_day_notes (
   on_date date not null,
   body text not null default '',
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint shift_day_notes_person_day_key unique (person_id, on_date)
+  updated_at timestamptz not null default now()
 );
 
+-- Each enter inserts a row. A day can hold more than one priority.
+alter table atlas.shift_day_notes drop constraint if exists shift_day_notes_person_day_key;
+
 comment on table atlas.shift_day_notes is
-  'The priorities note a person files for one calendar day. The author is the only reader.';
+  'Priority lines a person files. Each row is one line for one calendar day. The author is the only reader.';
 
 drop trigger if exists trg_shift_day_notes_touch_updated_at on atlas.shift_day_notes;
 create trigger trg_shift_day_notes_touch_updated_at
@@ -664,8 +666,9 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', dn.id,
         'on_date', dn.on_date,
-        'body', dn.body
-      ) order by dn.on_date desc)
+        'body', dn.body,
+        'created_at', dn.created_at
+      ) order by dn.on_date desc, dn.created_at asc)
       from atlas.shift_day_notes dn
       where dn.person_id = v_me
     ), '[]'::jsonb),
@@ -1102,21 +1105,17 @@ set search_path = atlas, public
 as $$
 declare
   v_me uuid := atlas.fn_shift_require_caller();
-  v_body text := btrim(coalesce(body, ''));
+  v_body text := btrim(coalesce(fn_shift_save_day_note.body, ''));
   v_id uuid;
 begin
   if fn_shift_save_day_note.on_date is null then
     raise exception 'day is required' using errcode = '22023';
   end if;
   if v_body = '' then
-    delete from atlas.shift_day_notes as notes
-    where notes.person_id = v_me and notes.on_date = fn_shift_save_day_note.on_date;
-    return null;
+    raise exception 'priority is required' using errcode = '22023';
   end if;
   insert into atlas.shift_day_notes as notes (person_id, on_date, body)
   values (v_me, fn_shift_save_day_note.on_date, v_body)
-  on conflict on constraint shift_day_notes_person_day_key do update
-  set body = excluded.body
   returning notes.id into v_id;
   return v_id;
 end;
