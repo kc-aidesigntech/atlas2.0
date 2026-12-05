@@ -30,10 +30,12 @@ export function statusColor(status: ShiftStatus): string {
 
 const SPIRAL_INSET = 36
 const SPIRAL_SCALE = 0.65
+// Nine rings at the standard page height; 1.6 puts that count near 14.
+const SPIRAL_COUNT_BOOST = 1.6
 
 export function SpiralBinding() {
   const ref = React.useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = React.useState({ count: 0, tile: 64 })
+  const [layout, setLayout] = React.useState({ count: 0, tile: 64, drawn: 42 })
 
   React.useLayoutEffect(() => {
     const page = ref.current?.parentElement
@@ -42,10 +44,12 @@ export function SpiralBinding() {
       const inner = Math.max(0, page.clientHeight - SPIRAL_INSET * 2)
       const tile = Math.round(Math.min(88, Math.max(36, page.clientWidth * 0.14)))
       const fitted = Math.min(tile, inner)
-      const count = fitted > 0 ? Math.floor(inner / fitted) : 0
-      const drawn = fitted * SPIRAL_SCALE
+      const base = fitted > 0 ? Math.floor(inner / fitted) : 0
+      const count = Math.round(base * SPIRAL_COUNT_BOOST)
+      // The drawn size stays at the current scale unless that count would leave the page.
+      const drawn = count > 0 ? Math.min(fitted * SPIRAL_SCALE, inner / count) : 0
       page.style.setProperty('--spiral-gutter', `${Math.ceil(drawn * 0.7) + 8}px`)
-      setLayout({ count, tile: fitted })
+      setLayout({ count, tile: fitted, drawn })
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -54,7 +58,7 @@ export function SpiralBinding() {
   }, [])
 
   // Thirty percent of the drawn image hangs past the page edge, so the spiral overlaps that edge.
-  const drawn = layout.tile * SPIRAL_SCALE
+  const drawn = layout.drawn
   const marginLeft = drawn * -0.3
 
   return (

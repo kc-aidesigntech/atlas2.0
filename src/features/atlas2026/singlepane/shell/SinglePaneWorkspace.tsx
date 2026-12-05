@@ -25,7 +25,7 @@ import { isTierFeatureScreenId } from '../components/tierFeaturePanels/tierFeatu
 import {
   isAdministratorExperience,
   isNavigatorExperience,
-  isSupervisorExperience,
+  isSupervisorTier,
   isSystemAdmin
 } from '../domain/roles'
 
@@ -266,9 +266,8 @@ export default function SinglePaneWorkspace() {
   const actionMenus = (selectedRoleConfig.actionMenus || []).filter((label) => PERSISTED_ACTION_LABELS.has(label.trim().toLowerCase()))
   const uiRole = viewerRole
   // One shell per role: t3a renders the navigator strip, t4 the supervisor wallet,
-  // t4plus the administrator superset. t1, t2, t2b, and t3 render none of the three.
+  // t4plus the administrator superset (every t4 menu, plus admin controls). t1, t2, t2b, and t3 render none of the three.
   const isNavigatorUi = isNavigatorExperience(uiRole)
-  const isSupervisorUi = isSupervisorExperience(uiRole)
   const isAdministratorUi = isAdministratorExperience(uiRole)
   const activeEnrolleeSurveyTarget = React.useMemo(
     () => enrollees.find((item) => item.id === enrolleeSurveyTargetId) || null,
@@ -509,7 +508,7 @@ export default function SinglePaneWorkspace() {
     : 'Assignment board is hidden by administrator policy.'
   // Every tier opens the same My Wallet; partner has no wallet menu.
   const isMyWallet = !isPartnerRole && activeMenu === 'my wallet'
-  const isSupervisorTeamBurden = isSupervisorUi && activeMenu === 'team burden'
+  const isSupervisorTeamBurden = isSupervisorTier(uiRole) && activeMenu === 'team burden'
   // Leads, respite shifts, secondment schedule, partners, cohorts, sponsorships, and
   // competency cards: each panel loads its own table and gates on hasPermission.
   const tierFeatureScreenId = !isPartnerRole && isTierFeatureScreenId(activeMenu) ? activeMenu : null
@@ -684,7 +683,7 @@ export default function SinglePaneWorkspace() {
       })
       return
     }
-    if (isSupervisorUi && label.trim().toLowerCase() === 'record navigator assessment') {
+    if (isSupervisorTier(uiRole) && label.trim().toLowerCase() === 'record navigator assessment') {
       if (!selectedEnrollee || !selectedLoadBreakdown) return
       const answers = selectedLoadBreakdown.rows.slice(0, 12).map((row) => ({
         parentCode: row.zCodeGroup.toUpperCase(),
@@ -1202,11 +1201,11 @@ export default function SinglePaneWorkspace() {
                         onSelectZCode={openCanonicalZCodeOverlay}
                         enrollmentStartLabel={hasSavedIntake && selectedIntake ? formatDateLabel(selectedIntake.enrollmentStartIso) : 'not recorded'}
                         onOpenBurdenSurvey={
-                          isNavigatorUi || isSupervisorUi
+                          isNavigatorUi || isSupervisorTier(uiRole)
                             ? () => openEnrolleeZCodeOverride(selectedEnrollee.id)
                             : undefined
                         }
-                        burdenSurveyLabel={isSupervisorUi ? 'review z-codes' : 'update z-codes'}
+                        burdenSurveyLabel={isSupervisorTier(uiRole) ? 'review z-codes' : 'update z-codes'}
                         onOpenReferralPortal={
                           isNavigatorMyStation
                             ? () => {

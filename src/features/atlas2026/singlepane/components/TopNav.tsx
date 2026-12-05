@@ -71,12 +71,13 @@ export default function TopNav({
     return adminSpecific || roleConfig.topMenus[1] || firstMenu
   }, [firstMenu, isAdministratorShell, roleConfig.topMenus])
   const isAdminControlsActive = isAdministratorShell && (activeMenu === adminControlsMenu || activeMenu === 'system operations' || activeMenu === 'governance')
-  // Admin chrome collapses every other entry into "admin controls". Scribe is a
-  // standalone subapp, so it stays its own item when this permission level has it on.
-  const administratorScribeMenu =
-    isAdministratorShell && firstMenu.trim().toLowerCase() !== 'scribe'
-      ? roleConfig.topMenus.find((menu) => menu.trim().toLowerCase() === 'scribe') || ''
-      : ''
+  // t4plus keeps every menu t4 lists. System operations and governance stay behind admin controls.
+  const visibleMenus = isAdministratorShell
+    ? roleConfig.topMenus.filter((menu) => {
+        const normalized = menu.trim().toLowerCase()
+        return normalized !== 'system operations' && normalized !== 'governance'
+      })
+    : roleConfig.topMenus
 
   return (
     <header className="border-b bg-black" style={{ borderColor: '#ffffff70' }}>
@@ -116,10 +117,10 @@ export default function TopNav({
               <div className="flex items-center gap-3">
                 <button
                   className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                  onClick={() => onMenuSelect(firstMenu)}
-                  style={{ textDecoration: activeMenu === firstMenu ? 'underline' : 'none' }}
+                  onClick={() => onMenuSelect(visibleMenus[0] || firstMenu)}
+                  style={{ textDecoration: activeMenu === (visibleMenus[0] || firstMenu) ? 'underline' : 'none' }}
                 >
-                  {firstMenu}
+                  {visibleMenus[0] || firstMenu}
                 </button>
                 <div className="relative inline-flex items-center">
                   <select
@@ -176,45 +177,33 @@ export default function TopNav({
             ) : (
               <button
                 className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                onClick={() => onMenuSelect(firstMenu)}
-                style={{ textDecoration: activeMenu === firstMenu ? 'underline' : 'none' }}
+                onClick={() => onMenuSelect(visibleMenus[0] || firstMenu)}
+                style={{ textDecoration: activeMenu === (visibleMenus[0] || firstMenu) ? 'underline' : 'none' }}
               >
-                {firstMenu}
+                {visibleMenus[0] || firstMenu}
               </button>
             )}
           </div>
 
-          {isAdministratorShell
-            ? (
-              <>
-                <button
-                  className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                  onClick={() => onMenuSelect(adminControlsMenu)}
-                  style={{ textDecoration: isAdminControlsActive ? 'underline' : 'none' }}
-                >
-                  admin controls
-                </button>
-                {administratorScribeMenu ? (
-                  <button
-                    className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                    onClick={() => onMenuSelect(administratorScribeMenu)}
-                    style={{ textDecoration: activeMenu === administratorScribeMenu ? 'underline' : 'none' }}
-                  >
-                    {administratorScribeMenu}
-                  </button>
-                ) : null}
-              </>
-              )
-            : roleConfig.topMenus.slice(1).map((menu) => (
-                <button
-                  key={menu}
-                  className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                  onClick={() => onMenuSelect(menu)}
-                  style={{ textDecoration: activeMenu === menu ? 'underline' : 'none' }}
-                >
-                  {menu}
-                </button>
-              ))}
+          {visibleMenus.slice(1).map((menu) => (
+            <button
+              key={menu}
+              className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
+              onClick={() => onMenuSelect(menu)}
+              style={{ textDecoration: activeMenu === menu ? 'underline' : 'none' }}
+            >
+              {menu}
+            </button>
+          ))}
+          {isAdministratorShell ? (
+            <button
+              className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
+              onClick={() => onMenuSelect(adminControlsMenu)}
+              style={{ textDecoration: isAdminControlsActive ? 'underline' : 'none' }}
+            >
+              admin controls
+            </button>
+          ) : null}
         </div>
       </div>
     </header>

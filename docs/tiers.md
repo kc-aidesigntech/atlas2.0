@@ -115,6 +115,8 @@ Peer Resident (`t2b`) holds no enrollee access. `fn_can_access_enrollment_as_sta
 | `t4` | `t3a` list + assigned navigators, navigator assessments, team burden, cohorts, competency cards, fleet |
 | `t4plus` | `t4` list + partners, system operations, governance |
 
+The top bar lists every `t4` menu and partners. System operations and governance stay behind the extra admin controls item. Team burden uses the same supervisor strip for `t4` and `t4plus`.
+
 Fallback `action_menus` when no legacy row existed: `t3a` route planning, log contact, append route step, escalate risk; `t4` record navigator assessment, append route step, confirm milestone; `t4plus` route planning, set policy threshold, approve route template, audit event logs.
 
 ## Feature tables (`20261104190500_tier_feature_tables.sql`)

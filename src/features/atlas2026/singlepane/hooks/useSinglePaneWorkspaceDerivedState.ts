@@ -24,7 +24,7 @@ import { buildNavigatorRouteBoardLoadBreakdown, deriveNavigatorLoad, deriveNavig
 import { buildPartnerStripJourneyModel } from '@/features/atlas2026/singlepane/domain/partnerStripJourney'
 import { buildSupervisorTeamBurdenModel } from '@/features/atlas2026/singlepane/domain/supervisorTeamBurden'
 import { normalizeOrganizationKey } from '@/features/atlas2026/singlepane/domain/dates'
-import { dedupeMenus, isNavigatorTier, isSupervisorClaimableTier, isSupervisorExperience } from '@/features/atlas2026/singlepane/domain/roles'
+import { dedupeMenus, isNavigatorTier, isSupervisorClaimableTier, isSupervisorExperience, isSupervisorTier } from '@/features/atlas2026/singlepane/domain/roles'
 
 interface SupervisorNavigatorDirectoryEntry {
   navigatorPersonId: string
@@ -125,7 +125,7 @@ export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedCont
       .sort((left, right) => left.navigatorName.localeCompare(right.navigatorName))
   }, [accessMatrixDataset, scopedEnrollees, viewerPerson])
   const supervisorTeamBurden = useMemo(
-    () => isSupervisorExperience(role) && activeMenu === 'team burden'
+    () => isSupervisorTier(role) && activeMenu === 'team burden'
       ? buildSupervisorTeamBurdenModel(supervisorNavigatorDirectory, scopedEnrollees, logs)
       : buildSupervisorTeamBurdenModel([], [], []),
     [activeMenu, logs, role, scopedEnrollees, supervisorNavigatorDirectory]
