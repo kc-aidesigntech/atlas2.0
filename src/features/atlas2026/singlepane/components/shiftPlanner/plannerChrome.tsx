@@ -6,7 +6,7 @@
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import { ChevronRight, Check, Clock } from 'lucide-react'
-import spiralSrc from '../../../../../../assets/notebook spiral.png'
+import spiralSrc from '../../../../../../assets/spiral and hole.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { PillGlow, ShiftKind, ShiftStatus } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
@@ -28,19 +28,21 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
-const SPIRAL_TILE = 48
+const SPIRAL_COUNT = 24
+const SPIRAL_INSET = 36
+// The slot outline starts at this fraction of the image width. Shifting by it puts the slot on the page edge.
+const SPIRAL_SLOT_AT = 1200 / 2048
 
 export function SpiralBinding() {
   const ref = React.useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = React.useState({ count: 0, inset: SPIRAL_TILE })
+  const [tile, setTile] = React.useState(72)
 
   React.useLayoutEffect(() => {
     const page = ref.current?.parentElement
     if (!page) return
     const measure = () => {
-      const slots = Math.floor(page.clientHeight / SPIRAL_TILE)
-      const count = Math.max(0, slots - 3)
-      setLayout({ count, inset: (page.clientHeight - count * SPIRAL_TILE) / 2 })
+      const inner = Math.max(0, page.clientHeight - SPIRAL_INSET * 2)
+      setTile(Math.max(56, Math.floor(inner / SPIRAL_COUNT)))
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -51,12 +53,18 @@ export function SpiralBinding() {
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute left-0 z-20 flex -translate-x-[38%] flex-col"
-      style={{ top: layout.inset, width: SPIRAL_TILE }}
+      className="pointer-events-none absolute left-0 z-20 flex flex-col justify-between"
+      style={{ top: SPIRAL_INSET, bottom: SPIRAL_INSET, width: tile }}
       aria-hidden
     >
-      {Array.from({ length: layout.count }, (_, index) => (
-        <img key={index} src={spiralSrc} alt="" className="block h-12 w-12" style={{ mixBlendMode: 'screen' }} />
+      {Array.from({ length: SPIRAL_COUNT }, (_, index) => (
+        <img
+          key={index}
+          src={spiralSrc}
+          alt=""
+          className="block max-w-none"
+          style={{ width: tile, height: tile, marginLeft: -tile * SPIRAL_SLOT_AT }}
+        />
       ))}
     </div>
   )
