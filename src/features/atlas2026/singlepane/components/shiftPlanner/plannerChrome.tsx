@@ -28,9 +28,9 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
-const SPIRAL_COUNT = 16
+const SPIRAL_COUNT = 15
 const SPIRAL_INSET = 36
-// The slot outline starts at this fraction of the image width. Shifting by it puts the slot on the page edge.
+// The slot outline starts at this fraction of the image width. The images then sit half a width further right.
 const SPIRAL_SLOT_AT = 1200 / 2048
 
 export function SpiralBinding() {
@@ -63,7 +63,7 @@ export function SpiralBinding() {
           src={spiralSrc}
           alt=""
           className="block max-w-none"
-          style={{ width: tile, height: tile, marginLeft: -tile * SPIRAL_SLOT_AT }}
+          style={{ width: tile, height: tile, marginLeft: tile * (0.5 - SPIRAL_SLOT_AT) }}
         />
       ))}
     </div>
