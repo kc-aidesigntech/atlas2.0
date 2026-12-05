@@ -201,7 +201,7 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
           <SpiralBinding />
           <div
             ref={pageRef}
-            className="relative overflow-hidden rounded-[32px] border border-white/15 py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+            className="relative overflow-hidden rounded-[32px] border border-white/15 py-7 pl-[var(--spiral-gutter,3rem)] pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
             style={{ backgroundColor: PLANNER_PAGE, minHeight: binderHeight ?? undefined }}
           >
             {planner.error ? <p className="mb-3 text-xs text-[#ffb4b4]">{planner.error}</p> : null}

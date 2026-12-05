@@ -28,21 +28,22 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
-const SPIRAL_COUNT = 15
 const SPIRAL_INSET = 36
-// The slot outline starts at this fraction of the image width. The images then sit half a width further right.
-const SPIRAL_SLOT_AT = 1200 / 2048
 
 export function SpiralBinding() {
   const ref = React.useRef<HTMLDivElement>(null)
-  const [tile, setTile] = React.useState(72)
+  const [layout, setLayout] = React.useState({ count: 0, tile: 64 })
 
   React.useLayoutEffect(() => {
     const page = ref.current?.parentElement
     if (!page) return
     const measure = () => {
       const inner = Math.max(0, page.clientHeight - SPIRAL_INSET * 2)
-      setTile(Math.max(56, Math.floor(inner / SPIRAL_COUNT)))
+      const tile = Math.round(Math.min(88, Math.max(36, page.clientWidth * 0.14)))
+      const fitted = Math.min(tile, inner)
+      const count = fitted > 0 ? Math.floor(inner / fitted) : 0
+      page.style.setProperty('--spiral-gutter', `${Math.ceil(fitted) + 8}px`)
+      setLayout({ count, tile: fitted })
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -50,20 +51,23 @@ export function SpiralBinding() {
     return () => observer.disconnect()
   }, [])
 
+  // Fifteen percent of the image hangs past the page edge, so the spiral overlaps that edge.
+  const marginLeft = layout.tile * -0.15
+
   return (
     <div
       ref={ref}
       className="pointer-events-none absolute left-0 z-20 flex flex-col justify-between"
-      style={{ top: SPIRAL_INSET, bottom: SPIRAL_INSET, width: tile }}
+      style={{ top: SPIRAL_INSET, bottom: SPIRAL_INSET, width: layout.tile }}
       aria-hidden
     >
-      {Array.from({ length: SPIRAL_COUNT }, (_, index) => (
+      {Array.from({ length: layout.count }, (_, index) => (
         <img
           key={index}
           src={spiralSrc}
           alt=""
-          className="block max-w-none"
-          style={{ width: tile, height: tile, marginLeft: tile * (0.5 - SPIRAL_SLOT_AT) }}
+          className="block shrink-0"
+          style={{ width: layout.tile, height: layout.tile, marginLeft }}
         />
       ))}
     </div>
