@@ -29,6 +29,7 @@ export function statusColor(status: ShiftStatus): string {
 }
 
 const SPIRAL_INSET = 36
+const SPIRAL_SCALE = 0.65
 
 export function SpiralBinding() {
   const ref = React.useRef<HTMLDivElement>(null)
@@ -42,7 +43,8 @@ export function SpiralBinding() {
       const tile = Math.round(Math.min(88, Math.max(36, page.clientWidth * 0.14)))
       const fitted = Math.min(tile, inner)
       const count = fitted > 0 ? Math.floor(inner / fitted) : 0
-      page.style.setProperty('--spiral-gutter', `${Math.ceil(fitted) + 8}px`)
+      const drawn = fitted * SPIRAL_SCALE
+      page.style.setProperty('--spiral-gutter', `${Math.ceil(drawn * 0.7) + 8}px`)
       setLayout({ count, tile: fitted })
     }
     measure()
@@ -51,8 +53,9 @@ export function SpiralBinding() {
     return () => observer.disconnect()
   }, [])
 
-  // Fifteen percent of the image hangs past the page edge, so the spiral overlaps that edge.
-  const marginLeft = layout.tile * -0.15
+  // Thirty percent of the drawn image hangs past the page edge, so the spiral overlaps that edge.
+  const drawn = layout.tile * SPIRAL_SCALE
+  const marginLeft = drawn * -0.3
 
   return (
     <div
@@ -67,7 +70,7 @@ export function SpiralBinding() {
           src={spiralSrc}
           alt=""
           className="block shrink-0"
-          style={{ width: layout.tile, height: layout.tile, marginLeft }}
+          style={{ width: drawn, height: drawn, marginLeft }}
         />
       ))}
     </div>
