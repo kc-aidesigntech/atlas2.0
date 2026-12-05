@@ -72,8 +72,8 @@ export function PlannerTabList({
   onSelect: (key: PlannerTabKey) => void
 }) {
   return (
-    <div className="flex w-20 shrink-0 flex-col gap-1.5 pt-16" role="tablist" aria-label="planner sections">
-      {PLANNER_TABS.map((tab) => {
+    <div className="-ml-2 flex w-14 shrink-0 flex-col items-start pt-16" role="tablist" aria-label="planner sections">
+      {PLANNER_TABS.map((tab, index) => {
         const selected = tab.key === active
         const ink = usesLightTextOnZCodeColor(tab.color) ? SP_COLORS.white : '#1b1b1b'
         return (
@@ -83,8 +83,14 @@ export function PlannerTabList({
             role="tab"
             aria-selected={selected}
             onClick={() => onSelect(tab.key)}
-            className={`relative rounded-r-2xl border border-black/20 font-bold tracking-wide transition-[width,padding] ${selected ? 'w-20 py-8 text-[22px]' : 'w-16 py-5 text-[18px] opacity-90'}`}
-            style={{ backgroundColor: tab.color, color: ink }}
+            className={`relative rounded-r-[26px] border border-black/15 font-bold tracking-wide ${selected ? 'w-14 py-8 text-[18px]' : 'w-11 py-5 text-[16px]'}`}
+            style={{
+              backgroundColor: tab.color,
+              color: ink,
+              zIndex: PLANNER_TABS.length - index,
+              marginTop: index === 0 ? 0 : -12,
+              boxShadow: '0 8px 10px rgba(0,0,0,0.45)'
+            }}
           >
             <span className="block [writing-mode:vertical-rl]">{tab.label}</span>
             {tab.key === 'offers' && offerCount > 0 ? (
