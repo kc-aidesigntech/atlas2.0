@@ -1,5 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasMetricPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import AdminFormSchedulesCard from '@/features/atlas2026/admin/components/AdminFormSchedulesCard'
 import AdminRegulationReviewCalendar from '@/features/atlas2026/admin/components/AdminRegulationReviewCalendar'
 import AdminIpsccEncounterLedger from '@/features/atlas2026/admin/components/AdminIpsccEncounterLedger'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
@@ -398,6 +399,8 @@ export default function AdminAssessmentsSection({
         </div>
       </AtlasInsetCard>
     </div>
+
+      <AdminFormSchedulesCard />
 
       <AdminIpsccEncounterLedger
         submissions={navigatorProgramState.ipsccEncounterSubmissions}

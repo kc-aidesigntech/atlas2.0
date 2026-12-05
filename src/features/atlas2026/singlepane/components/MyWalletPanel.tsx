@@ -23,7 +23,10 @@ import {
   type WalletPerson,
   type WalletTask
 } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import { useFormSchedules } from '@/features/atlas2026/singlepane/hooks/useFormSchedules'
+import type { WalletSponsorship } from '@/features/atlas2026/singlepane/data-access/walletRepository'
 import { useWalletOverview } from '@/features/atlas2026/singlepane/hooks/useWalletOverview'
+import { useWalletSponsees } from '@/features/atlas2026/singlepane/hooks/useWalletSponsees'
 import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/singlepane/hooks/useWalletTaskChecks'
 import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
 import NavigatorCardOverlay from './myWallet/NavigatorCardOverlay'
@@ -34,6 +37,7 @@ import {
   type WalletCardTarget
 } from './myWallet/walletCards'
 import WalletLayout from './myWallet/WalletLayout'
+import ShiftPlannerNotebook from './shiftPlanner/ShiftPlannerNotebook'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
 import SupervisorProfileOverlay from './supervisorProfile/SupervisorProfileOverlay'
 
@@ -54,13 +58,16 @@ export interface MyWalletPanelProps {
 }
 
 const ALL_CARD_ENTRIES = [...NAVIGATOR_WALLET_CARD_ENTRIES, ...SUPERVISOR_WALLET_CARD_ENTRIES]
+const NO_SPONSORSHIPS: WalletSponsorship[] = []
 
 /**
  * One My Wallet for every tier: the identity band beside the load chart, then
  * two columns. Column 1 holds the cards; a press opens the card's form in an
- * overlay. Column 2 holds the task pad. This component builds the pad's tasks
- * from the viewer's records, keeps the checked tasks, and passes both to
- * `WalletLayout`, which prints the screen.
+ * overlay. Column 2 holds the task pad. The shift planner notebook renders
+ * under that layout. This component builds the pad's tasks from the viewer's
+ * records and the form schedules, keeps the checked tasks, reads the people
+ * the viewer sponsors, and passes all three to `WalletLayout`, which prints
+ * the screen.
  */
 export default function MyWalletPanel({
   viewerRole,
@@ -79,12 +86,17 @@ export default function MyWalletPanel({
   const canReceiveSupervision = hasPermission('supervision.receive')
   const canEngageLeads = hasPermission('leads.engage')
   const canTakeRespiteShifts = hasPermission('respite_shifts.take')
+  const canTakeWarmline = hasPermission('warmline_agent.access')
   const { overview, pickupCounts, isLoading } = useWalletOverview({
     enabled: true,
     countLeads: canEngageLeads,
     countRespiteShifts: canTakeRespiteShifts
   })
-  const now = useBusinessDayClock()
+  const { schedules } = useFormSchedules()
+  // A form on an hourly schedule falls due at the top of an hour, so the clock is then re-read each hour.
+  const hasHourlySchedule = Object.values(schedules).some((schedule) => schedule.isActive && schedule.frequency === 'hourly')
+  const now = useBusinessDayClock(hasHourlySchedule)
+  const sponsees = useWalletSponsees({ sponsorships: overview?.sponsorshipsGiven ?? NO_SPONSORSHIPS, schedules, now })
   const { checks, storage, error: checkError, checkTask, uncheckTask, reopenTask } = useWalletTaskChecks()
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(displayName), [displayName])
   const [openCard, setOpenCard] = React.useState<WalletCardTarget | null>(null)
@@ -143,6 +155,7 @@ export default function MyWalletPanel({
       tasksForViewer(
         buildWalletTasks({
           now,
+          schedules,
           canWorkEnrollees: showEnrollees,
           canReceiveSupervision,
           canGiveSupervision: showSupervisees,
@@ -176,6 +189,7 @@ export default function MyWalletPanel({
       pickupCounts.availableLeadCount,
       pickupCounts.openRespiteShiftCount,
       savedRecords,
+      schedules,
       showEnrollees,
       showSupervisees,
       supervisor.currentSupervisorName
@@ -249,9 +263,15 @@ export default function MyWalletPanel({
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
           onSelectPerson: setSelectedPersonId,
+          sponsees,
           errorNote: checkError,
           storageNote: storage === 'memory' ? 'checked tasks are kept on this page only, until it reloads' : null
         }}
+      />
+      <ShiftPlannerNotebook
+        canTakeRespite={canTakeRespiteShifts}
+        canTakeWarmline={canTakeWarmline}
+        canSupervise={showSupervisees}
       />
       {openCard?.kind === 'navigator' ? (
         <NavigatorCardOverlay activeOverlay={openCard.overlayId} navigator={navigator} onClose={() => setOpenCard(null)} />

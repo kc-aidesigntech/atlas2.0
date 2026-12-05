@@ -54,4 +54,28 @@ Full descriptions, the permission table, and the `fn_wallet_overview` JavaScript
 
 My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_task_checks` directly under Row-Level Security (own rows, `wallet.access`); see [tiers.md](./tiers.md) and [it/security-model.md](./it/security-model.md).
 
+## Shift planner
+
+The notebook under My Wallet reads `atlas.fn_shift_planner_load` and writes through the calls below (`20261205090000_shift_planner.sql`). End of the day (EOTD) is the report filed near the end of a shift. Respite slots require `respite_shifts.take`. Warm-line slots require `warmline_agent.access`. Publishing the open board and logging attendance require `supervision.give`. A person taken off the open schedule (`schedule_removed`) may still publish a stay they source for themselves.
+
+| RPC | Inputs | Side Effects | Permissions |
+| --- | --- | --- | --- |
+| `atlas.fn_shift_planner_load` | `range_start`, `range_end` | none (read-only) | `authenticated`; slots for the caller's kinds, slots they hold, and every slot when `supervision.give` |
+| `atlas.fn_shift_eligible_staff` | `slot_kind` (`respite`, `warmline`, or `travel`) | none (read-only) | `authenticated`; `supervision.give` |
+| `atlas.fn_shift_publish` | slot id or null, kind, label, start, end, note, assignee, sourced-by | Inserts a slot, or edits an open one. An open insert notifies eligible staff. | `authenticated`; `supervision.give`, or `schedule_removed` sourcing a stay for themselves |
+| `atlas.fn_shift_take` | `target_slot_id` | Covers an open or offered slot. The previous assignee is off the hook. | `authenticated`; the kind permission, not unavailable, and not the person already on the hook |
+| `atlas.fn_shift_offer` | `target_slot_id` | Marks the caller's covered slot offered and notifies everyone else who can take it. The caller stays assigned. | `authenticated`; assignee of a covered slot |
+| `atlas.fn_shift_swap_propose` | `target_slot_id`, `counter_slot_id` | Inserts a proposed swap and a notice for the other assignee | `authenticated`; assignee of a covered slot |
+| `atlas.fn_shift_swap_respond` | `target_swap_id`, `accept` | Accept exchanges the two assignees. Decline or cancel closes the proposal. | `authenticated`; the counterparty accepts; either party can close it |
+| `atlas.fn_shift_set_unavailability` | start, end, note | Inserts the caller's window | `authenticated` |
+| `atlas.fn_shift_clear_unavailability` | `target_id` | Deletes the caller's window | `authenticated` |
+| `atlas.fn_shift_save_report` | slot id, `huddle` or `eotd`, payload | Upserts one report. `it_sucked` and `confused` set `supervision_flag`. | `authenticated`; the assignee, and only while the shift window contains now |
+| `atlas.fn_shift_save_day_note` | `on_date`, `body` | Upserts the caller's priorities note. An empty body deletes it. | `authenticated` |
+| `atlas.fn_shift_log_attendance` | slot id, person id, `callout` or `no_call_no_show`, note | Inserts the row and recomputes standing. Three callouts or one no-call no-show sets `schedule_removed`. A no-show on a sourced stay sets `separation_recommended`. Future slots they did not source return to open. | `authenticated`; `supervision.give` |
+| `atlas.fn_shift_offer_designation` | person id, designation | Inserts a designation notice | `authenticated`; `fn_can_manage_tiers()` |
+| `atlas.fn_shift_offer_secondment` | person id, host, start, end | Inserts a secondment (Travel Peer) notice | `authenticated`; `supervision.give` |
+| `atlas.fn_shift_respond_notice` | notice id, `accept` | Takes the shift, answers the swap, grants the designation, or inserts the secondment. Decline marks the notice read. | `authenticated`; the recipient. A designation or secondment applies only because a manager created the notice. |
+
+Form timing has no RPC: the client reads `atlas.form_schedules` (every signed-in user) and the admin `Form timing` card updates one row's rule columns (system administrator only). The My Wallet sponsees tab has no RPC of its own: it reads `fn_wallet_overview.sponsorships_given`, then `people_tiers`, `tier_designations`, `navigator_ips_self_assessments` and `navigator_create_sessions` directly.
+
 Assignment closers (`fn_set_person_tier`, `fn_mark_tier_alum`, `fn_access_matrix_save_person_roles`) write `ends_on = current_date - 1`; readers (`fn_has_permission`, `fn_caller_role_keys`, `fn_is_system_admin`, `fn_my_tier`) count an assignment through its `ends_on` day (`20261104190600_tier_followups.sql`).

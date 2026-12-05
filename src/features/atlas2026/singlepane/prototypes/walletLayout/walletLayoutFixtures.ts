@@ -4,8 +4,9 @@
  */
 import type { AccountSettings, DomainLoad } from '@/features/atlas2026/shared/contracts'
 import { TIER_DEFINITIONS, type TierKey, type TierStanding } from '@/features/atlas2026/shared/tiers'
+import type { WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
 import type { WalletTaskCheck } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
-import { DUE_AFTER_DAYS, type WalletPerson, type WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import type { WalletPerson, WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
 
 export const FIXTURE_DISPLAY_NAME = 'Alex Rivera'
 
@@ -51,6 +52,9 @@ interface FixtureEnrollee extends WalletPerson {
   daysSinceLastIpscc: number
 }
 
+/** The day count at which a fixture enrollee's IPSCC task is put in the fixture queue. */
+const FIXTURE_IPSCC_DUE_DAYS = 7
+
 /** The viewer's assigned enrollees. Eleanor and Joe are at or past seven days without an IPSCC record. */
 export const FIXTURE_ENROLLEES: FixtureEnrollee[] = [
   { id: 'person-monica', name: 'Monica L.', daysSinceLastIpscc: 2 },
@@ -71,12 +75,12 @@ function instrumentTask(id: string, personId: string, instrument: 'mh_sca' | 'sv
 type FixtureFormTask = Extract<WalletTask, { daysWaiting: number | null }>
 
 /**
- * The form tasks at or past the due-after day count, longest wait first: one
- * IPSCC task per enrollee, the self-reflection (8 days) and the supervisor
- * session (12 days).
+ * The fixture form tasks, longest wait first: one IPSCC task per enrollee at
+ * or past `FIXTURE_IPSCC_DUE_DAYS`, the self-reflection (8 days) and the
+ * supervisor session (12 days).
  */
 const FIXTURE_FORM_TASKS: FixtureFormTask[] = [
-  ...FIXTURE_ENROLLEES.filter((enrollee) => enrollee.daysSinceLastIpscc >= DUE_AFTER_DAYS).map(
+  ...FIXTURE_ENROLLEES.filter((enrollee) => enrollee.daysSinceLastIpscc >= FIXTURE_IPSCC_DUE_DAYS).map(
     (enrollee): FixtureFormTask => ({
       kind: 'ipscc_due',
       id: `task-ipscc-${enrollee.id}`,
@@ -123,6 +127,44 @@ const FIXTURE_EARLIER_TASKS: WalletTask[] = [
 export const FIXTURE_DUE_TASKS: WalletTask[] = [...FIXTURE_QUEUE, ...FIXTURE_EARLIER_TASKS]
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * The people the fixture viewer sponsors. Dana is an Apprentice with two forms
+ * due; Ravi is a Candidate, whose tier has no form; Imani is an Apprentice
+ * with nothing due.
+ */
+export function fixtureSponsees(now: Date): WalletSponsee[] {
+  const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString()
+  return [
+    {
+      personId: 'sponsee-dana',
+      name: 'Dana K.',
+      sponsoredSinceIso: daysAgo(64),
+      standing: { tierKey: 't2', tierStatus: 'active', isLucidEmployee: false, designations: [] },
+      recordsRead: true,
+      tasks: [
+        { kind: 'create_session_due', id: 'sponsee-dana-create-session', daysWaiting: null },
+        { kind: 'self_reflection_due', id: 'sponsee-dana-self-reflection', daysWaiting: 9 }
+      ]
+    },
+    {
+      personId: 'sponsee-ravi',
+      name: 'Ravi S.',
+      sponsoredSinceIso: daysAgo(12),
+      standing: { tierKey: 't1', tierStatus: 'active', isLucidEmployee: false, designations: [] },
+      recordsRead: true,
+      tasks: []
+    },
+    {
+      personId: 'sponsee-imani',
+      name: 'Imani B.',
+      sponsoredSinceIso: daysAgo(140),
+      standing: { tierKey: 't2', tierStatus: 'active', isLucidEmployee: false, designations: [] },
+      recordsRead: true,
+      tasks: []
+    }
+  ]
+}
 
 /** Checks for the earlier tasks: one day, one day and three days before `now`. */
 export function fixtureEarlierChecks(now: Date): WalletTaskCheck[] {

@@ -11,16 +11,23 @@ import type { WalletTask } from '@/features/atlas2026/singlepane/domain/walletTa
 /** `table`: each change is written to `atlas.wallet_task_checks`. `memory`: changes live in this hook's state until the page reloads. */
 type CheckStorage = 'loading' | 'table' | 'memory'
 
+const HOUR_MS = 60 * 60 * 1000
+
 /**
  * The current time as state. It is rewritten at the first moment of the next
  * local calendar day, and when the page becomes visible again, so a wallet
  * left open overnight moves yesterday's checked rows to the completed list.
+ * With `everyHour` true it is also rewritten at the top of each hour, which is
+ * when a form on an hourly schedule falls due.
  */
-export function useBusinessDayClock(): Date {
+export function useBusinessDayClock(everyHour = false): Date {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setNow(new Date()), Math.max(1000, startOfNextBusinessDay(now).getTime() - Date.now() + 1000))
+    const nextDay = startOfNextBusinessDay(now).getTime()
+    const nextHour = (Math.floor(now.getTime() / HOUR_MS) + 1) * HOUR_MS
+    const nextTick = everyHour ? Math.min(nextDay, nextHour) : nextDay
+    const timer = window.setTimeout(() => setNow(new Date()), Math.max(1000, nextTick - Date.now() + 1000))
     const onVisible = () => {
       if (document.visibilityState === 'visible') setNow(new Date())
     }
@@ -30,7 +37,7 @@ export function useBusinessDayClock(): Date {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [now])
+  }, [everyHour, now])
 
   return now
 }

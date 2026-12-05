@@ -11,6 +11,7 @@ import { AtlasInsetCard, AtlasOverline, AtlasTextButton } from '@/features/atlas
 import { createFallbackAvatarDataUrl } from '@/features/atlas2026/components/avatarFallback'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { tierHasDefaultPermission, type AtlasPermissionKey, type TierKey } from '@/features/atlas2026/shared/tiers'
+import type { WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
 import {
   checkedTodayIds,
   completedTasks,
@@ -39,11 +40,13 @@ import {
   fixtureAccount,
   fixtureEarlierChecks,
   fixtureMetaLines,
+  fixtureSponsees,
   fixtureStanding,
   fixtureTierLabel
 } from './walletLayoutFixtures'
 
 const NO_PEOPLE: WalletPerson[] = []
+const NO_SPONSEES: WalletSponsee[] = []
 const FIXTURE_CARDS = NAVIGATOR_WALLET_CARD_ENTRIES.map((entry) => entry.card)
 
 const TODAY_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -74,6 +77,8 @@ export default function WalletLayoutPrototypePage() {
     )
     return checks.filter((check) => shownTaskIds.has(check.taskId))
   }, [checks, hasPermission])
+  // The fixture viewer sponsors people when the chosen tier seeds `sponsorship.give`.
+  const sponsees = React.useMemo(() => (hasPermission('sponsorship.give') ? fixtureSponsees(now) : NO_SPONSEES), [hasPermission, now])
   const tasksOnPad = React.useMemo(() => padTasks(dueTasks, shownChecks, now), [dueTasks, shownChecks, now])
   const completed = React.useMemo(() => completedTasks(shownChecks, now), [shownChecks, now])
   const checkedTaskIds = React.useMemo(() => checkedTodayIds(shownChecks, now), [shownChecks, now])
@@ -155,7 +160,8 @@ export default function WalletLayoutPrototypePage() {
             completed,
             onReopenTask: reopenTask,
             selectedPersonId: queuePersonId,
-            onSelectPerson: setQueuePersonId
+            onSelectPerson: setQueuePersonId,
+            sponsees
           }}
         />
       </div>

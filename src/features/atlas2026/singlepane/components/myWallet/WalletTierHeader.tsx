@@ -22,6 +22,8 @@ interface WalletTierHeaderProps {
   standing: TierStanding | null
   /** Extra `label: value` lines printed under the identity block. */
   metaLines: Array<{ label: string; value: React.ReactNode }>
+  /** False leaves out the organization and email lines: the header of a person whose account lines the viewer is not given. */
+  showAccountLines?: boolean
   isUploadingAvatar: boolean
   avatarUploadError: string | null
   onReplaceAvatar?: (file: File) => Promise<unknown> | unknown
@@ -53,6 +55,7 @@ export default function WalletTierHeader({
   fallbackAvatar,
   standing,
   metaLines,
+  showAccountLines = true,
   isUploadingAvatar,
   avatarUploadError,
   onReplaceAvatar
@@ -104,10 +107,14 @@ export default function WalletTierHeader({
             </div>
           ) : null}
           {definition ? <small className="atlas-meta block text-white">{definition.purpose}</small> : null}
-          <small className="atlas-meta block text-white">Org: {accountSettings.organization || 'not recorded'}</small>
-          <small className="atlas-meta block text-white" style={{ textTransform: 'none' }}>
-            E: {accountSettings.email || 'not recorded'}
-          </small>
+          {showAccountLines ? (
+            <>
+              <small className="atlas-meta block text-white">Org: {accountSettings.organization || 'not recorded'}</small>
+              <small className="atlas-meta block text-white" style={{ textTransform: 'none' }}>
+                E: {accountSettings.email || 'not recorded'}
+              </small>
+            </>
+          ) : null}
           {metaLines.map((line) => (
             <small key={line.label} className="atlas-meta block text-white">
               {line.label}: {line.value}

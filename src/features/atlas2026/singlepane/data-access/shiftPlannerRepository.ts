@@ -1,0 +1,355 @@
+/**
+ * Shift planner Remote Procedure Calls (RPCs). Reads and writes go through
+ * `atlas.fn_shift_*` so the hook rule and the notice fan-out stay in the database.
+ */
+import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
+import {
+  dayMarkFlagsSupervision,
+  type DayMark,
+  type ShiftKind,
+  type ShiftStanding,
+  type ShiftStatus
+} from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+
+export interface ShiftSlot {
+  id: string
+  kind: ShiftKind
+  label: string
+  startsAt: string
+  endsAt: string
+  status: ShiftStatus
+  assigneePersonId: string | null
+  assigneeName: string | null
+  offeredByPersonId: string | null
+  sourcedByPersonId: string | null
+  note: string | null
+}
+
+export interface UnavailabilityWindow {
+  id: string
+  startsAt: string
+  endsAt: string
+  note: string | null
+}
+
+export interface ShiftSwap {
+  id: string
+  status: string
+  proposerPersonId: string
+  proposerName: string
+  counterpartyPersonId: string
+  counterpartyName: string
+  slotId: string
+  slotLabel: string
+  slotStartsAt: string
+  counterSlotId: string
+  counterLabel: string
+  counterStartsAt: string
+}
+
+export type NoticeKind = 'shift_available' | 'shift_swap' | 'designation_offer' | 'secondment_offer'
+
+export interface StaffNotice {
+  id: string
+  kind: NoticeKind
+  subjectId: string | null
+  title: string
+  body: string | null
+  payload: Record<string, unknown>
+  readAt: string | null
+  createdAt: string
+}
+
+export interface ShiftReport {
+  id: string
+  slotId: string
+  personId: string
+  kind: 'huddle' | 'eotd'
+  willDo: string | null
+  successMeasure: string | null
+  didDo: string | null
+  metMeasures: string | null
+  stucks: string | null
+  dayMark: DayMark | null
+  supervisionFlag: boolean
+  submittedAt: string
+  slotLabel: string
+  slotKind: ShiftKind
+  startsAt: string
+  endsAt: string
+}
+
+export interface DayNote {
+  id: string
+  onDate: string
+  body: string
+}
+
+export interface AttendanceRow {
+  id: string
+  slotId: string
+  personId: string
+  personName: string
+  kind: 'callout' | 'no_call_no_show'
+  note: string | null
+  loggedAt: string
+}
+
+export interface ShiftBoard {
+  personId: string
+  standing: ShiftStanding
+  slots: ShiftSlot[]
+  unavailability: UnavailabilityWindow[]
+  swaps: ShiftSwap[]
+  notices: StaffNotice[]
+  reports: ShiftReport[]
+  dayNotes: DayNote[]
+  attendance: AttendanceRow[]
+}
+
+export interface EligiblePerson {
+  personId: string
+  displayName: string
+  standing: ShiftStanding
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null
+}
+
+function isKind(value: unknown): value is ShiftKind {
+  return value === 'respite' || value === 'warmline'
+}
+
+function isStatus(value: unknown): value is ShiftStatus {
+  return value === 'open' || value === 'covered' || value === 'offered'
+}
+
+function isStanding(value: unknown): value is ShiftStanding {
+  return value === 'clear' || value === 'schedule_removed' || value === 'separation_recommended'
+}
+
+function isNoticeKind(value: unknown): value is NoticeKind {
+  return value === 'shift_available' || value === 'shift_swap' || value === 'designation_offer' || value === 'secondment_offer'
+}
+
+function isDayMark(value: unknown): value is DayMark {
+  return value === 'it_sucked' || value === 'good_day' || value === 'helpful' || value === 'confused'
+}
+
+function rows(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : []
+}
+
+function parseSlot(row: Record<string, unknown>): ShiftSlot | null {
+  if (typeof row.id !== 'string' || !isKind(row.kind) || !isStatus(row.status) || typeof row.starts_at !== 'string' || typeof row.ends_at !== 'string') {
+    return null
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    label: text(row.label) || row.kind,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    status: row.status,
+    assigneePersonId: text(row.assignee_person_id),
+    assigneeName: text(row.assignee_name),
+    offeredByPersonId: text(row.offered_by_person_id),
+    sourcedByPersonId: text(row.sourced_by_person_id),
+    note: text(row.note)
+  }
+}
+
+function parseBoard(data: unknown): ShiftBoard {
+  const row = isRecord(data) ? data : {}
+  const standing = isStanding(row.standing) ? row.standing : 'clear'
+  return {
+    personId: text(row.person_id) || '',
+    standing,
+    slots: rows(row.slots).flatMap((entry) => {
+      const slot = parseSlot(entry)
+      return slot ? [slot] : []
+    }),
+    unavailability: rows(row.unavailability).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || typeof entry.starts_at !== 'string' || typeof entry.ends_at !== 'string') return []
+      return [{ id: entry.id, startsAt: entry.starts_at, endsAt: entry.ends_at, note: text(entry.note) }]
+    }),
+    swaps: rows(row.swaps).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || typeof entry.counter_slot_id !== 'string') return []
+      return [{
+        id: entry.id,
+        status: text(entry.status) || 'proposed',
+        proposerPersonId: text(entry.proposer_person_id) || '',
+        proposerName: text(entry.proposer_name) || 'someone',
+        counterpartyPersonId: text(entry.counterparty_person_id) || '',
+        counterpartyName: text(entry.counterparty_name) || 'someone',
+        slotId: entry.slot_id,
+        slotLabel: text(entry.slot_label) || 'shift',
+        slotStartsAt: text(entry.slot_starts_at) || '',
+        counterSlotId: entry.counter_slot_id,
+        counterLabel: text(entry.counter_label) || 'shift',
+        counterStartsAt: text(entry.counter_starts_at) || ''
+      }]
+    }),
+    notices: rows(row.notices).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || !isNoticeKind(entry.kind) || typeof entry.created_at !== 'string') return []
+      return [{
+        id: entry.id,
+        kind: entry.kind,
+        subjectId: text(entry.subject_id),
+        title: text(entry.title) || entry.kind,
+        body: text(entry.body),
+        payload: isRecord(entry.payload) ? entry.payload : {},
+        readAt: text(entry.read_at),
+        createdAt: entry.created_at
+      }]
+    }),
+    reports: rows(row.reports).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || (entry.kind !== 'huddle' && entry.kind !== 'eotd')) return []
+      if (!isKind(entry.slot_kind) || typeof entry.starts_at !== 'string' || typeof entry.ends_at !== 'string') return []
+      const dayMark = isDayMark(entry.day_mark) ? entry.day_mark : null
+      return [{
+        id: entry.id,
+        slotId: entry.slot_id,
+        personId: text(entry.person_id) || '',
+        kind: entry.kind,
+        willDo: text(entry.will_do),
+        successMeasure: text(entry.success_measure),
+        didDo: text(entry.did_do),
+        metMeasures: text(entry.met_measures),
+        stucks: text(entry.stucks),
+        dayMark,
+        supervisionFlag: entry.supervision_flag === true || (dayMark ? dayMarkFlagsSupervision(dayMark) : false),
+        submittedAt: text(entry.submitted_at) || entry.starts_at,
+        slotLabel: text(entry.slot_label) || entry.slot_kind,
+        slotKind: entry.slot_kind,
+        startsAt: entry.starts_at,
+        endsAt: entry.ends_at
+      }]
+    }),
+    dayNotes: rows(row.day_notes).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || typeof entry.on_date !== 'string') return []
+      return [{ id: entry.id, onDate: entry.on_date.slice(0, 10), body: typeof entry.body === 'string' ? entry.body : '' }]
+    }),
+    attendance: rows(row.attendance).flatMap((entry) => {
+      if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || (entry.kind !== 'callout' && entry.kind !== 'no_call_no_show')) return []
+      return [{
+        id: entry.id,
+        slotId: entry.slot_id,
+        personId: text(entry.person_id) || '',
+        personName: text(entry.person_name) || 'someone',
+        kind: entry.kind,
+        note: text(entry.note),
+        loggedAt: text(entry.logged_at) || ''
+      }]
+    })
+  }
+}
+
+async function callRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
+  if (!hasSupabaseConfig || !supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase.schema('atlas').rpc(name, args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function loadShiftPlanner(rangeStart: string, rangeEnd: string): Promise<ShiftBoard> {
+  const data = await callRpc('fn_shift_planner_load', { range_start: rangeStart, range_end: rangeEnd })
+  return parseBoard(data)
+}
+
+export async function loadEligibleStaff(kind: ShiftKind | 'travel'): Promise<EligiblePerson[]> {
+  const data = await callRpc('fn_shift_eligible_staff', { slot_kind: kind })
+  return rows(data).flatMap((entry) => {
+    if (typeof entry.person_id !== 'string') return []
+    return [{
+      personId: entry.person_id,
+      displayName: text(entry.display_name) || 'someone',
+      standing: isStanding(entry.standing) ? entry.standing : 'clear'
+    }]
+  })
+}
+
+export function publishShift(input: {
+  slotId: string | null
+  kind: ShiftKind
+  label: string
+  startsAt: string
+  endsAt: string
+  note: string
+  assigneePersonId: string | null
+  sourcedByPersonId: string | null
+}): Promise<unknown> {
+  return callRpc('fn_shift_publish', {
+    target_slot_id: input.slotId,
+    slot_kind: input.kind,
+    slot_label: input.label,
+    slot_starts: input.startsAt,
+    slot_ends: input.endsAt,
+    slot_note: input.note,
+    next_assignee_person_id: input.assigneePersonId,
+    next_sourced_by_person_id: input.sourcedByPersonId
+  })
+}
+
+export function takeShift(slotId: string): Promise<unknown> {
+  return callRpc('fn_shift_take', { target_slot_id: slotId })
+}
+
+export function offerShift(slotId: string): Promise<unknown> {
+  return callRpc('fn_shift_offer', { target_slot_id: slotId })
+}
+
+export function proposeSwap(slotId: string, counterSlotId: string): Promise<unknown> {
+  return callRpc('fn_shift_swap_propose', { target_slot_id: slotId, counter_slot_id: counterSlotId })
+}
+
+export function respondSwap(swapId: string, accept: boolean): Promise<unknown> {
+  return callRpc('fn_shift_swap_respond', { target_swap_id: swapId, accept })
+}
+
+export function setUnavailability(startsAt: string, endsAt: string, note: string): Promise<unknown> {
+  return callRpc('fn_shift_set_unavailability', { window_starts: startsAt, window_ends: endsAt, window_note: note })
+}
+
+export function clearUnavailability(id: string): Promise<unknown> {
+  return callRpc('fn_shift_clear_unavailability', { target_id: id })
+}
+
+export function saveShiftReport(slotId: string, kind: 'huddle' | 'eotd', payload: Record<string, string>): Promise<unknown> {
+  return callRpc('fn_shift_save_report', { target_slot_id: slotId, report_kind: kind, payload })
+}
+
+export function saveDayNote(onDate: string, body: string): Promise<unknown> {
+  return callRpc('fn_shift_save_day_note', { on_date: onDate, body })
+}
+
+export function logAttendance(slotId: string, personId: string, kind: 'callout' | 'no_call_no_show', note: string): Promise<unknown> {
+  return callRpc('fn_shift_log_attendance', {
+    target_slot_id: slotId,
+    target_person_id: personId,
+    attendance_kind: kind,
+    attendance_note: note
+  })
+}
+
+export function offerDesignation(personId: string, designation: string): Promise<unknown> {
+  return callRpc('fn_shift_offer_designation', { target_person_id: personId, designation })
+}
+
+export function offerSecondment(personId: string, host: string, startsOn: string, endsOn: string): Promise<unknown> {
+  return callRpc('fn_shift_offer_secondment', {
+    target_person_id: personId,
+    host_organization: host,
+    starts_on: startsOn,
+    ends_on: endsOn || null
+  })
+}
+
+export function respondNotice(noticeId: string, accept: boolean): Promise<unknown> {
+  return callRpc('fn_shift_respond_notice', { target_notice_id: noticeId, accept })
+}

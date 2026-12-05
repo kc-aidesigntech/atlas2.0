@@ -1,15 +1,18 @@
 /**
  * Builds the My Wallet task pad's due tasks from records the workspace has
- * already loaded. Nothing here reads the network or the clock; the caller
- * passes `now`.
+ * already loaded and the form schedules. Nothing here reads the network or
+ * the clock; the caller passes `now`.
  */
 import type { RegulationReviewDueItem } from '@/features/atlas2026/shared/contracts'
-import { DUE_AFTER_DAYS, type RegulationInstrument, type WalletPerson, type WalletTask } from './walletTasks'
+import { latestOccurrence, localDayKey, type FormSchedule, type FormSchedules } from './formSchedule'
+import type { RegulationInstrument, WalletPerson, WalletTask } from './walletTasks'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export interface WalletTaskSources {
   now: Date
+  /** The repeat rule of each scheduled form, from `atlas.form_schedules`. */
+  schedules: FormSchedules
   /** `enrollee_profile.write`. */
   canWorkEnrollees: boolean
   /** `supervision.receive`. */
@@ -45,13 +48,9 @@ function sameName(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase()
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
 /** The local calendar day `date` is in, as `YYYY-MM-DD`. */
 export function businessDayKey(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  return localDayKey(date)
 }
 
 /** The Monday of the local calendar week `date` is in, as `YYYY-MM-DD`. */
@@ -72,9 +71,24 @@ function daysSinceLatest(isos: string[], now: Date): number | null {
   return latest === null ? null : Math.max(0, Math.floor((now.getTime() - latest) / DAY_MS))
 }
 
-/** True with no record, and with a latest record at or past the due-after day count. */
-function isDue(daysWaiting: number | null): boolean {
-  return daysWaiting === null || daysWaiting >= DUE_AFTER_DAYS
+interface DueForm {
+  /** Names the occurrence the form fell due in; the task id ends with it. */
+  occurrenceKey: string
+  /** Whole days since the latest record; null when there is no record. */
+  daysWaiting: number | null
+}
+
+/**
+ * Reads whether a form is due now. The form is due when its schedule has an
+ * occurrence at or before `now` and no record was saved at or after that
+ * occurrence began. Null when it is not due.
+ */
+function dueForm(schedule: FormSchedule, recordIsos: string[], now: Date): DueForm | null {
+  const occurrence = latestOccurrence(schedule, now)
+  if (!occurrence) return null
+  const latest = latestMs(recordIsos)
+  if (latest !== null && latest >= occurrence.startsAt.getTime()) return null
+  return { occurrenceKey: occurrence.key, daysWaiting: daysSinceLatest(recordIsos, now) }
 }
 
 type WaitingTask = Extract<WalletTask, { daysWaiting: number | null }>
@@ -85,37 +99,47 @@ function byLongestWait(left: WaitingTask, right: WaitingTask): number {
 }
 
 /**
- * The due tasks, in pad order: the form tasks at or past the due-after day
- * count (longest wait first), then one task per missing regulation
- * instrument, then the lead and respite pickup tasks.
+ * The due tasks, in pad order: the scheduled form tasks that are due (longest
+ * wait first), then one task per missing regulation instrument, then the lead
+ * and respite pickup tasks.
  *
- * A form task's id ends with the Monday of the current week and a pickup
+ * A form task's id ends with the key of the occurrence it fell due in, an
+ * instrument task's id ends with the Monday of the current week, and a pickup
  * task's id ends with the current day. A task checked without its record
- * being submitted is therefore a new, unchecked task in the next week or day.
+ * being submitted is therefore a new, unchecked task in the next occurrence,
+ * week or day.
  */
 export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
-  const { now } = sources
+  const { now, schedules } = sources
   const week = businessWeekKey(now)
   const day = businessDayKey(now)
   const waiting: WaitingTask[] = []
 
   if (sources.canWorkEnrollees) {
     sources.assignedEnrollees.forEach((enrollee) => {
-      const daysWaiting = daysSinceLatest(
+      const due = dueForm(
+        schedules.ipscc_encounter,
         sources.ipsccSubmissions.filter((record) => record.enrolleeId === enrollee.id).map((record) => record.submittedAtIso),
         now
       )
-      if (!isDue(daysWaiting)) return
-      waiting.push({ kind: 'ipscc_due', id: `ipscc:${enrollee.id}:${week}`, personId: enrollee.id, personName: enrollee.name, daysWaiting })
+      if (!due) return
+      waiting.push({
+        kind: 'ipscc_due',
+        id: `ipscc:${enrollee.id}:${due.occurrenceKey}`,
+        personId: enrollee.id,
+        personName: enrollee.name,
+        daysWaiting: due.daysWaiting
+      })
     })
   }
 
   if (sources.canWorkEnrollees || sources.canReceiveSupervision) {
-    const daysWaiting = daysSinceLatest(
+    const due = dueForm(
+      schedules.self_reflection,
       sources.selfAssessments.map((record) => record.submittedAtIso),
       now
     )
-    if (isDue(daysWaiting)) waiting.push({ kind: 'self_reflection_due', id: `self-reflection:${week}`, daysWaiting })
+    if (due) waiting.push({ kind: 'self_reflection_due', id: `self-reflection:${due.occurrenceKey}`, daysWaiting: due.daysWaiting })
   }
 
   // A closed session is a record; an open session is not.
@@ -125,43 +149,46 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
   if (sources.canGiveSupervision) {
     // A supervisor's session list holds the sessions they gave, so their tasks are one per supervised person.
     sources.managedNavigators.forEach((navigator) => {
-      const reviewDays = daysSinceLatest(
+      const review = dueForm(
+        schedules.supervisor_weekly_review,
         sources.supervisorAssessments
           .filter((record) => sameName(record.supervisorName, sources.supervisorName) && sameName(record.navigatorName, navigator.name))
           .map((record) => record.submittedAtIso),
         now
       )
-      if (isDue(reviewDays)) {
+      if (review) {
         waiting.push({
           kind: 'navigator_review_due',
-          id: `navigator-review:${navigator.id}:${week}`,
+          id: `navigator-review:${navigator.id}:${review.occurrenceKey}`,
           personId: navigator.id,
           personName: navigator.name,
-          daysWaiting: reviewDays
+          daysWaiting: review.daysWaiting
         })
       }
-      const sessionDays = daysSinceLatest(
+      const session = dueForm(
+        schedules.create_session,
         closedSessions
-          .filter((session) => sameName(session.supervisorName, sources.supervisorName) && sameName(session.navigatorName, navigator.name))
+          .filter((record) => sameName(record.supervisorName, sources.supervisorName) && sameName(record.navigatorName, navigator.name))
           .map(sessionTime),
         now
       )
-      if (isDue(sessionDays)) {
+      if (session) {
         waiting.push({
           kind: 'navigator_create_session_due',
-          id: `navigator-create-session:${navigator.id}:${week}`,
+          id: `navigator-create-session:${navigator.id}:${session.occurrenceKey}`,
           personId: navigator.id,
           personName: navigator.name,
-          daysWaiting: sessionDays
+          daysWaiting: session.daysWaiting
         })
       }
     })
   } else if (sources.canReceiveSupervision) {
-    const daysWaiting = daysSinceLatest(
+    const due = dueForm(
+      schedules.create_session,
       closedSessions.filter((session) => sameName(session.navigatorName, sources.viewerName)).map(sessionTime),
       now
     )
-    if (isDue(daysWaiting)) waiting.push({ kind: 'create_session_due', id: `create-session:${week}`, daysWaiting })
+    if (due) waiting.push({ kind: 'create_session_due', id: `create-session:${due.occurrenceKey}`, daysWaiting: due.daysWaiting })
   }
 
   const tasks: WalletTask[] = waiting.sort(byLongestWait)
@@ -192,4 +219,43 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
   }
 
   return tasks
+}
+
+export interface SponseeTaskSources {
+  now: Date
+  schedules: FormSchedules
+  /** The sponsee's name as their records carry it. */
+  name: string
+  /** `supervision.receive`, as the sponsee's active tier seeds it. */
+  canReceiveSupervision: boolean
+  selfAssessments: WalletTaskSources['selfAssessments']
+  createSessions: WalletTaskSources['createSessions']
+}
+
+/**
+ * The two form tasks a sponsor is shown for one sponsee: the sponsee's
+ * self-reflection and their supervisor session, each when it is due. Enrollee,
+ * supervisor and pickup tasks are not built for a sponsee.
+ */
+export function buildSponseeTasks(sources: SponseeTaskSources): WalletTask[] {
+  return buildWalletTasks({
+    now: sources.now,
+    schedules: sources.schedules,
+    canWorkEnrollees: false,
+    canReceiveSupervision: sources.canReceiveSupervision,
+    canGiveSupervision: false,
+    canEngageLeads: false,
+    canTakeRespiteShifts: false,
+    viewerName: sources.name,
+    supervisorName: '',
+    assignedEnrollees: [],
+    ipsccSubmissions: [],
+    regulationReviews: [],
+    selfAssessments: sources.selfAssessments,
+    createSessions: sources.createSessions,
+    managedNavigators: [],
+    supervisorAssessments: [],
+    availableLeadCount: null,
+    openRespiteShiftCount: null
+  })
 }

@@ -3,6 +3,8 @@ import { History } from 'lucide-react'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { AtlasIconButton, AtlasPanel } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { tierDisplayLabel } from '@/features/atlas2026/shared/tiers'
+import { sponseeDueLabel, type WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
 import type { CompletedTask } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
 import {
   filterTasksByPerson,
@@ -13,9 +15,10 @@ import {
   type WalletTask
 } from '@/features/atlas2026/singlepane/domain/walletTasks'
 import CompletedTasksDialog from './CompletedTasksDialog'
-import LegalPad, { PadCheckRow, PadNoteRow } from './LegalPad'
+import LegalPad, { PadCheckRow, PadLinkRow, PadNoteRow } from './LegalPad'
 import PadPersonFilterRow from './PadPersonFilterRow'
 import PadScrollTrack from './PadScrollTrack'
+import SponseeDialog from './SponseeDialog'
 import WalletColumnHeading from './WalletColumnHeading'
 import WalletTaskText from './WalletTaskText'
 
@@ -44,16 +47,21 @@ export interface WalletRoutesColumnProps {
   onReopenTask: (taskId: string, reason: string) => void
   selectedPersonId: string | null
   onSelectPerson: (personId: string | null) => void
+  /** The people the viewer sponsors; the sponsees tab lists one row for each, above that tab's tasks. */
+  sponsees?: WalletSponsee[]
   /** Printed in red under the heading: a check that was not saved. */
   errorNote?: string | null
   /** Printed under the heading: where the checks are being kept when that is not the database. */
   storageNote?: string | null
 }
 
+const NO_SPONSEES: WalletSponsee[] = []
+
 /**
  * Column 2 of My Wallet: the person filter row, then the legal pad with its
  * tabs and the scroll track beside it. The button in the pad's header opens
- * the completed list.
+ * the completed list. On the sponsees tab a press on a sponsee's row opens
+ * that person's header and due forms in `SponseeDialog`.
  */
 export default function WalletRoutesColumn({
   people,
@@ -67,6 +75,7 @@ export default function WalletRoutesColumn({
   onReopenTask,
   selectedPersonId,
   onSelectPerson,
+  sponsees = NO_SPONSEES,
   errorNote = null,
   storageNote = null
 }: WalletRoutesColumnProps) {
@@ -75,8 +84,15 @@ export default function WalletRoutesColumn({
   const pageId = React.useId()
   const [activeTabKey, setActiveTabKey] = React.useState(tabs[0]?.key ?? '')
   const [isCompletedOpen, setIsCompletedOpen] = React.useState(false)
+  const [openSponseeId, setOpenSponseeId] = React.useState<string | null>(null)
   const activeTab = tabs.find((tab) => tab.key === activeTabKey) ?? tabs[0] ?? null
   const visibleTasks = activeTab ? filterTasksByPerson(filterTasksByTab(tasks, activeTab), selectedPersonId) : []
+  // The sponsee rows print on the sponsees tab only, and the person circles do not filter them.
+  const visibleSponsees = activeTab?.category === 'sponsees' ? sponsees : NO_SPONSEES
+  const sponseeFlag = flagTabs.find((tab) => tab.category === 'sponsees') ?? null
+  const allTab = flagTabs.find((tab) => tab.category === null) ?? flagTabs[0] ?? null
+  // A sponsee who left the list while their overlay was open closes it.
+  const openSponsee = sponsees.find((sponsee) => sponsee.personId === openSponseeId) ?? null
 
   return (
     <AtlasPanel className="flex h-full flex-col" contentClassName="flex min-h-0 flex-1 flex-col gap-5">
@@ -122,22 +138,38 @@ export default function WalletRoutesColumn({
                 </AtlasIconButton>
               }
             >
-              {visibleTasks.length ? (
-                visibleTasks.map((task) => (
-                  <PadCheckRow
-                    key={task.id}
-                    checked={checkedTaskIds.has(task.id)}
-                    onToggle={() => onToggleTask(task)}
-                    flag={taskFlag(task, flagTabs)}
-                  >
-                    <WalletTaskText task={task} />
-                  </PadCheckRow>
-                ))
-              ) : (
+              {visibleSponsees.map((sponsee) => (
+                <PadLinkRow
+                  key={sponsee.personId}
+                  onPress={() => setOpenSponseeId(sponsee.personId)}
+                  trailing={sponseeDueLabel(sponsee)}
+                  flag={sponseeFlag ? { color: sponseeFlag.color, label: sponseeFlag.label } : null}
+                >
+                  <span className="truncate" data-pad-sponsee={sponsee.personId}>
+                    {sponsee.name}
+                    {sponsee.standing ? ` · ${tierDisplayLabel(sponsee.standing.tierKey, sponsee.standing.tierStatus)}` : ''}
+                  </span>
+                </PadLinkRow>
+              ))}
+              {visibleTasks.map((task) => (
+                <PadCheckRow
+                  key={task.id}
+                  checked={checkedTaskIds.has(task.id)}
+                  onToggle={() => onToggleTask(task)}
+                  flag={taskFlag(task, flagTabs)}
+                >
+                  <WalletTaskText task={task} />
+                </PadCheckRow>
+              ))}
+              {!visibleTasks.length && !visibleSponsees.length ? (
                 <PadNoteRow>nothing on this tab{selectedPersonId ? ' for the chosen person' : ''}</PadNoteRow>
-              )}
+              ) : null}
             </LegalPad>
-            <PadScrollTrack listRef={pageRef} listId={pageId} contentKey={visibleTasks.map((task) => task.id).join('|')} />
+            <PadScrollTrack
+              listRef={pageRef}
+              listId={pageId}
+              contentKey={[...visibleSponsees.map((sponsee) => sponsee.personId), ...visibleTasks.map((task) => task.id)].join('|')}
+            />
           </div>
         </div>
       </div>
@@ -150,6 +182,7 @@ export default function WalletRoutesColumn({
         completed={completed}
         onReopenTask={onReopenTask}
       />
+      {allTab ? <SponseeDialog sponsee={openSponsee} onClose={() => setOpenSponseeId(null)} tab={allTab} flagTabs={flagTabs} /> : null}
     </AtlasPanel>
   )
 }

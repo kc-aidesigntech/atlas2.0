@@ -20,6 +20,7 @@ Words used on this page: a **tier holder** is a person with an active `atlas.peo
 | `20261115183000_t2b_no_enrollee_access.sql` | Peer Resident (`t2b`) loses enrollee access: deletes its `enrollee_profile.write` and `regulation_variables.write` grants and its `enrollee_profiles_and_regulation` capability row; removes `assigned enrollees` from its menu row; narrows `fn_wallet_caller_is_navigator`, `fn_navigator_assign_enrollment_to_self`, and `fn_navigator_unassign_enrollment_from_self` to `t3a`; narrows `enrollment_requests_staff_select` and the two `public_referral_intake_events` staff policies to `t3a` / `t4` / `t4plus`. The file raises and changes nothing when a person who holds `t2b` without `t3a` / `t4` / `t4plus` still has an open `navigator_assignments` row. |
 | `20261116090000_wallet_task_checks.sql` | `atlas.wallet_task_checks`: the tasks a person checked on the My Wallet task pad; own-row Row-Level Security (RLS) policies that require `wallet.access`; column grants. |
 | `20261116091000_wallet_task_checks_reason_required.sql` | Replaces the `wallet_task_checks_reopen_reason_check` constraint so a reopened check with a null reason is rejected. |
+| `20261124060000_form_schedules.sql` | `atlas.form_schedules`: the repeat rule of each form the My Wallet task pad schedules; read by every signed-in user, updated by a system administrator; four rows seeded, each weekly on Monday. |
 
 ### `ends_on` rule
 
@@ -118,7 +119,7 @@ Fallback `action_menus` when no legacy row existed: `t3a` route planning, log co
 
 ## Feature tables (`20261104190500_tier_feature_tables.sql`)
 
-Every table has RLS enabled with the same pattern: the person named on the row reads it; holders of the feature's permission key read and write; `fn_is_system_admin()` does everything. `wallet_task_checks` differs: only the person named on the row reads or writes it.
+Every table has RLS enabled with the same pattern: the person named on the row reads it; holders of the feature's permission key read and write; `fn_is_system_admin()` does everything. `wallet_task_checks` differs: only the person named on the row reads or writes it. `form_schedules` differs: every signed-in user reads it and only `fn_is_system_admin()` updates it.
 
 | Table | Columns of note | Read | Write |
 |-------|-----------------|------|-------|
@@ -132,6 +133,7 @@ Every table has RLS enabled with the same pattern: the person named on the row r
 | `secondment_schedule` | `secondment_id`, `day_of_week` (0 Sunday – 6 Saturday), `starts_time`, `ends_time`, `location` | seconded person, `secondment_schedule.view`, `supervision.give` | `supervision.give` |
 | `leads` | `person_id` (nullable), `display_name`, `phone`, `email`, `source`, `stage` (`new` \| `contacted` \| `engaged` \| `referred` \| `closed`), `owner_person_id`, `notes`, `last_contact_at` | the lead's own person, the owner, `leads.engage` | `leads.engage` |
 | `wallet_task_checks` | `person_id` (default `fn_current_person_id()`), `task_key`, `task` (jsonb), `done_at`, `reopened_at`, `reopen_reason` (both set or both null). One open row per `(person_id, task_key)` (partial unique index). | the person on the row, with `wallet.access`. No `supervision.give` read and no `fn_is_system_admin()` policy. | the person on the row, with `wallet.access`: insert `task_key` and `task`; update `reopened_at` and `reopen_reason` on an open row; delete an open row whose `done_at` is under 24 hours old |
+| `form_schedules` | `form_key` (primary key: `ipscc_encounter`, `self_reflection`, `create_session`, `supervisor_weekly_review`), `label`, `is_active`, `frequency` (`hourly` \| `daily` \| `weekly` \| `monthly`), `interval_count` (1 – 99), `weekdays` (0 Sunday – 6 Saturday), `monthly_mode` (`day_of_month` \| `nth_weekday`), `month_days` (1 – 31), `nth_week` (1 – 4, -1 last), `nth_weekday`, `anchor_date`, `updated_at`, `updated_by_person_id` (both written by a trigger). A weekly row holds at least one weekday; a monthly row holds its mode and that mode's days. | any signed-in user | `fn_is_system_admin()`: update of the nine rule columns from `is_active` through `anchor_date`. No insert or delete for `authenticated`. |
 
 `public_referral_intake_events.referrer_person_id` (nullable, → `atlas.people`) records who made the referral so it counts toward that person's sponsorship record.
 
@@ -219,21 +221,39 @@ One panel for every tier. `MyWalletPanel` builds the data and `myWallet/WalletLa
 
 Tabs and row flags (`WALLET_TABS` in `singlepane/domain/walletTasks.ts`): `all` (white), `enrollees` (green, only with `enrollee_profile.write`), `leads` (blue), `sponsees` (yellow), `supervision` (orange). `tasksForViewer` removes every task whose category tab the viewer is not shown, so a viewer without `enrollee_profile.write` is given no enrollee task. A row whose task has a category prints that category's colour flag at its right end.
 
-Tasks (`buildWalletTasks` in `singlepane/domain/walletTaskBuilder.ts`). A form is due when it has no saved record or its latest saved record is 7 or more days old (`DUE_AFTER_DAYS`). Records whose id is written by a seed builder in `singlepane/domain/ipsccSeeds.ts` (`isSeedProgramRecordId`) are left out before the builder runs.
+Tasks (`buildWalletTasks` in `singlepane/domain/walletTaskBuilder.ts`). Each form reads its repeat rule from `atlas.form_schedules` (see **Form timing** below). A form is due when its rule has an occurrence that has begun and no record was saved at or after the start of the latest such occurrence. Records whose id is written by a seed builder in `singlepane/domain/ipsccSeeds.ts` (`isSeedProgramRecordId`) are left out before the builder runs.
 
 | Task | Built for | Due when | Tab |
 |------|-----------|----------|-----|
-| IPSCC with one enrollee | `enrollee_profile.write`, one per assigned enrollee | no saved encounter record for that enrollee in 7 days | enrollees |
-| Mental Health Self-Care Agency (MH-SCA) / Stress Vulnerability Scale (SVS) instrument | `enrollee_profile.write`, one per missing instrument on an open weekly regulation review | the review is open | enrollees |
-| self-reflection | `enrollee_profile.write` or `supervision.receive` | no saved self-reflection in 7 days | none |
-| supervisor C.R.E.A.T.E. session | `supervision.receive` without `supervision.give` | no closed session naming the viewer in 7 days | supervision |
-| weekly review of one navigator; C.R.E.A.T.E. session with one navigator | `supervision.give`, one each per navigator the viewer has claimed | no saved review / closed session by the viewer for that navigator in 7 days | supervision |
+| IPSCC with one enrollee | `enrollee_profile.write`, one per assigned enrollee | no saved encounter record for that enrollee since the latest `ipscc_encounter` occurrence began | enrollees |
+| Mental Health Self-Care Agency (MH-SCA) / Stress Vulnerability Scale (SVS) instrument | `enrollee_profile.write`, one per missing instrument on an open weekly regulation review | the review is open (cadence set under `Forced regulation review` on the admin assessments screen, not in `form_schedules`) | enrollees |
+| self-reflection | `enrollee_profile.write` or `supervision.receive` | no saved self-reflection since the latest `self_reflection` occurrence began | none |
+| supervisor C.R.E.A.T.E. session | `supervision.receive` without `supervision.give` | no closed session naming the viewer since the latest `create_session` occurrence began | supervision |
+| weekly review of one navigator; C.R.E.A.T.E. session with one navigator | `supervision.give`, one each per navigator the viewer has claimed | no saved review by the viewer for that navigator since the latest `supervisor_weekly_review` occurrence began; no closed session by the viewer for that navigator since the latest `create_session` occurrence began | supervision |
 | pick up leads | `leads.engage` | `atlas.leads` rows the caller can read with no owner and `stage` not `closed` (count > 0) | leads |
 | pick up respite shift | `respite_shifts.take` | `atlas.respite_shifts` rows the caller can read with `status = 'cancelled'` and `ends_at` in the future (count > 0) | none |
 
-No task is written for the `sponsees` tab; it prints `nothing on this tab`. The task kinds `contact_bridgeline` and `follow_up` exist in `walletTasks.ts` and are written only by the prototype fixtures.
+No task is written for the `sponsees` tab; it prints the viewer's sponsees (see **Sponsees** below), or `nothing on this tab` when there are none. The task kinds `contact_bridgeline` and `follow_up` exist in `walletTasks.ts` and are written only by the prototype fixtures.
 
-A form task's id ends with the Monday of the current local week and a pickup task's id ends with the current local day. Saving the form's record removes its task from the pad without a check.
+A form task's id ends with the key of the occurrence it is due for: the occurrence's local date (`2026-11-23`), or for an hourly rule the Coordinated Universal Time (UTC) hour the occurrence began (`2026-11-23T20`). An instrument task's id ends with the Monday of the current local week and a pickup task's id ends with the current local day. Saving the form's record removes its task from the pad without a check. A check is stored under the task id, so a check made for one occurrence does not check the next.
+
+**Form timing** (`singlepane/domain/formSchedule.ts`, `singlepane/data-access/formScheduleRepository.ts`, `singlepane/hooks/useFormSchedules.ts`). `latestOccurrence(schedule, now)` returns the start of the latest occurrence at or before `now`, in the viewer's local time, and nothing before `anchor_date` or for a row with `is_active` false.
+
+| `frequency` | An occurrence begins |
+|-------------|----------------------|
+| `hourly` | every `interval_count` hours, counted from local midnight on `anchor_date` |
+| `daily` | at local midnight every `interval_count` days, counted from `anchor_date` |
+| `weekly` | at local midnight on each day in `weekdays`, in every `interval_count`th week counted from the week of `anchor_date`; a week runs Monday through Sunday |
+| `monthly`, `day_of_month` | at local midnight on each day in `month_days`, in every `interval_count`th month counted from the month of `anchor_date`; a day past the month's end falls on its last day |
+| `monthly`, `nth_weekday` | at local midnight on the `nth_week` (first – fourth, or last) `nth_weekday` of every `interval_count`th month |
+
+`useFormSchedules` reads the table once when its component mounts. Until the table answers, and when it cannot be read (local mode, or a database without the table), the rules are `DEFAULT_FORM_SCHEDULES`: every form weekly on Monday from `2026-01-05`, the same as the seeded rows. With an hourly rule in the set, `useBusinessDayClock` also re-reads the time at the top of each hour.
+
+The rules are edited on the admin `assessments` screen in the `Form timing` card (`admin/components/AdminFormSchedulesCard.tsx`): the four forms on the left, each with its rule as a sentence (`describeFormSchedule`); on the right the chosen form's `scheduled` checkbox, `repeats every` count and unit, start date, weekday buttons for a weekly rule, and day-of-month buttons or the which-weekday pair for a monthly rule. `save timing` updates the one row; `formScheduleProblem` names an incomplete rule and disables the button. The card prints `The schedule table was not read` and disables saving when the rules came from the defaults. The `Interval assessment rules` and `Forced regulation review` cards on the same screen keep their own cadence settings and do not read `form_schedules`.
+
+**Sponsees** (`singlepane/hooks/useWalletSponsees.ts`, `singlepane/domain/walletSponsees.ts`, `myWallet/SponseeDialog.tsx`). The `sponsees` tab prints one row per person with an `active` row in `fn_wallet_overview.sponsorships_given`, above that tab's tasks: an arrow, the person's name and tier, and `<n> due`, `nothing due`, or `records not read`. The person circles do not filter these rows. A press opens `SponseeDialog`: the sponsorship's start date; the identity header (`WalletTierHeader`) with the sponsee's name, tier line, status pill, badge, ribbon, designations and tier purpose, and no organization, email or meta lines; and a pad of the sponsee's due forms. The pad's checkboxes take no press, and the sponsee's own checks are not read (`wallet_task_checks` is own-row only).
+
+For each sponsee the hook reads `people_tiers` and `tier_designations` by person id (`loadPersonTierRecords`) and the saved self-reflections and supervisor sessions by name (`loadSponseeFormRecords`: `navigator_ips_self_assessments` and `navigator_create_sessions` where `navigator_name` is the sponsee's `display_name`; both tables key a record by name). `buildSponseeTasks` then builds the self-reflection and supervisor C.R.E.A.T.E. session tasks under the same `form_schedules` rules, for a sponsee whose active tier seeds `supervision.receive` (`t2` and above). A Candidate (`t1`) has no form, so the pad prints `no form is due`. A record saved under a name that differs from the sponsee's `display_name` is not matched, and that form prints as due.
 
 Checks (`singlepane/domain/walletTaskChecks.ts`, `singlepane/hooks/useWalletTaskChecks.ts`, `singlepane/data-access/walletTaskCheckRepository.ts`). The business day is the local calendar day; `useBusinessDayClock` re-reads the time at local midnight and when the tab becomes visible.
 
@@ -242,11 +262,18 @@ Checks (`singlepane/domain/walletTaskChecks.ts`, `singlepane/hooks/useWalletTask
 - From the next day the check is listed in the completed dialog (`myWallet/CompletedTasksDialog.tsx`, opened by the history button at the pad's top right). Unchecking there requires a reason and updates the row's `reopened_at` and `reopen_reason`; the row is kept and no longer listed.
 - When the table cannot be read (local mode, or a database without the table) the checks are held in component state and the column prints `checked tasks are kept on this page only, until it reloads`.
 
+**Shift planner** (`singlepane/components/shiftPlanner/`, `20261205090000_shift_planner.sql`). The notebook renders under the two columns on My Wallet only. It is a separate motif from the legal pad. `atlas.respite_shifts` stays the self-scheduled list on the Respite shifts screen. The planner board is `atlas.shift_slots`: `open` (red, nobody holds it), `covered` (green, scheduled), or `offered` (yellow). Offering does not clear the assignee; they stay on the hook until someone else takes the slot.
+
+Respite slots use `respite_shifts.take`. Warm-line slots use `warmline_agent.access`. Neither gate reads the `warmline_operator` designation. `supervision.give` publishes slots, logs callouts and no-call no-shows, and reads reports. A huddle is due 12 minutes after the shift starts. An end of the day (EOTD) report can flash in the last 30 minutes and is due 10 minutes before the end. Both forms open only while now is inside a shift the viewer holds. `it_sucked` and `confused` set `supervision_flag`.
+
+Three callouts, or one no-call no-show, writes `atlas.shift_schedule_standing.status = schedule_removed`: future slots the person did not source go back to open, and they can publish only a stay sourced by themselves. A no-show on one of those stays writes `separation_recommended`. The account and the tier are not changed. Unavailability hides nothing on the calendar; it blocks a take and skips the notice. Notices land on the offers tab (open shifts, swaps, designation offers, secondment offers). Contracts: [sql-rpc-contracts.md](./sql-rpc-contracts.md).
+
 The wallet no longer prints these sections; each record is read where the table says.
 
 | Former wallet section | Where it is read now |
 |-----------------------|----------------------|
-| `my sponsor`, `people I sponsor` | `sponsorships` screen |
+| `my sponsor` | `sponsorships` screen |
+| `people I sponsor` | the `sponsees` tab of the task pad; the `sponsorships` screen still lists them and holds the start and end actions |
 | `secondment schedule` | `secondment schedule` screen |
 | `respite shifts` | `respite shifts` screen |
 | `leads` owned count and **open leads** button | `leads` screen |

@@ -1,0 +1,509 @@
+/**
+ * Forms drawn inside the shift planner notebook. End of the day (EOTD) is the
+ * report due near the end of a shift.
+ */
+import React from 'react'
+import { DAY_MARKS, fromLocalInput, toLocalInput, type ShiftKind } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+import {
+  clearUnavailability,
+  loadEligibleStaff,
+  logAttendance,
+  offerDesignation,
+  offerSecondment,
+  offerShift,
+  proposeSwap,
+  publishShift,
+  saveShiftReport,
+  setUnavailability,
+  takeShift,
+  type EligiblePerson,
+  type ShiftBoard,
+  type ShiftSlot
+} from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
+import { PlannerField, PlannerOverlay, plannerInputClass, statusColor } from './plannerChrome'
+import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+
+export type PlannerDialog =
+  | { type: 'manage' }
+  | { type: 'source' }
+  | { type: 'unavailability' }
+  | { type: 'swap' }
+  | { type: 'huddle'; slotId: string }
+  | { type: 'eotd'; slotId: string }
+  | { type: 'detail'; slotId: string }
+  | { type: 'designation' }
+  | { type: 'secondment' }
+
+interface PlannerDialogsProps {
+  dialog: PlannerDialog
+  board: ShiftBoard
+  busy: boolean
+  canSupervise: boolean
+  canTake: (slot: ShiftSlot) => boolean
+  onClose: () => void
+  run: (action: () => Promise<unknown>) => Promise<boolean>
+}
+
+function slotById(board: ShiftBoard, slotId: string): ShiftSlot | null {
+  return board.slots.find((slot) => slot.id === slotId) ?? null
+}
+
+export default function PlannerDialogs({ dialog, board, busy, canSupervise, canTake, onClose, run }: PlannerDialogsProps) {
+  async function commit(action: () => Promise<unknown>) {
+    const saved = await run(action)
+    if (saved) onClose()
+  }
+
+  switch (dialog.type) {
+    case 'manage':
+      return <PublishForm busy={busy} onClose={onClose} onSubmit={(input) => commit(() => publishShift(input))} />
+    case 'source':
+      return (
+        <PublishForm
+          busy={busy}
+          sourced
+          personId={board.personId}
+          onClose={onClose}
+          onSubmit={(input) => commit(() => publishShift(input))}
+        />
+      )
+    case 'unavailability':
+      return (
+        <UnavailabilityForm
+          board={board}
+          busy={busy}
+          onClose={onClose}
+          onAdd={(startsAt, endsAt, note) => commit(() => setUnavailability(startsAt, endsAt, note))}
+          onClear={(id) => commit(() => clearUnavailability(id))}
+        />
+      )
+    case 'swap':
+      return <SwapForm board={board} busy={busy} onClose={onClose} onSubmit={(slotId, counterSlotId) => commit(() => proposeSwap(slotId, counterSlotId))} />
+    case 'huddle':
+      return <ReportForm dialog={dialog} board={board} busy={busy} onClose={onClose} onSubmit={(payload) => commit(() => saveShiftReport(dialog.slotId, 'huddle', payload))} />
+    case 'eotd':
+      return <ReportForm dialog={dialog} board={board} busy={busy} onClose={onClose} onSubmit={(payload) => commit(() => saveShiftReport(dialog.slotId, 'eotd', payload))} />
+    case 'detail':
+      return (
+        <DetailForm
+          slot={slotById(board, dialog.slotId)}
+          board={board}
+          busy={busy}
+          canSupervise={canSupervise}
+          canTake={canTake}
+          onClose={onClose}
+          onTake={(slotId) => commit(() => takeShift(slotId))}
+          onOffer={(slotId) => commit(() => offerShift(slotId))}
+          onAttendance={(slotId, personId, kind) => commit(() => logAttendance(slotId, personId, kind, ''))}
+        />
+      )
+    case 'designation':
+      return <DesignationForm busy={busy} onClose={onClose} onSubmit={(personId, designation) => commit(() => offerDesignation(personId, designation))} />
+    case 'secondment':
+      return <SecondmentForm busy={busy} onClose={onClose} onSubmit={(personId, host, startsOn, endsOn) => commit(() => offerSecondment(personId, host, startsOn, endsOn))} />
+    default: {
+      const unreachable: never = dialog
+      return unreachable
+    }
+  }
+}
+
+function PublishForm({
+  busy,
+  sourced = false,
+  personId = null,
+  onClose,
+  onSubmit
+}: {
+  busy: boolean
+  sourced?: boolean
+  personId?: string | null
+  onClose: () => void
+  onSubmit: (input: {
+    slotId: null
+    kind: ShiftKind
+    label: string
+    startsAt: string
+    endsAt: string
+    note: string
+    assigneePersonId: string | null
+    sourcedByPersonId: string | null
+  }) => void
+}) {
+  const [kind, setKind] = React.useState<ShiftKind>('respite')
+  const [label, setLabel] = React.useState('respite')
+  const [starts, setStarts] = React.useState(() => toLocalInput(new Date()))
+  const [ends, setEnds] = React.useState(() => toLocalInput(new Date(Date.now() + 4 * 60 * 60 * 1000)))
+  const [note, setNote] = React.useState('')
+  const [assignee, setAssignee] = React.useState('')
+  const [people, setPeople] = React.useState<EligiblePerson[]>([])
+
+  React.useEffect(() => {
+    if (sourced) return
+    let cancelled = false
+    void loadEligibleStaff(kind).then((rows) => {
+      if (!cancelled) setPeople(rows)
+    }).catch(() => {
+      if (!cancelled) setPeople([])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [kind, sourced])
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
+    const startsAt = fromLocalInput(starts)
+    const endsAt = fromLocalInput(ends)
+    if (!startsAt || !endsAt) return
+    const assigneePersonId = sourced ? personId : assignee || null
+    onSubmit({
+      slotId: null,
+      kind,
+      label: label.trim() || kind,
+      startsAt,
+      endsAt,
+      note,
+      assigneePersonId,
+      sourcedByPersonId: sourced ? personId : null
+    })
+  }
+
+  return (
+    <PlannerOverlay title={sourced ? 'source a stay' : 'manage shifts'} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={submit}>
+        <PlannerField label="kind">
+          <select className={plannerInputClass} value={kind} onChange={(event) => {
+            const next = event.target.value === 'warmline' ? 'warmline' : 'respite'
+            setKind(next)
+            setLabel(next)
+          }}>
+            <option value="respite">respite</option>
+            <option value="warmline">warmline</option>
+          </select>
+        </PlannerField>
+        <PlannerField label="label">
+          <input className={plannerInputClass} value={label} onChange={(event) => setLabel(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="starts">
+          <input className={plannerInputClass} type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="ends">
+          <input className={plannerInputClass} type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} />
+        </PlannerField>
+        {sourced ? null : (
+          <PlannerField label="assign (leave empty to open the shift)">
+            <select className={plannerInputClass} value={assignee} onChange={(event) => setAssignee(event.target.value)}>
+              <option value="">open</option>
+              {people.map((person) => (
+                <option key={person.personId} value={person.personId}>
+                  {person.displayName}{person.standing === 'clear' ? '' : ` · ${person.standing.replace(/_/g, ' ')}`}
+                </option>
+              ))}
+            </select>
+          </PlannerField>
+        )}
+        <PlannerField label="note">
+          <input className={plannerInputClass} value={note} onChange={(event) => setNote(event.target.value)} />
+        </PlannerField>
+        <button type="submit" disabled={busy || (sourced && !personId)} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">
+          {sourced ? 'source this stay' : 'publish'}
+        </button>
+      </form>
+    </PlannerOverlay>
+  )
+}
+
+function UnavailabilityForm({
+  board,
+  busy,
+  onClose,
+  onAdd,
+  onClear
+}: {
+  board: ShiftBoard
+  busy: boolean
+  onClose: () => void
+  onAdd: (startsAt: string, endsAt: string, note: string) => void
+  onClear: (id: string) => void
+}) {
+  const [starts, setStarts] = React.useState(() => toLocalInput(new Date()))
+  const [ends, setEnds] = React.useState(() => toLocalInput(new Date(Date.now() + 8 * 60 * 60 * 1000)))
+  const [note, setNote] = React.useState('')
+
+  return (
+    <PlannerOverlay title="set unavailability" onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        const startsAt = fromLocalInput(starts)
+        const endsAt = fromLocalInput(ends)
+        if (startsAt && endsAt) onAdd(startsAt, endsAt, note)
+      }}>
+        <PlannerField label="from">
+          <input className={plannerInputClass} type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="until">
+          <input className={plannerInputClass} type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="note">
+          <input className={plannerInputClass} value={note} onChange={(event) => setNote(event.target.value)} />
+        </PlannerField>
+        <button type="submit" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">save</button>
+      </form>
+      <ul className="mt-4 flex flex-col gap-2 text-sm">
+        {board.unavailability.map((window) => (
+          <li key={window.id} className="flex items-center justify-between gap-2">
+            <span>{new Date(window.startsAt).toLocaleString()} – {new Date(window.endsAt).toLocaleString()}</span>
+            <button type="button" disabled={busy} onClick={() => onClear(window.id)} className="text-white/60">clear</button>
+          </li>
+        ))}
+      </ul>
+    </PlannerOverlay>
+  )
+}
+
+function SwapForm({
+  board,
+  busy,
+  onClose,
+  onSubmit
+}: {
+  board: ShiftBoard
+  busy: boolean
+  onClose: () => void
+  onSubmit: (slotId: string, counterSlotId: string) => void
+}) {
+  const mine = board.slots.filter((slot) => slot.status === 'covered' && slot.assigneePersonId === board.personId)
+  const theirs = board.slots.filter((slot) => slot.status === 'covered' && slot.assigneePersonId && slot.assigneePersonId !== board.personId)
+  const [slotId, setSlotId] = React.useState(mine[0]?.id ?? '')
+  const [counterSlotId, setCounterSlotId] = React.useState(theirs[0]?.id ?? '')
+
+  return (
+    <PlannerOverlay title="propose a shift swap" onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        if (slotId && counterSlotId) onSubmit(slotId, counterSlotId)
+      }}>
+        <PlannerField label="your scheduled shift">
+          <select className={plannerInputClass} value={slotId} onChange={(event) => setSlotId(event.target.value)}>
+            {mine.map((slot) => <option key={slot.id} value={slot.id}>{slot.label} · {new Date(slot.startsAt).toLocaleString()}</option>)}
+          </select>
+        </PlannerField>
+        <PlannerField label="their scheduled shift">
+          <select className={plannerInputClass} value={counterSlotId} onChange={(event) => setCounterSlotId(event.target.value)}>
+            {theirs.map((slot) => <option key={slot.id} value={slot.id}>{slot.assigneeName || 'someone'} · {slot.label} · {new Date(slot.startsAt).toLocaleString()}</option>)}
+          </select>
+        </PlannerField>
+        <button type="submit" disabled={busy || !slotId || !counterSlotId} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">propose</button>
+      </form>
+    </PlannerOverlay>
+  )
+}
+
+function ReportForm({
+  dialog,
+  board,
+  busy,
+  onClose,
+  onSubmit
+}: {
+  dialog: { type: 'huddle' | 'eotd'; slotId: string }
+  board: ShiftBoard
+  busy: boolean
+  onClose: () => void
+  onSubmit: (payload: Record<string, string>) => void
+}) {
+  const existing = board.reports.find((report) => report.slotId === dialog.slotId && report.kind === dialog.type && report.personId === board.personId)
+  const [first, setFirst] = React.useState(dialog.type === 'huddle' ? existing?.willDo || '' : existing?.didDo || '')
+  const [second, setSecond] = React.useState(dialog.type === 'huddle' ? existing?.successMeasure || '' : existing?.metMeasures || '')
+  const [stucks, setStucks] = React.useState(existing?.stucks || '')
+  const [dayMark, setDayMark] = React.useState(existing?.dayMark || '')
+  const huddle = dialog.type === 'huddle'
+
+  return (
+    <PlannerOverlay title={huddle ? 'huddle' : 'eotd'} onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        if (huddle) {
+          onSubmit({ will_do: first, success_measure: second, stucks })
+          return
+        }
+        onSubmit({ did_do: first, met_measures: second, stucks, day_mark: dayMark })
+      }}>
+        <PlannerField label={huddle ? 'what will you do during this shift?' : 'what did you do during your shift?'}>
+          <textarea className={plannerInputClass} rows={3} value={first} onChange={(event) => setFirst(event.target.value)} />
+        </PlannerField>
+        <PlannerField label={huddle ? 'how are you measuring your success?' : 'how well did you meet or exceed your measures?'}>
+          <textarea className={plannerInputClass} rows={3} value={second} onChange={(event) => setSecond(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="what are your stucks?">
+          <textarea className={plannerInputClass} rows={3} value={stucks} onChange={(event) => setStucks(event.target.value)} />
+        </PlannerField>
+        {huddle ? null : (
+          <fieldset className="flex flex-col gap-2 text-sm">
+            <legend className="text-xs text-white/70">how did your day go</legend>
+            {DAY_MARKS.map((mark) => (
+              <label key={mark.value} className="flex items-center gap-2">
+                <input type="radio" name="day-mark" checked={dayMark === mark.value} onChange={() => setDayMark(mark.value)} />
+                {mark.label}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <button type="submit" disabled={busy || !first.trim() || !second.trim() || !stucks.trim() || (!huddle && !dayMark)} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">
+          submit
+        </button>
+      </form>
+    </PlannerOverlay>
+  )
+}
+
+function DetailForm({
+  slot,
+  board,
+  busy,
+  canSupervise,
+  canTake,
+  onClose,
+  onTake,
+  onOffer,
+  onAttendance
+}: {
+  slot: ShiftSlot | null
+  board: ShiftBoard
+  busy: boolean
+  canSupervise: boolean
+  canTake: (slot: ShiftSlot) => boolean
+  onClose: () => void
+  onTake: (slotId: string) => void
+  onOffer: (slotId: string) => void
+  onAttendance: (slotId: string, personId: string, kind: 'callout' | 'no_call_no_show') => void
+}) {
+  if (!slot) return <PlannerOverlay title="shift" onClose={onClose}><p className="text-sm text-white/70">that shift is outside this month.</p></PlannerOverlay>
+  const color = statusColor(slot.status)
+  const mine = slot.assigneePersonId === board.personId
+  const logged = board.attendance.filter((row) => row.slotId === slot.id)
+  return (
+    <PlannerOverlay title={slot.label} onClose={onClose}>
+      <p className="text-sm text-white/70">{slot.kind} · {statusLabel(slot.status)} · {new Date(slot.startsAt).toLocaleString()}</p>
+      {slot.assigneeName ? <p className="mt-1 text-sm">on the hook: {slot.assigneeName}</p> : <p className="mt-1 text-sm" style={{ color }}>open</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {canTake(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onTake(slot.id)}>take shift</button> : null}
+        {mine && slot.status === 'covered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onOffer(slot.id)}>offer up</button> : null}
+        {canSupervise && slot.assigneePersonId ? (
+          <>
+            <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onAttendance(slot.id, slot.assigneePersonId!, 'callout')}>log callout</button>
+            <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onAttendance(slot.id, slot.assigneePersonId!, 'no_call_no_show')}>log no-call no-show</button>
+          </>
+        ) : null}
+      </div>
+      {logged.length ? (
+        <ul className="mt-4 text-xs text-white/60">
+          {logged.map((row) => <li key={row.id}>{row.kind === 'callout' ? 'callout' : 'no-call no-show'} · {row.personName}</li>)}
+        </ul>
+      ) : null}
+    </PlannerOverlay>
+  )
+}
+
+function DesignationForm({
+  busy,
+  onClose,
+  onSubmit
+}: {
+  busy: boolean
+  onClose: () => void
+  onSubmit: (personId: string, designation: string) => void
+}) {
+  const [people, setPeople] = React.useState<EligiblePerson[]>([])
+  const [personId, setPersonId] = React.useState('')
+  const [designation, setDesignation] = React.useState('warmline_operator')
+  React.useEffect(() => {
+    let cancelled = false
+    void loadEligibleStaff('warmline').then((rows) => {
+      if (cancelled) return
+      setPeople(rows)
+      setPersonId(rows[0]?.personId ?? '')
+    }).catch(() => {
+      if (!cancelled) setPeople([])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return (
+    <PlannerOverlay title="offer a designation" onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        if (personId) onSubmit(personId, designation)
+      }}>
+        <PlannerField label="person">
+          <select className={plannerInputClass} value={personId} onChange={(event) => setPersonId(event.target.value)}>
+            {people.map((person) => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
+          </select>
+        </PlannerField>
+        <PlannerField label="designation">
+          <select className={plannerInputClass} value={designation} onChange={(event) => setDesignation(event.target.value)}>
+            <option value="warmline_operator">warmline operator</option>
+            <option value="mentor">mentor</option>
+            <option value="group_facilitator">group facilitator</option>
+          </select>
+        </PlannerField>
+        <button type="submit" disabled={busy || !personId} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">send offer</button>
+      </form>
+    </PlannerOverlay>
+  )
+}
+
+function SecondmentForm({
+  busy,
+  onClose,
+  onSubmit
+}: {
+  busy: boolean
+  onClose: () => void
+  onSubmit: (personId: string, host: string, startsOn: string, endsOn: string) => void
+}) {
+  const [people, setPeople] = React.useState<EligiblePerson[]>([])
+  const [personId, setPersonId] = React.useState('')
+  const [host, setHost] = React.useState('')
+  const [startsOn, setStartsOn] = React.useState('')
+  const [endsOn, setEndsOn] = React.useState('')
+  React.useEffect(() => {
+    let cancelled = false
+    void loadEligibleStaff('travel').then((rows) => {
+      if (cancelled) return
+      setPeople(rows)
+      setPersonId(rows[0]?.personId ?? '')
+    }).catch(() => {
+      if (!cancelled) setPeople([])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return (
+    <PlannerOverlay title="offer a secondment" onClose={onClose}>
+      <form className="flex flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        if (personId && host.trim() && startsOn) onSubmit(personId, host.trim(), startsOn, endsOn)
+      }}>
+        <PlannerField label="travel peer">
+          <select className={plannerInputClass} value={personId} onChange={(event) => setPersonId(event.target.value)}>
+            {people.map((person) => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
+          </select>
+        </PlannerField>
+        <PlannerField label="host">
+          <input className={plannerInputClass} value={host} onChange={(event) => setHost(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="starts">
+          <input className={plannerInputClass} type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+        </PlannerField>
+        <PlannerField label="ends">
+          <input className={plannerInputClass} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
+        </PlannerField>
+        <button type="submit" disabled={busy || !personId || !host.trim() || !startsOn} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">send offer</button>
+      </form>
+    </PlannerOverlay>
+  )
+}

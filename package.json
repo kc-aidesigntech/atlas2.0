@@ -24,6 +24,7 @@
     "heroku-postbuild": "npm run build",
     "data:partner-capabilities": "node scripts/build-partner-capabilities.js",
     "test:route-ranking": "node scripts/test-route-ranking.js",
+    "test:shift-planner": "node --experimental-strip-types scripts/test-shift-planner-rules.ts",
     "check:repo-organization": "node scripts/validate-repo-organization.mjs"
   },
   "dependencies": {

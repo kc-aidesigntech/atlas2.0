@@ -153,6 +153,27 @@ declared `STABLE` so the planner can cache argument-free calls
     `reopened_at` and `reopen_reason` only. The update policy accepts open rows;
     the delete policy accepts open rows whose `done_at` is under 24 hours old. A
     check constraint rejects a reopened row with a null or blank reason.
+  - **Form schedules** (`20261124060000_form_schedules.sql`):
+    `atlas.form_schedules` holds the repeat rule of each form the My Wallet
+    task pad schedules and no personal data. It is read and written directly
+    under RLS, with no RPC. The select policy accepts every `authenticated`
+    caller; the update policy requires `atlas.fn_is_system_admin()`.
+    `authenticated` is granted `select`, and `update` on the nine rule columns
+    only (`is_active`, `frequency`, `interval_count`, `weekdays`,
+    `monthly_mode`, `month_days`, `nth_week`, `nth_weekday`, `anchor_date`);
+    `form_key`, `label`, `updated_at` and `updated_by_person_id` are not
+    granted, and there is no insert or delete grant. A trigger writes
+    `updated_at` and `updated_by_person_id` on each update. `anon` has no
+    grant.
+  - **Sponsee rows on My Wallet**: the sponsees tab adds no policy and no RPC.
+    It reads the caller's own `fn_wallet_overview.sponsorships_given`, then
+    `people_tiers` and `tier_designations` (readable by every signed-in user)
+    and `navigator_ips_self_assessments` / `navigator_create_sessions` filtered
+    by the sponsee's `display_name`. Those two record tables already carry
+    `true` read policies for `authenticated`, so the tab reads nothing a
+    signed-in user could not read before. A later change that narrows those
+    two policies has to keep a read path for the sponsor, or the tab prints
+    `records not read`.
 
 ## Verified behavior
 
@@ -169,6 +190,20 @@ declared `STABLE` so the planner can cache argument-free calls
   or delete of a reopened row, and a delete of a two-day-old check are all
   refused or match zero rows; a person without `wallet.access` reads zero rows
   and cannot insert; `anon` is refused.
+- `atlas.form_schedules` (2026-11-24, inside a transaction that was rolled
+  back): a `t3a` caller reads the four rows, updates zero rows, and is refused
+  insert and delete; `anon` is refused select; a system administrator updates
+  a weekly, a monthly by day, a monthly by weekday, an hourly and an inactive
+  rule, and is refused a weekly rule with no weekday, a weekday of 7, an
+  interval of 0 or 100, an unknown frequency, a monthly rule with a null mode,
+  with no month day, with day 32, or with a null or out-of-range week or
+  weekday, a null start date, an edit of `label`, `form_key` or
+  `updated_by_person_id`, and insert and delete.
+- Sponsee read path (2026-11-24, three temporary people inside a transaction
+  that was rolled back): a `t3a` sponsor's `fn_wallet_overview` returns their
+  active and ended sponsorships with the sponsored person's id and name, and
+  the sponsor reads the sponsee's `people_tiers` row and the sponsee's saved
+  self-reflection and supervisor session by name.
 
 ## Known remaining hardening (follow-up)
 

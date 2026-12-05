@@ -10,9 +10,6 @@ export interface WalletPerson {
   name: string
 }
 
-/** Days without a record after which a form's task enters the pad. One count serves every form. */
-export const DUE_AFTER_DAYS = 7
-
 /** Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS). */
 export type RegulationInstrument = 'mh_sca' | 'svs'
 

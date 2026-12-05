@@ -2,14 +2,15 @@
  * The legal pad that holds My Wallet's task list: a black header with the
  * Atlas logo, a ruled white page with a red margin line, and colored tabs
  * hanging under the page. The tab behavior comes from the shared Radix `Tabs`
- * wrapper; the pad look, the round checkboxes and the row flags are defined
- * in this file and nowhere else.
+ * wrapper; the pad look, the round checkboxes, the row flags and the three
+ * row kinds are defined in this file and nowhere else.
  */
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import type { TabsContentProps, TabsListProps, TabsTriggerProps } from '@radix-ui/react-tabs'
 import { Check } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { WalletTab } from '@/features/atlas2026/singlepane/domain/walletTasks'
@@ -97,6 +98,8 @@ interface PadCheckRowProps {
   onToggle: () => void
   /** False prints a checked row's text at full strength; a checked row's text is faded otherwise. */
   fadeWhenChecked?: boolean
+  /** True prints the checkbox and takes no press: a row the viewer reads and cannot check. */
+  disabled?: boolean
   /** Printed small after the row's text. */
   trailing?: React.ReactNode
   /** The row's category flag: its fill color and the category name read to screen readers. Null prints no flag. */
@@ -105,11 +108,19 @@ interface PadCheckRowProps {
 }
 
 /** One ruled row: a round checkbox in the margin, the row's text, then a colored rectangle at the row's right edge. */
-export function PadCheckRow({ checked, onToggle, fadeWhenChecked = true, trailing, flag = null, children }: PadCheckRowProps) {
+export function PadCheckRow({
+  checked,
+  onToggle,
+  fadeWhenChecked = true,
+  disabled = false,
+  trailing,
+  flag = null,
+  children
+}: PadCheckRowProps) {
   return (
-    <label className="flex cursor-pointer items-center" style={{ height: ROW_PX }}>
+    <label className={`flex items-center ${disabled ? 'cursor-default' : 'cursor-pointer'}`} style={{ height: ROW_PX }}>
       <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
-        <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} />
+        <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} disabled={disabled} />
         <span
           aria-hidden
           className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black"
@@ -131,6 +142,36 @@ export function PadCheckRow({ checked, onToggle, fadeWhenChecked = true, trailin
         {flag ? <span className="sr-only">{flag.label}</span> : null}
       </span>
     </label>
+  )
+}
+
+interface PadLinkRowProps {
+  onPress: () => void
+  /** Printed small after the row's text. */
+  trailing?: React.ReactNode
+  flag?: { color: string; label: string } | null
+  children: React.ReactNode
+}
+
+/** One ruled row that is a button: an arrow in the margin, the row's text, small trailing text, then the flag. */
+export function PadLinkRow({ onPress, trailing, flag = null, children }: PadLinkRowProps) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className="flex w-full items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+      style={{ height: ROW_PX, color: INK_COLOR }}
+    >
+      <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
+        {/* `brightness(0)` prints the arrow image black on the white page. */}
+        <AtlasArrowIcon direction="right" className="h-4 w-4 shrink-0" style={{ filter: 'brightness(0)' }} />
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px]">{children}</span>
+      {trailing ? <span className="shrink-0 whitespace-nowrap pr-3 text-[12px] opacity-60">{trailing}</span> : null}
+      <span data-pad-flag={flag ? flag.label : undefined} className="h-6 shrink-0" style={{ width: FLAG_WIDTH_PX, backgroundColor: flag?.color }}>
+        {flag ? <span className="sr-only">{flag.label}</span> : null}
+      </span>
+    </button>
   )
 }
 
