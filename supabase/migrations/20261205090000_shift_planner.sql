@@ -1105,18 +1105,19 @@ declare
   v_body text := btrim(coalesce(body, ''));
   v_id uuid;
 begin
-  if on_date is null then
+  if fn_shift_save_day_note.on_date is null then
     raise exception 'day is required' using errcode = '22023';
   end if;
   if v_body = '' then
-    delete from atlas.shift_day_notes where person_id = v_me and shift_day_notes.on_date = fn_shift_save_day_note.on_date;
+    delete from atlas.shift_day_notes as notes
+    where notes.person_id = v_me and notes.on_date = fn_shift_save_day_note.on_date;
     return null;
   end if;
-  insert into atlas.shift_day_notes (person_id, on_date, body)
-  values (v_me, on_date, v_body)
-  on conflict (person_id, on_date) do update
+  insert into atlas.shift_day_notes as notes (person_id, on_date, body)
+  values (v_me, fn_shift_save_day_note.on_date, v_body)
+  on conflict on constraint shift_day_notes_person_day_key do update
   set body = excluded.body
-  returning id into v_id;
+  returning notes.id into v_id;
   return v_id;
 end;
 $$;

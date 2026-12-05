@@ -174,9 +174,15 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
     setDialog({ type: kind, slotId: active.id })
   }
 
-  async function blurNote() {
-    if (!board || noteDraft === savedNote) return
-    await planner.run(() => saveDayNote(selectedKey, noteDraft))
+  const noteSave = React.useRef<string | null>(null)
+
+  async function submitNote() {
+    if (!board) return
+    const body = noteDraft
+    if (body === savedNote || noteSave.current === body) return
+    noteSave.current = body
+    const saved = await planner.run(() => saveDayNote(selectedKey, body))
+    if (!saved) noteSave.current = null
   }
 
   return (
@@ -203,7 +209,8 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
                 calendarView={calendarView}
                 onCalendarView={setCalendarView}
                 onNote={setNoteDraft}
-                onBlurNote={() => void blurNote()}
+                onSubmitNote={() => void submitNote()}
+                noteBusy={planner.busy}
                 onSelectDay={selectDay}
                 onSelectSlot={(slotId) => {
                   setSelectedSlotId(slotId)
@@ -308,7 +315,8 @@ function PlannerPage({
   calendarView,
   onCalendarView,
   onNote,
-  onBlurNote,
+  onSubmitNote,
+  noteBusy,
   onSelectDay,
   onSelectSlot,
   onHuddle,
@@ -334,7 +342,8 @@ function PlannerPage({
   calendarView: CalendarView
   onCalendarView: (view: CalendarView) => void
   onNote: (value: string) => void
-  onBlurNote: () => void
+  onSubmitNote: () => void
+  noteBusy: boolean
   onSelectDay: (date: Date) => void
   onSelectSlot: (slotId: string) => void
   onHuddle: () => void
@@ -391,16 +400,25 @@ function PlannerPage({
         </div>
       </div>
       {hint ? <p className="mt-3 text-base text-white/70">{hint}</p> : null}
-      <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 px-4 py-4 text-[17px] text-white/50">
-        <Pencil className="h-5 w-5" aria-hidden />
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 px-4 py-3 text-[17px] text-white/50">
+        <Pencil className="h-5 w-5 shrink-0" aria-hidden />
         <input
           className="w-full bg-transparent text-[17px] text-white outline-none placeholder:text-white/45"
           placeholder="Add priorities for your shift..."
           value={noteDraft}
           onChange={(event) => onNote(event.target.value)}
-          onBlur={onBlurNote}
+          onBlur={onSubmitNote}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            onSubmitNote()
+          }}
         />
-      </label>
+        <button type="button" onClick={onSubmitNote} disabled={noteBusy} className="shrink-0 rounded-full border border-white/25 px-4 py-2 text-[16px] font-semibold text-white disabled:opacity-50">
+          enter
+        </button>
+      </div>
+      <p className="mt-2 text-[15px] text-white/45">saved notes show on the priorities tab.</p>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-[32px] font-bold tracking-tight">{heading}</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -411,7 +429,7 @@ function PlannerPage({
                 type="button"
                 aria-pressed={calendarView === view}
                 onClick={() => onCalendarView(view)}
-                className={`rounded-full px-3 py-1 ${calendarView === view ? 'bg-white text-black' : 'text-white/70'}`}
+                className={`rounded-full px-4 py-1.5 ${calendarView === view ? 'bg-white/25 text-white' : 'text-white/60'}`}
               >
                 {view}
               </button>

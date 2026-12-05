@@ -31,19 +31,34 @@ export function statusColor(status: ShiftStatus): string {
 const SPIRAL_TILE = 48
 
 export function SpiralBinding() {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = React.useState({ count: 0, inset: SPIRAL_TILE })
+
+  React.useLayoutEffect(() => {
+    const page = ref.current?.parentElement
+    if (!page) return
+    const measure = () => {
+      const slots = Math.floor(page.clientHeight / SPIRAL_TILE)
+      const count = Math.max(0, slots - 2)
+      setLayout({ count, inset: (page.clientHeight - count * SPIRAL_TILE) / 2 })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(page)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
-      className="pointer-events-none absolute bottom-0 left-0 top-0 z-20 -translate-x-[38%]"
+      ref={ref}
+      className="pointer-events-none absolute left-0 z-20 flex -translate-x-[38%] flex-col"
+      style={{ top: layout.inset, width: SPIRAL_TILE }}
       aria-hidden
-      style={{
-        width: SPIRAL_TILE,
-        backgroundImage: `url("${spiralSrc}")`,
-        backgroundRepeat: 'repeat-y',
-        backgroundSize: `${SPIRAL_TILE}px auto`,
-        backgroundPosition: 'left top',
-        mixBlendMode: 'screen'
-      }}
-    />
+    >
+      {Array.from({ length: layout.count }, (_, index) => (
+        <img key={index} src={spiralSrc} alt="" className="block h-12 w-12" style={{ mixBlendMode: 'screen' }} />
+      ))}
+    </div>
   )
 }
 
