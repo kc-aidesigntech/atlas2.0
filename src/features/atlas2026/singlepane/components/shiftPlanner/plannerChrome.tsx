@@ -6,6 +6,7 @@
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import { ChevronRight, Check, Clock } from 'lucide-react'
+import spiralSrc from '../../../../../../assets/notebook spiral.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { PillGlow, ShiftKind, ShiftStatus } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
@@ -27,11 +28,19 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
+const SPIRAL_COUNT = 10
+
 export function SpiralBinding() {
   return (
-    <div className="pointer-events-none absolute bottom-6 left-0 top-6 z-20 flex w-8 -translate-x-1/2 flex-col justify-between" aria-hidden>
-      {Array.from({ length: 12 }, (_, index) => (
-        <span key={index} className="mx-auto block h-4 w-7 rounded-full border-2 border-[#8d939a] bg-[#e6e8eb] shadow-[inset_0_0_0_3px_#0c0c0c]" />
+    <div className="pointer-events-none absolute bottom-3 left-0 top-3 z-20 flex w-16 -translate-x-[38%] flex-col items-center justify-between" aria-hidden>
+      {Array.from({ length: SPIRAL_COUNT }, (_, index) => (
+        <img
+          key={index}
+          src={spiralSrc}
+          alt=""
+          className="h-16 w-16 object-contain"
+          style={{ mixBlendMode: 'screen' }}
+        />
       ))}
     </div>
   )
@@ -47,7 +56,7 @@ export function PlannerTabList({
   onSelect: (key: PlannerTabKey) => void
 }) {
   return (
-    <div className="flex w-12 shrink-0 flex-col gap-1 pt-14" role="tablist" aria-label="planner sections">
+    <div className="flex w-16 shrink-0 flex-col gap-1.5 pt-16" role="tablist" aria-label="planner sections">
       {PLANNER_TABS.map((tab) => {
         const selected = tab.key === active
         const ink = usesLightTextOnZCodeColor(tab.color) ? SP_COLORS.white : '#1b1b1b'
@@ -58,7 +67,7 @@ export function PlannerTabList({
             role="tab"
             aria-selected={selected}
             onClick={() => onSelect(tab.key)}
-            className={`relative rounded-r-xl border border-black/20 py-4 text-[11px] font-bold tracking-wide transition-[width] ${selected ? 'w-12' : 'w-9 opacity-80'}`}
+            className={`relative rounded-r-2xl border border-black/20 font-bold tracking-wide transition-[width,padding] ${selected ? 'w-16 py-8 text-[15px]' : 'w-12 py-5 text-[13px] opacity-90'}`}
             style={{ backgroundColor: tab.color, color: ink }}
           >
             <span className="block [writing-mode:vertical-rl] rotate-180">{tab.label}</span>
@@ -89,7 +98,7 @@ export function GlowPill({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${flash ? 'shift-planner-flash motion-reduce:animate-none' : ''}`}
+      className={`inline-flex items-center gap-2 rounded-full border-2 px-5 py-2 text-[17px] font-semibold ${flash ? 'shift-planner-flash motion-reduce:animate-none' : ''}`}
       style={{
         borderColor: done || flash ? (done ? SP_COLORS.green : SP_COLORS.red) : idleColor,
         backgroundColor: done ? SP_COLORS.green : 'transparent',
@@ -123,20 +132,20 @@ export function ShiftRow({
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-center gap-3 rounded-2xl border bg-black/40 px-3 py-3 text-left"
-      style={{ borderColor: selected ? SP_COLORS.white : 'rgba(255,255,255,0.08)', borderLeftWidth: 6, borderLeftColor: color }}
+      className="flex w-full items-center gap-4 rounded-2xl border bg-white/[0.03] py-4 pl-4 pr-4 text-left"
+      style={{ borderColor: selected ? SP_COLORS.white : 'rgba(255,255,255,0.1)', borderLeftWidth: 8, borderLeftColor: color }}
     >
-      <span className="flex h-9 w-9 items-center justify-center rounded-full border" style={{ borderColor: color, color }}>
-        <Icon className="h-4 w-4" aria-hidden />
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border-2" style={{ borderColor: color, color }}>
+        <Icon className="h-6 w-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{label || kind}</span>
-        <span className="block text-xs text-white/60">{time}</span>
+        <span className="block text-[22px] font-semibold leading-tight">{label || kind}</span>
+        <span className="mt-0.5 block text-[16px] text-white/65">{time}</span>
       </span>
-      <span className="rounded-full border px-3 py-1 text-xs font-semibold" style={{ borderColor: color, color }}>
+      <span className="rounded-full border-2 px-4 py-1.5 text-[16px] font-semibold" style={{ borderColor: color, color }}>
         {statusLabel(status)}
       </span>
-      <ChevronRight className="h-4 w-4 text-white/50" aria-hidden />
+      <ChevronRight className="h-6 w-6 text-white/55" aria-hidden />
     </button>
   )
 }
@@ -146,16 +155,16 @@ export function ActionCard({ icon, label, onClick }: { icon: React.ReactNode; la
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[108px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-black/30 px-2 py-4 text-center text-sm text-white"
+      className="flex min-h-[148px] flex-col items-center justify-center gap-3 rounded-[22px] border border-white/15 bg-white/[0.03] px-3 py-5 text-center text-[18px] leading-tight text-white"
     >
       {icon}
-      <span className="max-w-[9rem] leading-tight">{label}</span>
+      <span className="max-w-[12rem] leading-tight">{label}</span>
     </button>
   )
 }
 
 export const plannerInputClass =
-  'w-full rounded-xl border border-white/15 bg-black px-3 py-2 text-sm text-white outline-none placeholder:text-white/35'
+  'w-full rounded-xl border border-white/15 bg-black px-3 py-2.5 text-base text-white outline-none placeholder:text-white/40'
 
 export function PlannerField({ label, children }: { label: string; children: React.ReactNode }) {
   return (

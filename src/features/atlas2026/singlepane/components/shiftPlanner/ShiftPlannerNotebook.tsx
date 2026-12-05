@@ -3,7 +3,7 @@
  * End of the day (EOTD) is the report due near the end of a scheduled shift.
  */
 import React from 'react'
-import { ArrowLeftRight, Calendar, CheckSquare, ChevronLeft, ChevronRight, Clock, Pencil, UserX, Users } from 'lucide-react'
+import { ArrowLeftRight, Calendar, CheckSquare, ChevronLeft, ChevronRight, Clock, Layers, Pencil, UserX, Users } from 'lucide-react'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
   activeAssignment,
@@ -16,6 +16,8 @@ import {
   huddleGlow,
   monthGrid,
   monthHeading,
+  weekRow,
+  type CalendarView,
   rangesOverlap,
   shiftTimeLabel,
   type CoverageDot,
@@ -76,6 +78,7 @@ function viewerIsUnavailable(slot: ShiftSlot, board: ShiftBoard): boolean {
 export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, canSupervise }: ShiftPlannerNotebookProps) {
   const planner = useShiftPlanner()
   const [tab, setTab] = React.useState<PlannerTabKey>('planner')
+  const [calendarView, setCalendarView] = React.useState<CalendarView>('week')
   const [selected, setSelected] = React.useState(() => new Date())
   const [selectedSlotId, setSelectedSlotId] = React.useState<string | null>(null)
   const [dialog, setDialog] = React.useState<PlannerDialog | null>(null)
@@ -94,6 +97,33 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
     setHint(null)
     if (date.getMonth() !== planner.visibleMonth.getMonth() || date.getFullYear() !== planner.visibleMonth.getFullYear()) {
       planner.showMonth(date)
+    }
+  }
+
+  function stepCalendar(direction: -1 | 1) {
+    switch (calendarView) {
+      case 'month': {
+        const nextMonth = new Date(planner.visibleMonth.getFullYear(), planner.visibleMonth.getMonth() + direction, 1)
+        const lastDay = new Date(nextMonth.getFullYear(), nextMonth.getMonth() + 1, 0).getDate()
+        selectDay(new Date(nextMonth.getFullYear(), nextMonth.getMonth(), Math.min(selected.getDate(), lastDay)))
+        return
+      }
+      case 'week': {
+        const next = new Date(selected)
+        next.setDate(next.getDate() + direction * 7)
+        selectDay(next)
+        return
+      }
+      case 'day': {
+        const next = new Date(selected)
+        next.setDate(next.getDate() + direction)
+        selectDay(next)
+        return
+      }
+      default: {
+        const unhandled: never = calendarView
+        return unhandled
+      }
     }
   }
 
@@ -155,7 +185,7 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
       <div className="flex items-stretch">
         <div className="relative min-w-0 flex-1">
           <SpiralBinding />
-          <div className="relative min-h-[760px] overflow-hidden rounded-[28px] border border-white/10 py-5 pl-10 pr-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]" style={{ backgroundColor: PLANNER_PAGE }}>
+          <div className="relative overflow-hidden rounded-[32px] border border-white/10 py-7 pl-12 pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]" style={{ backgroundColor: PLANNER_PAGE }}>
             {planner.error ? <p className="mb-3 text-xs text-[#ffb4b4]">{planner.error}</p> : null}
             {planner.phase === 'loading' && !board ? <p className="text-sm text-white/60">loading the board</p> : null}
             {tab === 'planner' ? (
@@ -170,6 +200,8 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
                 eotdState={eotdState}
                 canSupervise={canSupervise}
                 standing={board?.standing ?? 'clear'}
+                calendarView={calendarView}
+                onCalendarView={setCalendarView}
                 onNote={setNoteDraft}
                 onBlurNote={() => void blurNote()}
                 onSelectDay={selectDay}
@@ -183,8 +215,8 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
                 onSwap={() => setDialog({ type: 'swap' })}
                 onUnavailable={() => setDialog({ type: 'unavailability' })}
                 onManage={() => setDialog({ type: 'manage' })}
-                onPrevious={planner.showPreviousMonth}
-                onNext={planner.showNextMonth}
+                onPrevious={() => stepCalendar(-1)}
+                onNext={() => stepCalendar(1)}
                 onToday={() => {
                   planner.showToday()
                   setSelected(new Date())
@@ -230,6 +262,38 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
   )
 }
 
+function calendarCells(view: CalendarView, selected: Date, visibleMonth: Date) {
+  switch (view) {
+    case 'week':
+      return weekRow(selected)
+    case 'month':
+      return monthGrid(visibleMonth.getFullYear(), visibleMonth.getMonth())
+    case 'day':
+      return [{ date: selected, inMonth: true, key: dayKey(selected) }]
+    default: {
+      const unhandled: never = view
+      return unhandled
+    }
+  }
+}
+
+function viewStepLabel(view: CalendarView): string {
+  switch (view) {
+    case 'week':
+      return 'week'
+    case 'month':
+      return 'month'
+    case 'day':
+      return 'day'
+    default: {
+      const unhandled: never = view
+      return unhandled
+    }
+  }
+}
+
+const CALENDAR_VIEWS: CalendarView[] = ['week', 'month', 'day']
+
 function PlannerPage({
   board,
   visibleMonth,
@@ -241,6 +305,8 @@ function PlannerPage({
   eotdState,
   canSupervise,
   standing,
+  calendarView,
+  onCalendarView,
   onNote,
   onBlurNote,
   onSelectDay,
@@ -265,6 +331,8 @@ function PlannerPage({
   eotdState: ReturnType<typeof eotdGlow>
   canSupervise: boolean
   standing: ShiftBoard['standing']
+  calendarView: CalendarView
+  onCalendarView: (view: CalendarView) => void
   onNote: (value: string) => void
   onBlurNote: () => void
   onSelectDay: (date: Date) => void
@@ -280,96 +348,125 @@ function PlannerPage({
   onToday: () => void
 }) {
   const selectedKey = dayKey(selected)
-  const cells = monthGrid(visibleMonth.getFullYear(), visibleMonth.getMonth())
+  const cells = calendarCells(calendarView, selected, visibleMonth)
   const daySlots = (board?.slots ?? []).filter((slot) => slotTouchesDay(slot, selectedKey))
   const dots = new Map<string, CoverageDot>()
   for (const cell of cells) {
     const statuses = (board?.slots ?? []).filter((slot) => slotTouchesDay(slot, cell.key)).map((slot) => slot.status)
     dots.set(cell.key, coverageDot(statuses))
   }
+  const heading = calendarView === 'month' ? monthHeading(visibleMonth) : monthHeading(selected)
+  const stepLabel = viewStepLabel(calendarView)
+  const selectedDot = dots.get(selectedKey) ?? null
 
   return (
     <div role="tabpanel" aria-label="planner">
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/25">
-          <Calendar className="h-6 w-6" aria-hidden />
+      <header className="flex items-center gap-4">
+        <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-white/30">
+          <Calendar className="h-8 w-8" aria-hidden />
         </span>
         <span>
-          <h2 className="text-[28px] font-semibold leading-none">planner</h2>
-          <p className="mt-1 text-xs text-white/55">shifts, huddles, eotds, and priorities.</p>
+          <h2 className="text-[40px] font-bold leading-none tracking-tight">planner</h2>
+          <p className="mt-1.5 text-[17px] text-white/65">shifts, huddles, eotds, and priorities.</p>
         </span>
       </header>
       {standing === 'clear' ? null : (
-        <p className="mt-3 text-xs text-white/70">
+        <p className="mt-4 text-base text-white/75">
           {standing === 'schedule_removed'
             ? 'you are off the open schedule. you can still work a stay you source.'
             : 'an admin still has to separate this account. new shifts stay closed.'}
         </p>
       )}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">priorities · {dayHeading(selected)}</h3>
-        <div className="flex gap-2">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+        <h3 className="flex items-center gap-3 text-[28px] font-bold tracking-tight">
+          <Layers className="h-7 w-7" aria-hidden /> priorities · {dayHeading(selected)}
+        </h3>
+        <div className="flex gap-3">
           <GlowPill glow={huddleState} idleColor={SP_COLORS.green} onClick={onHuddle}>
-            <Users className="h-4 w-4" aria-hidden /> huddle
+            <Users className="h-5 w-5" aria-hidden /> huddle
           </GlowPill>
           <GlowPill glow={eotdState} idleColor={SP_COLORS.purple} onClick={onEotd}>
-            <CheckSquare className="h-4 w-4" aria-hidden /> eotd
+            <CheckSquare className="h-5 w-5" aria-hidden /> eotd
           </GlowPill>
         </div>
       </div>
-      {hint ? <p className="mt-2 text-xs text-white/60">{hint}</p> : null}
-      <label className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 px-3 py-3 text-sm text-white/45">
-        <Pencil className="h-4 w-4" aria-hidden />
+      {hint ? <p className="mt-3 text-base text-white/70">{hint}</p> : null}
+      <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/15 px-4 py-4 text-[17px] text-white/50">
+        <Pencil className="h-5 w-5" aria-hidden />
         <input
-          className="w-full bg-transparent text-white outline-none placeholder:text-white/40"
+          className="w-full bg-transparent text-[17px] text-white outline-none placeholder:text-white/45"
           placeholder="Add priorities for your shift..."
           value={noteDraft}
           onChange={(event) => onNote(event.target.value)}
           onBlur={onBlurNote}
         />
       </label>
-      <div className="mt-6 flex items-center justify-between">
-        <h3 className="text-lg font-semibold">{monthHeading(visibleMonth)}</h3>
-        <div className="flex items-center gap-1 rounded-full border border-white/15 px-1 py-1 text-sm">
-          <button type="button" aria-label="previous month" onClick={onPrevious} className="rounded-full p-1"><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={onToday} className="px-2">today</button>
-          <button type="button" aria-label="next month" onClick={onNext} className="rounded-full p-1"><ChevronRight className="h-4 w-4" /></button>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-[32px] font-bold tracking-tight">{heading}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-full border border-white/15 p-1 text-[15px] font-semibold">
+            {CALENDAR_VIEWS.map((view) => (
+              <button
+                key={view}
+                type="button"
+                aria-pressed={calendarView === view}
+                onClick={() => onCalendarView(view)}
+                className={`rounded-full px-3 py-1 ${calendarView === view ? 'bg-white text-black' : 'text-white/70'}`}
+              >
+                {view}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 rounded-full border border-white/15 px-1 py-1 text-[16px]">
+            <button type="button" aria-label={`previous ${stepLabel}`} onClick={onPrevious} className="rounded-full p-1.5"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={onToday} className="px-2">today</button>
+            <button type="button" aria-label={`next ${stepLabel}`} onClick={onNext} className="rounded-full p-1.5"><ChevronRight className="h-5 w-5" /></button>
+          </div>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-7 gap-y-2 text-center text-[11px] uppercase tracking-wide text-white/45">
-        {WEEKDAYS.map((day) => <div key={day}>{day}</div>)}
-      </div>
-      <div className="mt-2 grid grid-cols-7 gap-y-1 text-center">
-        {cells.map((cell) => {
-          const dot = dots.get(cell.key) ?? null
-          const isSelected = cell.key === selectedKey
-          const dotFill = dot === 'open' ? SP_COLORS.red : dot === 'offered' ? SP_COLORS.yellow : dot === 'covered' ? SP_COLORS.green : 'transparent'
-          return (
-            <button
-              key={cell.key}
-              type="button"
-              onClick={() => onSelectDay(cell.date)}
-              className={`mx-auto flex h-12 w-10 flex-col items-center justify-center rounded-xl text-sm ${cell.inMonth ? 'text-white' : 'text-white/30'}`}
-              style={isSelected ? { boxShadow: 'inset 0 0 0 1.5px #fff' } : undefined}
-            >
-              {cell.date.getDate()}
-              <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: dotFill }} />
-            </button>
-          )
-        })}
-      </div>
-      <div className="mt-6 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-lg font-semibold">
-          <Clock className="h-4 w-4" aria-hidden /> shifts · {dayHeading(selected)}
+      {calendarView === 'day' ? (
+        <div className="mt-6">
+          <p className="text-[15px] font-semibold uppercase tracking-[0.18em] text-white/50">{selected.toLocaleDateString(undefined, { weekday: 'long' }).toLowerCase()}</p>
+          <p className="mt-1 text-[72px] font-bold leading-none tracking-tight">{selected.getDate()}</p>
+          <CoverageDotMark dot={selectedDot} className="mt-3 h-3 w-3" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-5 grid grid-cols-7 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-white/50">
+            {WEEKDAYS.map((day) => <div key={day}>{day}</div>)}
+          </div>
+          <div className={`mt-2 grid grid-cols-7 text-center ${calendarView === 'week' ? 'gap-x-1' : 'gap-y-1'}`}>
+            {cells.map((cell) => {
+              const dot = dots.get(cell.key) ?? null
+              const isSelected = cell.key === selectedKey
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() => onSelectDay(cell.date)}
+                  className={`mx-auto flex w-full flex-col items-center justify-center rounded-2xl font-semibold ${calendarView === 'week' ? 'h-[84px] text-[26px]' : 'h-14 text-[18px]'} ${cell.inMonth ? 'text-white' : 'text-white/30'}`}
+                  style={isSelected ? { boxShadow: 'inset 0 0 0 2px #fff' } : undefined}
+                >
+                  {cell.date.getDate()}
+                  <CoverageDotMark dot={dot} className={calendarView === 'week' ? 'mt-1.5 h-2.5 w-2.5' : 'mt-1 h-2 w-2'} />
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-[26px] font-bold tracking-tight">
+          <Clock className="h-6 w-6" aria-hidden /> shifts · {dayHeading(selected)}
         </h3>
         {canSupervise ? (
-          <button type="button" onClick={onManage} className="rounded-full border border-white/15 px-3 py-1 text-sm text-white/80">
+          <button type="button" onClick={onManage} className="rounded-full border border-white/20 px-4 py-2 text-[16px] text-white/85">
             manage shifts →
           </button>
         ) : null}
       </div>
-      <div className="mt-3 flex flex-col gap-2">
-        {daySlots.length === 0 ? <p className="text-sm text-white/50">no shifts this day</p> : null}
+      <div className="mt-4 flex flex-col gap-3">
+        {daySlots.length === 0 ? <p className="text-[17px] text-white/55">no shifts this day</p> : null}
         {daySlots.map((slot) => (
           <ShiftRow
             key={slot.id}
@@ -382,13 +479,18 @@ function PlannerPage({
           />
         ))}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3">
-        <ActionCard icon={<Users className="h-6 w-6" aria-hidden />} label="offer up shift" onClick={onOffer} />
-        <ActionCard icon={<ArrowLeftRight className="h-6 w-6" aria-hidden />} label="propose shift swap" onClick={onSwap} />
-        <ActionCard icon={<UserX className="h-6 w-6" aria-hidden />} label="set unavailability" onClick={onUnavailable} />
+      <div className="mt-5 grid grid-cols-3 gap-4">
+        <ActionCard icon={<Users className="h-8 w-8" aria-hidden />} label="offer up shift" onClick={onOffer} />
+        <ActionCard icon={<ArrowLeftRight className="h-8 w-8" aria-hidden />} label="propose shift swap" onClick={onSwap} />
+        <ActionCard icon={<UserX className="h-8 w-8" aria-hidden />} label="set unavailability" onClick={onUnavailable} />
       </div>
     </div>
   )
+}
+
+function CoverageDotMark({ dot, className }: { dot: CoverageDot | null; className: string }) {
+  const dotFill = dot === 'open' ? SP_COLORS.red : dot === 'offered' ? SP_COLORS.yellow : dot === 'covered' ? SP_COLORS.green : 'transparent'
+  return <span className={`rounded-full ${className}`} style={{ backgroundColor: dotFill }} />
 }
 
 function MyShiftsPage({
@@ -406,8 +508,8 @@ function MyShiftsPage({
     .sort((left, right) => new Date(left.startsAt).getTime() - new Date(right.startsAt).getTime())
   return (
     <div role="tabpanel" aria-label="my shifts">
-      <h2 className="text-[28px] font-semibold">my shifts</h2>
-      <p className="mt-1 text-xs text-white/55">shifts you hold, including one you offered that nobody has taken.</p>
+      <h2 className="text-[40px] font-bold tracking-tight">my shifts</h2>
+      <p className="mt-1.5 text-[17px] text-white/65">shifts you hold, including one you offered that nobody has taken.</p>
       {board?.standing === 'schedule_removed' ? (
         <button type="button" onClick={onSource} className="mt-4 rounded-full border border-white/20 px-4 py-2 text-sm">source a stay</button>
       ) : null}
@@ -450,8 +552,8 @@ function OffersPage({
   const outgoing = (board?.swaps ?? []).filter((swap) => swap.proposerPersonId === board?.personId)
   return (
     <div role="tabpanel" aria-label="offers">
-      <h2 className="text-[28px] font-semibold">offers</h2>
-      <p className="mt-1 text-xs text-white/55">shifts offered up, swaps, designations, and secondments.</p>
+      <h2 className="text-[40px] font-bold tracking-tight">offers</h2>
+      <p className="mt-1.5 text-[17px] text-white/65">shifts offered up, swaps, designations, and secondments.</p>
       {canSupervise ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={onDesignation} className="rounded-full border border-white/20 px-3 py-1 text-sm">offer a designation</button>
@@ -488,8 +590,8 @@ function PrioritiesPage({ board, selectedKey }: { board: ShiftBoard | null; sele
   const ordered = Array.from(days).filter((day) => day <= selectedKey).sort((left, right) => right.localeCompare(left))
   return (
     <div role="tabpanel" aria-label="priorities">
-      <h2 className="text-[28px] font-semibold">priorities</h2>
-      <p className="mt-1 text-xs text-white/55">huddle reports, eotds, and notes through {selectedKey}.</p>
+      <h2 className="text-[40px] font-bold tracking-tight">priorities</h2>
+      <p className="mt-1.5 text-[17px] text-white/65">huddle reports, eotds, and notes through {selectedKey}.</p>
       <div className="mt-4 flex flex-col gap-4">
         {ordered.map((day) => {
           const note = notes.find((entry) => entry.onDate === day)

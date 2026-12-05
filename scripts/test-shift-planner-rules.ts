@@ -11,10 +11,12 @@ import {
   activeAssignment,
   canTakeShift,
   coverageDot,
+  dayKey,
   eotdGlow,
   eotdIsDue,
   huddleGlow,
-  standingAfterAttendance
+  standingAfterAttendance,
+  weekRow
 } from '../src/features/atlas2026/singlepane/domain/shiftPlannerRules.ts'
 
 const start = Date.parse('2026-12-04T15:00:00.000Z')
@@ -80,5 +82,12 @@ assert.equal(canTakeShift({
   unavailable: false,
   kindAllowed: true
 }), false)
+
+const week = weekRow(new Date(2026, 11, 4))
+assert.equal(week.length, 7)
+assert.equal(week[0].date.getDay(), 0)
+assert.equal(week[0].key, dayKey(new Date(2026, 10, 29)))
+assert.equal(week[5].key, '2026-12-04')
+assert.equal(week.every((cell) => cell.inMonth), true)
 
 console.log('shift planner rules ok')

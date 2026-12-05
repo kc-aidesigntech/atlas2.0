@@ -105,6 +105,8 @@ export interface CalendarCell {
   key: string
 }
 
+export type CalendarView = 'week' | 'month' | 'day'
+
 /** Six Sunday-first weeks covering the month. */
 export function monthGrid(year: number, monthIndex: number): CalendarCell[] {
   const first = new Date(year, monthIndex, 1)
@@ -114,6 +116,18 @@ export function monthGrid(year: number, monthIndex: number): CalendarCell[] {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
     cells.push({ date, inMonth: date.getMonth() === monthIndex, key: dayKey(date) })
+  }
+  return cells
+}
+
+/** The Sunday-first week that contains `anchor`. */
+export function weekRow(anchor: Date): CalendarCell[] {
+  const start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - anchor.getDay())
+  const cells: CalendarCell[] = []
+  for (let index = 0; index < 7; index += 1) {
+    const date = new Date(start)
+    date.setDate(start.getDate() + index)
+    cells.push({ date, inMonth: true, key: dayKey(date) })
   }
   return cells
 }
