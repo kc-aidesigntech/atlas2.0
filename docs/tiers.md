@@ -208,7 +208,7 @@ One panel for every tier. `MyWalletPanel` builds the data and `myWallet/WalletLa
 
 **Top band.** The identity header (`myWallet/WalletTierHeader.tsx`) beside the load chart (`RadialLoadChart`). The header prints the avatar, name, `Tier: <identity or alum label>` (or `no tier on record`), the `active` / `alum` pill, the badge (`ZCodeBadge` with the tier code) when `earnsBadge`, a `ribbon` pill when `earnsRibbon`, a `Lucid employee` pill, one pill per designation, the tier purpose line, organization, email, and the meta lines: `Assigned enrollees` count when `enrollee_profile.write`; `Competency cards` count when the viewer holds `competency_cards.view` and either the tier seeds that key or a card has been earned. The tier row from `fn_my_tier` wins; the pane role stands in when the account holds no tier row. `useWalletOverview` (`singlepane/hooks/useWalletOverview.ts`) calls `loadWalletOverview` → `fn_wallet_overview` for the competency card count and `loadWalletPickupCounts` for the two pickup counts below (`singlepane/data-access/walletRepository.ts`).
 
-**Column 1, `load your cards`** (`myWallet/WalletCardsColumn.tsx`). A press on a card opens its form in an overlay. Card rows come from `myWallet/walletCards.ts`.
+**Column 1, `load your cards`** (`myWallet/WalletCardsColumn.tsx`). Three cards stay in view; the rest of the list scrolls. The task pad in column 2 stretches to that same height. A press on a card opens its form in an overlay. Card rows come from `myWallet/walletCards.ts`.
 
 | Card | Shown to | Overlay |
 |------|----------|---------|
