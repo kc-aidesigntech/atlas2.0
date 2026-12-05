@@ -28,7 +28,7 @@ export function statusColor(status: ShiftStatus): string {
   return SP_COLORS.green
 }
 
-const SPIRAL_COUNT = 24
+const SPIRAL_COUNT = 16
 const SPIRAL_INSET = 36
 // The slot outline starts at this fraction of the image width. Shifting by it puts the slot on the page edge.
 const SPIRAL_SLOT_AT = 1200 / 2048
