@@ -39,6 +39,12 @@ export type WalletTask =
   | { kind: 'pick_up_leads'; id: string; availableCount: number }
   | { kind: 'pick_up_respite_shift'; id: string; availableCount: number | null }
   | { kind: 'follow_up'; id: string; category: TaskCategory; text: string }
+  /** Opens the huddle form for the shift the viewer is in. */
+  | { kind: 'huddle_due'; id: string; slotId: string }
+  /** Opens the end of the day (EOTD) form for the shift the viewer is in. */
+  | { kind: 'eotd_due'; id: string; slotId: string }
+  /** Opens that lead. The row stays until the stage is referred. */
+  | { kind: 'lead_follow'; id: string; leadId: string; displayName: string; stage: string }
 
 export interface WalletTab {
   key: string
@@ -54,7 +60,7 @@ export interface WalletTab {
 /** The pad's five tabs. The enrollees tab is shown to holders of `enrollee_profile.write`: Peer Navigator and above. */
 export const WALLET_TABS: WalletTab[] = [
   { key: 'all', label: 'all', color: SP_COLORS.white, category: null, permission: null },
-  { key: 'enrollees', label: 'enrollees', color: SP_COLORS.deepGreen, category: 'enrollees', permission: 'enrollee_profile.write' },
+  { key: 'enrollees', label: 'enrollees', color: SP_COLORS.green, category: 'enrollees', permission: 'enrollee_profile.write' },
   { key: 'leads', label: 'leads', color: SP_COLORS.blue, category: 'leads', permission: null },
   { key: 'sponsees', label: 'sponsees', color: SP_COLORS.yellow, category: 'sponsees', permission: null },
   { key: 'supervision', label: 'supervision', color: SP_COLORS.orange, category: 'supervision', permission: null }
@@ -78,6 +84,35 @@ export function tasksForViewer(tasks: WalletTask[], tabs: WalletTab[], hasPermis
   return tasks.filter((task) => !hiddenCategories.has(taskCategory(task)))
 }
 
+export type TaskPress = { kind: 'check' } | { kind: 'huddle' } | { kind: 'eotd' } | { kind: 'lead'; leadId: string }
+
+/** A press checks the row, or opens the huddle, the end of the day (EOTD) form, or one lead. */
+export function taskPress(task: WalletTask): TaskPress {
+  switch (task.kind) {
+    case 'huddle_due':
+      return { kind: 'huddle' }
+    case 'eotd_due':
+      return { kind: 'eotd' }
+    case 'lead_follow':
+      return { kind: 'lead', leadId: task.leadId }
+    case 'ipscc_due':
+    case 'self_reflection_due':
+    case 'create_session_due':
+    case 'instrument_due':
+    case 'navigator_review_due':
+    case 'navigator_create_session_due':
+    case 'contact_bridgeline':
+    case 'pick_up_leads':
+    case 'pick_up_respite_shift':
+    case 'follow_up':
+      return { kind: 'check' }
+    default: {
+      const exhaustive: never = task
+      return exhaustive
+    }
+  }
+}
+
 /** The enrollee a task belongs to, or null for a task that carries no enrollee. The person circles filter by this id. */
 export function taskPersonId(task: WalletTask): string | null {
   switch (task.kind) {
@@ -92,6 +127,9 @@ export function taskPersonId(task: WalletTask): string | null {
     case 'pick_up_leads':
     case 'pick_up_respite_shift':
     case 'follow_up':
+    case 'huddle_due':
+    case 'eotd_due':
+    case 'lead_follow':
       return null
     default: {
       const exhaustive: never = task
@@ -112,9 +150,12 @@ export function taskCategory(task: WalletTask): TaskCategory | null {
     case 'navigator_create_session_due':
       return 'supervision'
     case 'pick_up_leads':
+    case 'lead_follow':
       return 'leads'
     case 'self_reflection_due':
     case 'pick_up_respite_shift':
+    case 'huddle_due':
+    case 'eotd_due':
       return null
     case 'follow_up':
       return task.category
@@ -192,6 +233,13 @@ export function parseWalletTask(value: unknown): WalletTask | null {
     case 'pick_up_leads':
       return typeof value.availableCount === 'number' && Number.isFinite(value.availableCount)
         ? { kind, id, availableCount: value.availableCount }
+        : null
+    case 'huddle_due':
+    case 'eotd_due':
+      return typeof value.slotId === 'string' && value.slotId ? { kind, id, slotId: value.slotId } : null
+    case 'lead_follow':
+      return typeof value.leadId === 'string' && value.leadId && typeof value.displayName === 'string' && typeof value.stage === 'string'
+        ? { kind, id, leadId: value.leadId, displayName: value.displayName, stage: value.stage }
         : null
     case 'pick_up_respite_shift':
       return {

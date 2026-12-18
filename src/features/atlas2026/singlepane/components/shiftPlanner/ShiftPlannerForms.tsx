@@ -11,6 +11,7 @@ import {
   offerDesignation,
   offerSecondment,
   offerShift,
+  reclaimShift,
   proposeSwap,
   publishShift,
   saveShiftReport,
@@ -73,8 +74,8 @@ export default function PlannerDialogs({ dialog, board, busy, canSupervise, canT
           board={board}
           busy={busy}
           onClose={onClose}
-          onAdd={(startsAt, endsAt, note) => commit(() => setUnavailability(startsAt, endsAt, note))}
-          onClear={(id) => commit(() => clearUnavailability(id))}
+          onSave={(action) => commit(action)}
+          onClear={(id) => void run(() => clearUnavailability(id))}
         />
       )
     case 'swap':
@@ -94,6 +95,7 @@ export default function PlannerDialogs({ dialog, board, busy, canSupervise, canT
           onClose={onClose}
           onTake={(slotId) => commit(() => takeShift(slotId))}
           onOffer={(slotId) => commit(() => offerShift(slotId))}
+          onReclaim={(slotId) => commit(() => reclaimShift(slotId))}
           onAttendance={(slotId, personId, kind) => commit(() => logAttendance(slotId, personId, kind, ''))}
         />
       )
@@ -214,30 +216,59 @@ function PublishForm({
   )
 }
 
+function plusWeeks(iso: string, weeks: number): string {
+  const date = new Date(iso)
+  date.setDate(date.getDate() + weeks * 7)
+  return date.toISOString()
+}
+
 function UnavailabilityForm({
   board,
   busy,
   onClose,
-  onAdd,
+  onSave,
   onClear
 }: {
   board: ShiftBoard
   busy: boolean
   onClose: () => void
-  onAdd: (startsAt: string, endsAt: string, note: string) => void
+  onSave: (action: () => Promise<unknown>) => void
   onClear: (id: string) => void
 }) {
   const [starts, setStarts] = React.useState(() => toLocalInput(new Date()))
   const [ends, setEnds] = React.useState(() => toLocalInput(new Date(Date.now() + 8 * 60 * 60 * 1000)))
   const [note, setNote] = React.useState('')
+  const [weeks, setWeeks] = React.useState(1)
+  const [editingId, setEditingId] = React.useState<string | null>(null)
+  const upcoming = board.slots.filter((slot) => slot.assigneePersonId === board.personId && new Date(slot.endsAt).getTime() > Date.now())
+  const [availableIds, setAvailableIds] = React.useState<string[]>(() => upcoming.map((slot) => slot.id))
+
+  function editWindow(window: ShiftBoard['unavailability'][number]) {
+    setEditingId(window.id)
+    setStarts(toLocalInput(new Date(window.startsAt)))
+    setEnds(toLocalInput(new Date(window.endsAt)))
+    setNote(window.note || '')
+    setWeeks(1)
+  }
+
+  function toggleShift(slotId: string) {
+    setAvailableIds((current) => (current.includes(slotId) ? current.filter((id) => id !== slotId) : [...current, slotId]))
+  }
 
   return (
-    <PlannerOverlay title="set unavailability" onClose={onClose}>
+    <PlannerOverlay title="unavailability" onClose={onClose}>
       <form className="flex flex-col gap-3" onSubmit={(event) => {
         event.preventDefault()
         const startsAt = fromLocalInput(starts)
         const endsAt = fromLocalInput(ends)
-        if (startsAt && endsAt) onAdd(startsAt, endsAt, note)
+        if (!startsAt || !endsAt) return
+        const replacing = editingId
+        onSave(async () => {
+          if (replacing) await clearUnavailability(replacing)
+          for (let week = 0; week < weeks; week += 1) {
+            await setUnavailability(plusWeeks(startsAt, week), plusWeeks(endsAt, week), note)
+          }
+        })
       }}>
         <PlannerField label="from">
           <input className={plannerInputClass} type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
@@ -245,16 +276,50 @@ function UnavailabilityForm({
         <PlannerField label="until">
           <input className={plannerInputClass} type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} />
         </PlannerField>
+        <PlannerField label="repeat weekly">
+          <select className={plannerInputClass} value={weeks} onChange={(event) => setWeeks(Number(event.target.value))} disabled={editingId !== null}>
+            {[1, 2, 3, 4, 6, 8].map((count) => (
+              <option key={count} value={count}>{count === 1 ? 'this window only' : `${count} weeks`}</option>
+            ))}
+          </select>
+        </PlannerField>
         <PlannerField label="note">
           <input className={plannerInputClass} value={note} onChange={(event) => setNote(event.target.value)} />
         </PlannerField>
-        <button type="submit" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">save</button>
+        <button type="submit" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">
+          {editingId ? 'save this window' : 'save window'}
+        </button>
       </form>
+      <fieldset className="mt-4 flex flex-col gap-2 text-sm">
+        <legend className="text-white/70">check the shifts you are available for. the rest are blocked.</legend>
+        {upcoming.length ? upcoming.map((slot) => (
+          <label key={slot.id} className="flex items-center gap-2">
+            <input type="checkbox" checked={availableIds.includes(slot.id)} onChange={() => toggleShift(slot.id)} />
+            <span>{slot.label} · {new Date(slot.startsAt).toLocaleString()}</span>
+          </label>
+        )) : <p className="text-white/50">no upcoming shifts on your hook</p>}
+        <button
+          type="button"
+          disabled={busy || upcoming.every((slot) => availableIds.includes(slot.id))}
+          className="mt-1 self-start rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40"
+          onClick={() => onSave(async () => {
+            const blocked = upcoming.filter((slot) => !availableIds.includes(slot.id))
+            for (const slot of blocked) {
+              await setUnavailability(slot.startsAt, slot.endsAt, 'not available for this shift')
+            }
+          })}
+        >
+          block the unchecked shifts
+        </button>
+      </fieldset>
       <ul className="mt-4 flex flex-col gap-2 text-sm">
         {board.unavailability.map((window) => (
           <li key={window.id} className="flex items-center justify-between gap-2">
-            <span>{new Date(window.startsAt).toLocaleString()} – {new Date(window.endsAt).toLocaleString()}</span>
-            <button type="button" disabled={busy} onClick={() => onClear(window.id)} className="text-white/60">clear</button>
+            <span>{new Date(window.startsAt).toLocaleString()} – {new Date(window.endsAt).toLocaleString()}{window.note ? ` · ${window.note}` : ''}</span>
+            <span className="flex gap-2">
+              <button type="button" disabled={busy} onClick={() => editWindow(window)} className="text-white/80">edit</button>
+              <button type="button" disabled={busy} onClick={() => onClear(window.id)} className="text-white/60">clear</button>
+            </span>
           </li>
         ))}
       </ul>
@@ -367,6 +432,7 @@ function DetailForm({
   onClose,
   onTake,
   onOffer,
+  onReclaim,
   onAttendance
 }: {
   slot: ShiftSlot | null
@@ -377,6 +443,7 @@ function DetailForm({
   onClose: () => void
   onTake: (slotId: string) => void
   onOffer: (slotId: string) => void
+  onReclaim: (slotId: string) => void
   onAttendance: (slotId: string, personId: string, kind: 'callout' | 'no_call_no_show') => void
 }) {
   if (!slot) return <PlannerOverlay title="shift" onClose={onClose}><p className="text-sm text-white/70">that shift is outside this month.</p></PlannerOverlay>
@@ -390,6 +457,7 @@ function DetailForm({
       <div className="mt-4 flex flex-wrap gap-2">
         {canTake(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onTake(slot.id)}>take shift</button> : null}
         {mine && slot.status === 'covered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onOffer(slot.id)}>offer up</button> : null}
+        {mine && slot.status === 'offered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onReclaim(slot.id)}>take it back</button> : null}
         {canSupervise && slot.assigneePersonId ? (
           <>
             <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onAttendance(slot.id, slot.assigneePersonId!, 'callout')}>log callout</button>

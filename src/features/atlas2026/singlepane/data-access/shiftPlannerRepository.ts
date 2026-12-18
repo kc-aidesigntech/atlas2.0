@@ -310,6 +310,10 @@ export function offerShift(slotId: string): Promise<unknown> {
   return callRpc('fn_shift_offer', { target_slot_id: slotId })
 }
 
+export function reclaimShift(slotId: string): Promise<unknown> {
+  return callRpc('fn_shift_reclaim', { target_slot_id: slotId })
+}
+
 export function proposeSwap(slotId: string, counterSlotId: string): Promise<unknown> {
   return callRpc('fn_shift_swap_propose', { target_slot_id: slotId, counter_slot_id: counterSlotId })
 }

@@ -42,6 +42,10 @@ export interface WalletTaskSources {
   availableLeadCount: number | null
   /** Cancelled respite shifts that have not ended; null when the count was not read. */
   openRespiteShiftCount: number | null
+  /** The shift the viewer is in, while a huddle or end of the day (EOTD) form is still open. */
+  shiftHold?: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null
+  /** Leads that are not closed and not yet referred. Each one is a pad row. */
+  openLeads?: Array<{ id: string; displayName: string; stage: string }>
 }
 
 function sameName(left: string, right: string): boolean {
@@ -217,6 +221,22 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
   if (sources.canTakeRespiteShifts && sources.openRespiteShiftCount) {
     tasks.push({ kind: 'pick_up_respite_shift', id: `pick-up-respite-shift:${day}`, availableCount: sources.openRespiteShiftCount })
   }
+
+  if (sources.shiftHold?.huddleOpen) {
+    tasks.push({ kind: 'huddle_due', id: `huddle:${sources.shiftHold.slotId}`, slotId: sources.shiftHold.slotId })
+  }
+  if (sources.shiftHold?.eotdOpen) {
+    tasks.push({ kind: 'eotd_due', id: `eotd:${sources.shiftHold.slotId}`, slotId: sources.shiftHold.slotId })
+  }
+  sources.openLeads?.forEach((lead) => {
+    tasks.push({
+      kind: 'lead_follow',
+      id: `lead:${lead.id}`,
+      leadId: lead.id,
+      displayName: lead.displayName,
+      stage: lead.stage
+    })
+  })
 
   return tasks
 }

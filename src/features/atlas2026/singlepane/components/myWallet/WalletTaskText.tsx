@@ -60,6 +60,12 @@ export default function WalletTaskText({ task }: { task: WalletTask }) {
           ))}
         </>
       )
+    case 'huddle_due':
+      return <span className="truncate">huddle is open for this shift</span>
+    case 'eotd_due':
+      return <span className="truncate">eotd is open for this shift</span>
+    case 'lead_follow':
+      return <span className="truncate">{task.displayName} · lead · {task.stage} · open to schedule</span>
     case 'pick_up_leads':
       return (
         <span className="truncate">

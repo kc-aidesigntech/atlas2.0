@@ -8,6 +8,8 @@ import {
   type AtlasPermissionKey,
   type TierStanding
 } from '@/features/atlas2026/shared/tiers'
+import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
+import { listLeads } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
 import { buildWalletTasks } from '@/features/atlas2026/singlepane/domain/walletTaskBuilder'
 import {
@@ -55,6 +57,8 @@ export interface MyWalletPanelProps {
   navigator: NavigatorMyProfilePanelProps
   /** The supervisor cards' records and save handlers (`supervision.give`). */
   supervisor: SupervisorWalletProps
+  /** Opens the leads screen on one lead. */
+  onOpenLead?: (leadId: string) => void
 }
 
 const ALL_CARD_ENTRIES = [...NAVIGATOR_WALLET_CARD_ENTRIES, ...SUPERVISOR_WALLET_CARD_ENTRIES]
@@ -79,7 +83,8 @@ export default function MyWalletPanel({
   avatarUploadError,
   onReplaceAvatar,
   navigator,
-  supervisor
+  supervisor,
+  onOpenLead
 }: MyWalletPanelProps) {
   const showEnrollees = hasPermission('enrollee_profile.write')
   const showSupervisees = hasPermission('supervision.give')
@@ -87,6 +92,37 @@ export default function MyWalletPanel({
   const canEngageLeads = hasPermission('leads.engage')
   const canTakeRespiteShifts = hasPermission('respite_shifts.take')
   const canTakeWarmline = hasPermission('warmline_agent.access')
+  const [shiftHold, setShiftHold] = React.useState<{ slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null>(null)
+  const [reportRequest, setReportRequest] = React.useState<'huddle' | 'eotd' | null>(null)
+  const [openLeads, setOpenLeads] = React.useState<Array<{ id: string; displayName: string; stage: string }>>([])
+  const onDueReports = React.useCallback((hold: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null) => {
+    setShiftHold(hold)
+  }, [])
+
+  React.useEffect(() => {
+    if (!canEngageLeads) {
+      setOpenLeads([])
+      return
+    }
+    let cancelled = false
+    const load = () => {
+      void listLeads().then((result) => {
+        if (cancelled) return
+        // Referred leads have moved on to scheduling, so the pad drops them.
+        setOpenLeads(
+          result.rows
+            .filter((lead) => lead.stage !== 'closed' && lead.stage !== 'referred')
+            .map((lead) => ({ id: lead.id, displayName: lead.displayName, stage: lead.stage }))
+        )
+      })
+    }
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', load)
+    }
+  }, [canEngageLeads])
   const { overview, pickupCounts, isLoading } = useWalletOverview({
     enabled: true,
     countLeads: canEngageLeads,
@@ -171,7 +207,9 @@ export default function MyWalletPanel({
           managedNavigators,
           supervisorAssessments: savedRecords.supervisorAssessments,
           availableLeadCount: pickupCounts.availableLeadCount,
-          openRespiteShiftCount: pickupCounts.openRespiteShiftCount
+          openRespiteShiftCount: pickupCounts.openRespiteShiftCount,
+          shiftHold,
+          openLeads
         }),
         WALLET_TABS,
         hasPermission
@@ -185,6 +223,7 @@ export default function MyWalletPanel({
       navigator.currentNavigatorName,
       navigator.regulationReviewDueItems,
       now,
+      openLeads,
       people,
       pickupCounts.availableLeadCount,
       pickupCounts.openRespiteShiftCount,
@@ -192,6 +231,7 @@ export default function MyWalletPanel({
       schedules,
       showEnrollees,
       showSupervisees,
+      shiftHold,
       supervisor.currentSupervisorName
     ]
   )
@@ -259,6 +299,8 @@ export default function MyWalletPanel({
           tasks: tasksOnPad,
           checkedTaskIds,
           onToggleTask: toggleTask,
+          onOpenReport: setReportRequest,
+          onOpenLead,
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
@@ -272,6 +314,10 @@ export default function MyWalletPanel({
         canTakeRespite={canTakeRespiteShifts}
         canTakeWarmline={canTakeWarmline}
         canSupervise={showSupervisees}
+        hideMyShifts={isSystemAdmin(viewerRole)}
+        onDueReports={onDueReports}
+        reportRequest={reportRequest}
+        onReportRequestHandled={() => setReportRequest(null)}
       />
       {openCard?.kind === 'navigator' ? (
         <NavigatorCardOverlay activeOverlay={openCard.overlayId} navigator={navigator} onClose={() => setOpenCard(null)} />

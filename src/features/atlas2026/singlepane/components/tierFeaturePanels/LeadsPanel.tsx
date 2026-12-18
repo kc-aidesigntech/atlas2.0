@@ -25,6 +25,8 @@ import {
 
 interface LeadsPanelProps {
   canEngageLeads: boolean
+  /** The lead opened from the task pad. That row is the one on screen. */
+  focusLeadId?: string | null
 }
 
 interface LeadDraft {
@@ -45,7 +47,7 @@ const EMPTY_DRAFT: LeadDraft = { displayName: '', phone: '', email: '', source: 
  * form and per-row stage, contact, and note edits. Every write is one
  * `fn_upsert_lead` call.
  */
-export default function LeadsPanel({ canEngageLeads }: LeadsPanelProps) {
+export default function LeadsPanel({ canEngageLeads, focusLeadId = null }: LeadsPanelProps) {
   const leads = useTierFeatureList(listLeads)
   const people = usePeopleDirectory()
   const write = useTierFeatureWrite(leads.reload)
@@ -58,7 +60,8 @@ export default function LeadsPanel({ canEngageLeads }: LeadsPanelProps) {
   if (!canEngageLeads) return <TierFeatureNoAccess permissionKey="leads.engage" title="leads" />
 
   const countsByStage = LEAD_STAGES.map((stage) => ({ stage, count: leads.rows.filter((lead) => lead.stage === stage).length }))
-  const visibleLeads = stageFilter === 'all' ? leads.rows : leads.rows.filter((lead) => lead.stage === stageFilter)
+  const focusedLead = focusLeadId ? leads.rows.find((lead) => lead.id === focusLeadId) ?? null : null
+  const visibleLeads = focusedLead ? [focusedLead] : stageFilter === 'all' ? leads.rows : leads.rows.filter((lead) => lead.stage === stageFilter)
   const isBusy = Boolean(write.busyKey)
 
   function submitDraft() {
@@ -110,6 +113,11 @@ export default function LeadsPanel({ canEngageLeads }: LeadsPanelProps) {
       }
     >
       <div className="space-y-4">
+        {focusedLead ? (
+          <p className="text-[13px] text-white/70">
+            {focusedLead.displayName} stays on the task pad until the stage is referred. Referred is the handoff into scheduling.
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setStageFilter('all')} className="text-left" aria-pressed={stageFilter === 'all'}>
             <AtlasMetricPill label="all" value={leads.rows.length} accentColor={stageFilter === 'all' ? SP_COLORS.yellow : undefined} />

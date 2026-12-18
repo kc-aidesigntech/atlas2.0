@@ -84,15 +84,19 @@ export function SpiralBinding() {
 export function PlannerTabList({
   active,
   offerCount,
-  onSelect
+  onSelect,
+  hiddenKeys = []
 }: {
   active: PlannerTabKey
   offerCount: number
   onSelect: (key: PlannerTabKey) => void
+  /** Tabs left off this list. Coordinators do not get my shifts. */
+  hiddenKeys?: readonly PlannerTabKey[]
 }) {
+  const tabs = PLANNER_TABS.filter((tab) => !hiddenKeys.includes(tab.key))
   return (
     <div className="-ml-2 flex w-14 shrink-0 flex-col items-start pt-16" role="tablist" aria-label="planner sections">
-      {PLANNER_TABS.map((tab, index) => {
+      {tabs.map((tab, index) => {
         const selected = tab.key === active
         const ink = usesLightTextOnZCodeColor(tab.color) ? SP_COLORS.white : '#1b1b1b'
         return (
@@ -106,7 +110,7 @@ export function PlannerTabList({
             style={{
               backgroundColor: tab.color,
               color: ink,
-              zIndex: PLANNER_TABS.length - index,
+              zIndex: tabs.length - index,
               marginTop: index === 0 ? 0 : -12,
               boxShadow: '0 8px 10px rgba(0,0,0,0.45)'
             }}

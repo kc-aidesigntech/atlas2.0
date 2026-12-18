@@ -3,6 +3,7 @@ import feedbackCycleIcon from '../assets/navigation-cards/feedback-cycle.png'
 import selfReflectionIcon from '../assets/navigation-cards/self-reflection.png'
 import createShareIcon from '../assets/navigation-cards/create-share.png'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
+import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
 type CardVariant = 'green' | 'blue'
 type CardIllustration = 'feedback' | 'reflection' | 'create'
@@ -19,7 +20,7 @@ interface ProfileNavigationCardProps {
 }
 
 const VARIANT_STYLES: Record<CardVariant, { accent: string; accentSoft: string }> = {
-  green: { accent: '#4aa52e', accentSoft: '#2e7f1f' },
+  green: { accent: SP_COLORS.green, accentSoft: SP_COLORS.deepGreen },
   blue: { accent: '#0f5ba9', accentSoft: '#0b4280' }
 }
 

@@ -50,6 +50,13 @@ interface ShiftPlannerNotebookProps {
   canTakeRespite: boolean
   canTakeWarmline: boolean
   canSupervise: boolean
+  /** Coordinators keep the board and do not get a my-shifts tab. */
+  hideMyShifts?: boolean
+  /** The shift the viewer is in, when a huddle or end of the day (EOTD) form is still open. */
+  onDueReports?: (hold: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null) => void
+  /** Set from the task pad. The notebook opens that form and then clears the request. */
+  reportRequest?: 'huddle' | 'eotd' | null
+  onReportRequestHandled?: () => void
 }
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -75,7 +82,15 @@ function viewerIsUnavailable(slot: ShiftSlot, board: ShiftBoard): boolean {
   return board.unavailability.some((window) => rangesOverlap(slot.startsAt, slot.endsAt, window.startsAt, window.endsAt))
 }
 
-export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, canSupervise }: ShiftPlannerNotebookProps) {
+export default function ShiftPlannerNotebook({
+  canTakeRespite,
+  canTakeWarmline,
+  canSupervise,
+  hideMyShifts = false,
+  onDueReports,
+  reportRequest = null,
+  onReportRequestHandled
+}: ShiftPlannerNotebookProps) {
   const planner = useShiftPlanner()
   const [tab, setTab] = React.useState<PlannerTabKey>('planner')
   const [calendarView, setCalendarView] = React.useState<CalendarView>('week')
@@ -169,6 +184,32 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
     setDialog({ type: kind, slotId: active.id })
   }
 
+  React.useEffect(() => {
+    if (hideMyShifts && tab === 'myShifts') setTab('planner')
+  }, [hideMyShifts, tab])
+
+  React.useEffect(() => {
+    if (!onDueReports) return
+    if (!active) {
+      onDueReports(null)
+      return
+    }
+    const startsMs = new Date(active.startsAt).getTime()
+    const endsMs = new Date(active.endsAt).getTime()
+    const inside = nowMs >= startsMs && nowMs <= endsMs
+    onDueReports({
+      slotId: active.id,
+      huddleOpen: inside && !huddleDone,
+      eotdOpen: inside && !eotdDone
+    })
+  }, [active, eotdDone, huddleDone, nowMs, onDueReports])
+
+  React.useEffect(() => {
+    if (!reportRequest) return
+    openReport(reportRequest)
+    onReportRequestHandled?.()
+  }, [reportRequest])
+
   const pageRef = React.useRef<HTMLDivElement>(null)
   const [binderHeight, setBinderHeight] = React.useState<number | null>(null)
   const noteSave = React.useRef(false)
@@ -242,7 +283,7 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
                 }}
               />
             ) : null}
-            {tab === 'myShifts' ? (
+            {tab === 'myShifts' && !hideMyShifts ? (
               <MyShiftsPage
                 board={board}
                 onSelectSlot={(slotId) => setDialog({ type: 'detail', slotId })}
@@ -275,7 +316,12 @@ export default function ShiftPlannerNotebook({ canTakeRespite, canTakeWarmline, 
             ) : null}
           </div>
         </div>
-        <PlannerTabList active={tab} offerCount={board?.notices.length ?? 0} onSelect={setTab} />
+        <PlannerTabList
+          active={tab}
+          offerCount={board?.notices.length ?? 0}
+          onSelect={setTab}
+          hiddenKeys={hideMyShifts ? ['myShifts'] : []}
+        />
       </div>
     </section>
   )

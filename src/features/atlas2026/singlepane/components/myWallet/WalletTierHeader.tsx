@@ -86,7 +86,7 @@ export default function WalletTierHeader({
               {displayName}
             </h2>
             {showBadge && definition ? (
-              <ZCodeBadge value={definition.code} fill={SP_COLORS.deepGreen} size="compact" />
+              <ZCodeBadge value={definition.code} fill={standing?.tierKey === 't4plus' ? SP_COLORS.green : SP_COLORS.deepGreen} size="compact" />
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">

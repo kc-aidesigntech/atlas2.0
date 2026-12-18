@@ -21,6 +21,8 @@ interface TierFeatureScreenProps {
   hasPermission: (key: AtlasPermissionKey) => boolean
   /** Opens the admin screen; the partners panel uses it to reach the Organizations section. */
   onOpenAdminScreen?: () => void
+  /** The lead the task pad opened. The leads panel shows that row. */
+  focusLeadId?: string | null
 }
 
 /**
@@ -28,10 +30,10 @@ interface TierFeatureScreenProps {
  * permission booleans it gates on; `hasPermission` already passes every key
  * for a system administrator.
  */
-export default function TierFeatureScreen({ screenId, hasPermission, onOpenAdminScreen }: TierFeatureScreenProps) {
+export default function TierFeatureScreen({ screenId, hasPermission, onOpenAdminScreen, focusLeadId = null }: TierFeatureScreenProps) {
   switch (screenId) {
     case 'leads':
-      return <LeadsPanel canEngageLeads={hasPermission('leads.engage')} />
+      return <LeadsPanel canEngageLeads={hasPermission('leads.engage')} focusLeadId={focusLeadId} />
     case 'respite shifts':
       return <RespiteShiftsPanel canTakeShifts={hasPermission('respite_shifts.take')} />
     case 'secondment schedule':

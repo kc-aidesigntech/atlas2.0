@@ -4,7 +4,7 @@
  * (EOTD) is the report due near the end of a shift.
  */
 
-export const HUDDLE_DUE_AFTER_START_MS = 12 * 60 * 1000
+export const HUDDLE_DUE_AFTER_START_MS = 10 * 60 * 1000
 export const EOTD_FLASH_BEFORE_END_MS = 30 * 60 * 1000
 export const EOTD_DUE_BEFORE_END_MS = 10 * 60 * 1000
 export const CALLOUT_REMOVAL_COUNT = 3
@@ -27,7 +27,7 @@ export function dayMarkFlagsSupervision(mark: DayMark): boolean {
   return mark === 'it_sucked' || mark === 'confused'
 }
 
-/** Inside the shift, red starts 12 minutes after the start until the huddle is in. */
+/** Inside the shift, red starts 10 minutes after the start until the huddle is in. */
 export function huddleGlow(nowMs: number, startsMs: number, endsMs: number, submitted: boolean): PillGlow {
   if (submitted) return 'done'
   if (nowMs < startsMs || nowMs > endsMs) return 'idle'

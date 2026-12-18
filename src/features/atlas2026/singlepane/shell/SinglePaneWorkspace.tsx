@@ -256,6 +256,7 @@ export default function SinglePaneWorkspace() {
     setSelectedPartnerSpecialtyGroup
   } = useWorkspaceOverlayRouter<(typeof partnerStationSpecialties)[number]>()
   const [navigatorEnrolleeView, setNavigatorEnrolleeView] = React.useState<'my' | 'add'>('my')
+  const [focusLeadId, setFocusLeadId] = React.useState<string | null>(null)
   const [lastContentMenu, setLastContentMenu] = React.useState('enrollees')
   const [contentOpacity, setContentOpacity] = React.useState(1)
   const transitionCycleRef = React.useRef(0)
@@ -1054,6 +1055,7 @@ export default function SinglePaneWorkspace() {
                     screenId={tierFeatureScreenId}
                     hasPermission={hasPermission}
                     onOpenAdminScreen={isAdministratorUi ? () => setActiveMenu('system operations') : undefined}
+                    focusLeadId={focusLeadId}
                   />
                 ) : isPartnerStationView ? (
                   <div
@@ -1137,6 +1139,10 @@ export default function SinglePaneWorkspace() {
                       onSaveSupervisorIpsAssessment: saveSupervisorIpsAssessment,
                       onSaveCreateReflectionOverride: saveSupervisorCreateReflectionOverride,
                       onRestoreCreateReflectionGenerated: restoreSupervisorCreateReflectionGenerated
+                    }}
+                    onOpenLead={(leadId) => {
+                      setFocusLeadId(leadId)
+                      setActiveMenu('leads')
                     }}
                   />
                 ) : isNavigatorEnrolleeMenu && navigatorEnrolleeView === 'add' ? (

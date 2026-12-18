@@ -10,6 +10,7 @@ import {
   filterTasksByPerson,
   filterTasksByTab,
   taskFlag,
+  taskPress,
   type WalletPerson,
   type WalletTab,
   type WalletTask
@@ -42,6 +43,10 @@ export interface WalletRoutesColumnProps {
   tasks: WalletTask[]
   checkedTaskIds: ReadonlySet<string>
   onToggleTask: (task: WalletTask) => void
+  /** A huddle or end of the day (EOTD) row opens that form instead of checking. */
+  onOpenReport?: (kind: 'huddle' | 'eotd') => void
+  /** A lead row opens that lead instead of checking. */
+  onOpenLead?: (leadId: string) => void
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -71,6 +76,8 @@ export default function WalletRoutesColumn({
   tasks,
   checkedTaskIds,
   onToggleTask,
+  onOpenReport,
+  onOpenLead,
   completed,
   onReopenTask,
   selectedPersonId,
@@ -151,16 +158,34 @@ export default function WalletRoutesColumn({
                   </span>
                 </PadLinkRow>
               ))}
-              {visibleTasks.map((task) => (
-                <PadCheckRow
-                  key={task.id}
-                  checked={checkedTaskIds.has(task.id)}
-                  onToggle={() => onToggleTask(task)}
-                  flag={taskFlag(task, flagTabs)}
-                >
-                  <WalletTaskText task={task} />
-                </PadCheckRow>
-              ))}
+              {visibleTasks.map((task) => {
+                const press = taskPress(task)
+                const flag = taskFlag(task, flagTabs)
+                if (press.kind === 'check') {
+                  return (
+                    <PadCheckRow
+                      key={task.id}
+                      checked={checkedTaskIds.has(task.id)}
+                      onToggle={() => onToggleTask(task)}
+                      flag={flag}
+                    >
+                      <WalletTaskText task={task} />
+                    </PadCheckRow>
+                  )
+                }
+                return (
+                  <PadLinkRow
+                    key={task.id}
+                    onPress={() => {
+                      if (press.kind === 'lead') onOpenLead?.(press.leadId)
+                      else onOpenReport?.(press.kind)
+                    }}
+                    flag={flag}
+                  >
+                    <WalletTaskText task={task} />
+                  </PadLinkRow>
+                )
+              })}
               {!visibleTasks.length && !visibleSponsees.length ? (
                 <PadNoteRow>nothing on this tab{selectedPersonId ? ' for the chosen person' : ''}</PadNoteRow>
               ) : null}

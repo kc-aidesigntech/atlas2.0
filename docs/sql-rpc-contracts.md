@@ -65,6 +65,7 @@ The notebook under My Wallet reads `atlas.fn_shift_planner_load` and writes thro
 | `atlas.fn_shift_publish` | slot id or null, kind, label, start, end, note, assignee, sourced-by | Inserts a slot, or edits an open one. An open insert notifies eligible staff. | `authenticated`; `supervision.give`, or `schedule_removed` sourcing a stay for themselves |
 | `atlas.fn_shift_take` | `target_slot_id` | Covers an open or offered slot. The previous assignee is off the hook. | `authenticated`; the kind permission, not unavailable, and not the person already on the hook |
 | `atlas.fn_shift_offer` | `target_slot_id` | Marks the caller's covered slot offered and notifies everyone else who can take it. The caller stays assigned. | `authenticated`; assignee of a covered slot |
+| `atlas.fn_shift_reclaim` | `target_slot_id` | Puts an offered slot back to covered and marks its availability notices read. | `authenticated`; the assignee who offered it |
 | `atlas.fn_shift_swap_propose` | `target_slot_id`, `counter_slot_id` | Inserts a proposed swap and a notice for the other assignee | `authenticated`; assignee of a covered slot |
 | `atlas.fn_shift_swap_respond` | `target_swap_id`, `accept` | Accept exchanges the two assignees. Decline or cancel closes the proposal. | `authenticated`; the counterparty accepts; either party can close it |
 | `atlas.fn_shift_set_unavailability` | start, end, note | Inserts the caller's window | `authenticated` |
