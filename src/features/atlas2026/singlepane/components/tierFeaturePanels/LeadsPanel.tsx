@@ -3,6 +3,11 @@ import { Field, RecordTable } from '@/features/atlas2026/admin/components/AdminC
 import { AtlasMetricPill } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
+  AUTHORIZED_COVERAGE_PLANS,
+  coverageLabel,
+  coverageNeedsInsuranceNumber
+} from '@/features/atlas2026/singlepane/domain/authorizedCoverage'
+import {
   LEAD_STAGES,
   listLeads,
   upsertLead,
@@ -94,6 +99,21 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null }: Leads
     )
   }
 
+  function saveCoverage(lead: LeadRecord, coverageName: string, insuranceNumber: string) {
+    if (coverageNeedsInsuranceNumber(coverageName) && !insuranceNumber.trim()) return
+    void write.run(`coverage:${lead.id}`, () =>
+      upsertLead({
+        id: lead.id,
+        coverageName: coverageName || null,
+        insuranceNumber: insuranceNumber.trim() || null
+      })
+    )
+  }
+
+  function markAgreementCleared(lead: LeadRecord) {
+    void write.run(`sca:${lead.id}`, () => upsertLead({ id: lead.id, scaStatus: 'cleared' }))
+  }
+
   function saveNotes(lead: LeadRecord) {
     void write.run(`notes:${lead.id}`, async () => {
       await upsertLead({ id: lead.id, notes: editingNotes.trim() || null })
@@ -115,7 +135,7 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null }: Leads
       <div className="space-y-4">
         {focusedLead ? (
           <p className="text-[13px] text-white/70">
-            {focusedLead.displayName} stays on the task pad until the stage is referred. Referred is the handoff into scheduling.
+            {focusedLead.displayName} stays on the task pad until the stage is referred. A covered lead needs a single case agreement (SCA) before that referral.
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
@@ -223,6 +243,14 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null }: Leads
                   ) : lead.notes ? (
                     <small className="mt-2 block text-[12px] text-[var(--foreground-secondary)]">{lead.notes}</small>
                   ) : null}
+                  <LeadCoverageRow
+                    key={`${lead.id}:${lead.coverageName || ''}:${lead.insuranceNumber || ''}:${lead.scaStatus || ''}`}
+                    lead={lead}
+                    busy={isBusy}
+                    onSave={saveCoverage}
+                    onClearAgreement={markAgreementCleared}
+                    onRefer={(row) => setStage(row, 'referred')}
+                  />
                   <div className="mt-2">
                     <StatusWordPill status={lead.stage} />
                   </div>
@@ -233,5 +261,60 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null }: Leads
         ) : null}
       </div>
     </TierFeaturePanel>
+  )
+}
+
+function LeadCoverageRow({
+  lead,
+  busy,
+  onSave,
+  onClearAgreement,
+  onRefer
+}: {
+  lead: LeadRecord
+  busy: boolean
+  onSave: (lead: LeadRecord, coverageName: string, insuranceNumber: string) => void
+  onClearAgreement: (lead: LeadRecord) => void
+  onRefer: (lead: LeadRecord) => void
+}) {
+  const [coverageName, setCoverageName] = React.useState(lead.coverageName || '')
+  const [insuranceNumber, setInsuranceNumber] = React.useState(lead.insuranceNumber || '')
+  const needsNumber = coverageNeedsInsuranceNumber(coverageName)
+  const canRefer = lead.scaStatus === 'cleared' || coverageName === 'uninsured'
+
+  return (
+    <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-[1.2fr_1fr_auto]">
+      <select value={coverageName} onChange={(event) => setCoverageName(event.target.value)} disabled={busy} className="atlas-admin-input" aria-label="authorized coverage">
+        <option value="">coverage not recorded</option>
+        {AUTHORIZED_COVERAGE_PLANS.map((plan) => (
+          <option key={plan.value} value={plan.value}>
+            {plan.label}
+          </option>
+        ))}
+      </select>
+      <input
+        value={insuranceNumber}
+        onChange={(event) => setInsuranceNumber(event.target.value)}
+        disabled={busy}
+        className="atlas-admin-input"
+        placeholder={needsNumber ? 'insurance number' : 'insurance number optional'}
+        aria-label="insurance number"
+      />
+      <div className="flex flex-wrap gap-2">
+        <TierFeatureActionButton onClick={() => onSave(lead, coverageName, insuranceNumber)} disabled={busy || (needsNumber && !insuranceNumber.trim())}>
+          save coverage
+        </TierFeatureActionButton>
+        <TierFeatureActionButton onClick={() => onClearAgreement(lead)} disabled={busy || !lead.coverageName || lead.scaStatus === 'cleared' || lead.coverageName === 'uninsured'}>
+          {lead.scaStatus === 'cleared' ? 'agreement cleared' : 'clear agreement'}
+        </TierFeatureActionButton>
+        <TierFeatureActionButton onClick={() => onRefer(lead)} disabled={busy || !canRefer || lead.stage === 'referred'} accent={SP_COLORS.green}>
+          refer for scheduling
+        </TierFeatureActionButton>
+      </div>
+      <small className="text-[12px] text-[var(--foreground-secondary)] md:col-span-3">
+        {lead.coverageName ? coverageLabel(lead.coverageName) : 'no coverage'}
+        {lead.scaStatus ? ` · agreement ${lead.scaStatus}` : ''}
+      </small>
+    </div>
   )
 }

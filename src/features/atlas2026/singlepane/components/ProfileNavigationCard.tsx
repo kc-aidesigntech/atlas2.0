@@ -16,6 +16,8 @@ interface ProfileNavigationCardProps {
   variant: CardVariant
   illustration: CardIllustration
   ticketId?: string
+  /** The printed aging face. When set, the button shows that image and no overlay text. */
+  faceSrc?: string
   onClick: () => void
 }
 
@@ -38,11 +40,25 @@ export default function ProfileNavigationCard({
   variant,
   illustration,
   ticketId = 'NAV-0017',
+  faceSrc,
   onClick
 }: ProfileNavigationCardProps) {
   const style = VARIANT_STYLES[variant]
   const illustrationSrc = ILLUSTRATION_BY_KEY[illustration]
   const cornerChamferPx = 22
+
+  if (faceSrc) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="group relative mx-auto flex h-[248px] w-full max-w-[400px] items-center justify-center bg-transparent text-left transition hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        aria-label={`${title} card`}
+      >
+        <img src={faceSrc} alt="" className="h-full w-full object-contain" />
+      </button>
+    )
+  }
 
   return (
     <button

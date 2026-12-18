@@ -56,6 +56,8 @@ export function buildReferralQueueUpdate(
     situationSummary ? `situation categories: ${situationSummary}` : '',
     backgroundNotes ? `background notes: ${backgroundNotes}` : '',
     !input.existingPartner && partnerContactSummary ? `new partner contact: ${partnerContactSummary}` : '',
+    input.coverageName?.trim() ? `authorized coverage: ${input.coverageName.trim()}` : '',
+    input.insuranceNumber?.trim() ? `insurance number: ${input.insuranceNumber.trim()}` : '',
     context.sourceLabel || ''
   ]
     .filter(Boolean)

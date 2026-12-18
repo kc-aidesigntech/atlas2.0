@@ -24,6 +24,13 @@ import {
   useTierFeatureWrite
 } from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
 
+function earnedAgeLabel(iso: string): string {
+  const time = new Date(iso).getTime()
+  if (!Number.isFinite(time)) return 'no date'
+  const days = Math.max(0, Math.floor((Date.now() - time) / (24 * 60 * 60 * 1000)))
+  return days === 0 ? 'today' : `${days}d`
+}
+
 interface CompetencyCardsPanelProps {
   /** `supervision.give`: issue cards. */
   canIssueCards: boolean
@@ -140,7 +147,7 @@ export default function CompetencyCardsPanel({ canIssueCards }: CompetencyCardsP
                   <div className="grid items-center gap-3 px-4 py-3 text-[13px] text-white" style={{ gridTemplateColumns: '1.3fr repeat(4, minmax(0, 1fr))' }}>
                     <div className="truncate font-medium">{record.cardTitle}</div>
                     <div className="truncate text-[12px]">{record.personName}</div>
-                    <div className="text-[12px]">{dateTimeLabel(record.earnedAtIso)}</div>
+                    <div className="text-[12px]">{dateTimeLabel(record.earnedAtIso)} · {earnedAgeLabel(record.earnedAtIso)}</div>
                     <div className="truncate text-[12px]">{record.issuedByName || '—'}</div>
                     <div className="text-[12px]">{record.assessmentId ? 'linked' : '—'}</div>
                   </div>

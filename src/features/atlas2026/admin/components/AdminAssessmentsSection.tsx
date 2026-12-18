@@ -1,5 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasMetricPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import AdminCardAgingCard from '@/features/atlas2026/admin/components/AdminCardAgingCard'
 import AdminFormSchedulesCard from '@/features/atlas2026/admin/components/AdminFormSchedulesCard'
 import AdminRegulationReviewCalendar from '@/features/atlas2026/admin/components/AdminRegulationReviewCalendar'
 import AdminIpsccEncounterLedger from '@/features/atlas2026/admin/components/AdminIpsccEncounterLedger'
@@ -401,6 +402,8 @@ export default function AdminAssessmentsSection({
     </div>
 
       <AdminFormSchedulesCard />
+
+      <AdminCardAgingCard />
 
       <AdminIpsccEncounterLedger
         submissions={navigatorProgramState.ipsccEncounterSubmissions}

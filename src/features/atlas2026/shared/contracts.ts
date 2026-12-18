@@ -609,6 +609,10 @@ export interface PartnerReferralSubmissionInput {
   partnerContactName: string
   partnerContactEmail: string
   partnerContactPhone: string
+  /** Authorized coverage plan key, or empty when the referrer has not chosen one. */
+  coverageName?: string
+  /** Member number for the named coverage plan. */
+  insuranceNumber?: string
 }
 
 export interface NavigatorSelfAssessmentRecord {

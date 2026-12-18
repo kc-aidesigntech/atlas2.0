@@ -105,6 +105,10 @@ export interface LeadRecord {
   notes: string | null
   lastContactAtIso: string | null
   updatedAtIso: string
+  coverageName: string | null
+  insuranceNumber: string | null
+  /** `needed` queues a single case agreement (SCA). `cleared` lets the lead be referred. */
+  scaStatus: 'needed' | 'cleared' | null
 }
 
 /** Keys `fn_upsert_lead` reads from its payload. `id` present means update. */
@@ -119,6 +123,9 @@ export interface LeadUpsertInput {
   ownerPersonId?: string | null
   notes?: string | null
   lastContactAtIso?: string | null
+  coverageName?: string | null
+  insuranceNumber?: string | null
+  scaStatus?: 'needed' | 'cleared' | null
 }
 
 export type RespiteShiftStatus = 'scheduled' | 'completed' | 'cancelled'
@@ -487,7 +494,7 @@ export async function listLeads(): Promise<TierFeatureList<LeadRecord>> {
   const { data, error } = await (supabase as any)
     .schema('atlas')
     .from('leads')
-    .select('id, person_id, display_name, phone, email, source, stage, owner_person_id, notes, last_contact_at, updated_at')
+    .select('id, person_id, display_name, phone, email, source, stage, owner_person_id, notes, last_contact_at, updated_at, coverage_name, insurance_number, sca_status')
     .order('updated_at', { ascending: false })
   if (error) return unavailable('leads', error)
   const rows = (data || []) as Row[]
@@ -506,7 +513,10 @@ export async function listLeads(): Promise<TierFeatureList<LeadRecord>> {
       ownerName: nullableText(row.owner_person_id) ? personName(names, text(row.owner_person_id)) : null,
       notes: nullableText(row.notes),
       lastContactAtIso: nullableText(row.last_contact_at),
-      updatedAtIso: text(row.updated_at)
+      updatedAtIso: text(row.updated_at),
+      coverageName: nullableText(row.coverage_name),
+      insuranceNumber: nullableText(row.insurance_number),
+      scaStatus: row.sca_status === 'needed' || row.sca_status === 'cleared' ? row.sca_status : null
     }))
   }
 }
@@ -525,6 +535,9 @@ export async function upsertLead(input: LeadUpsertInput): Promise<string> {
   if (input.ownerPersonId !== undefined) payload.owner_person_id = input.ownerPersonId
   if (input.notes !== undefined) payload.notes = input.notes
   if (input.lastContactAtIso !== undefined) payload.last_contact_at = input.lastContactAtIso
+  if (input.coverageName !== undefined) payload.coverage_name = input.coverageName
+  if (input.insuranceNumber !== undefined) payload.insurance_number = input.insuranceNumber
+  if (input.scaStatus !== undefined) payload.sca_status = input.scaStatus
   const { data, error } = await client.schema('atlas').rpc('fn_upsert_lead', { payload })
   throwOnError(error, 'Unable to save the lead.')
   return text(data)

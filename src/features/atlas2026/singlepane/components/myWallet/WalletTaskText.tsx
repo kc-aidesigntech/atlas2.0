@@ -17,6 +17,13 @@ function waitLabel(daysWaiting: number | null): string {
   return `${daysWaiting} day${daysWaiting === 1 ? '' : 's'}`
 }
 
+/** A lead stays on the pad until it is referred. Coverage queues the single case agreement (SCA). */
+function leadFollowLabel(coverageName: string | null, scaStatus: 'needed' | 'cleared' | null): string {
+  if (!coverageName) return 'lead · record coverage before the agreement'
+  if (scaStatus === 'cleared') return 'agreement cleared · admit and schedule'
+  return 'needs a single case agreement'
+}
+
 /** The words one task prints on its ruled row. */
 export default function WalletTaskText({ task }: { task: WalletTask }) {
   switch (task.kind) {
@@ -65,7 +72,11 @@ export default function WalletTaskText({ task }: { task: WalletTask }) {
     case 'eotd_due':
       return <span className="truncate">eotd is open for this shift</span>
     case 'lead_follow':
-      return <span className="truncate">{task.displayName} · lead · {task.stage} · open to schedule</span>
+      return (
+        <span className="truncate">
+          {task.displayName} · {leadFollowLabel(task.coverageName, task.scaStatus)}
+        </span>
+      )
     case 'pick_up_leads':
       return (
         <span className="truncate">

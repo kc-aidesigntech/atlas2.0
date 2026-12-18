@@ -6,6 +6,10 @@ import React, { useMemo, useState } from 'react'
 import { AtlasCloseButton, AtlasInsetCard, AtlasPlusButton, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { PartnerReferralSubmissionInput, UnassignedEnrolleePickupRecord } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import {
+  AUTHORIZED_COVERAGE_PLANS,
+  coverageNeedsInsuranceNumber
+} from '@/features/atlas2026/singlepane/domain/authorizedCoverage'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
 
 interface PartnerReferralWorkflowPanelProps {
@@ -48,7 +52,9 @@ function buildInitialDraft(defaultReferrerName: string, defaultPartnerOrganizati
     partnerOrganizationName: defaultPartnerOrganizationName,
     partnerContactName: '',
     partnerContactEmail: '',
-    partnerContactPhone: ''
+    partnerContactPhone: '',
+    coverageName: '',
+    insuranceNumber: ''
   }
 }
 
@@ -183,6 +189,10 @@ export default function PartnerReferralWorkflowPanel({
     }
     if (draft.selfReferring && !draft.existingPartner && !normalizedPartnerContact && !normalizedPartnerContactEmail && !normalizedPartnerContactPhone) {
       setError('for new partners, include at least one contact detail.')
+      return
+    }
+    if (coverageNeedsInsuranceNumber(draft.coverageName || '') && !(draft.insuranceNumber || '').trim()) {
+      setError('add the insurance number for that coverage plan.')
       return
     }
 
@@ -422,6 +432,31 @@ export default function PartnerReferralWorkflowPanel({
             <small className="mt-1 block text-[11px] text-[var(--foreground-secondary)]">
               Enter {PARTICIPANT_PHONE_DIGIT_LIMIT} digits. Saved as E.164 (International Telecommunication Union (ITU-T) E.164).
             </small>
+          </Field>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Field label="authorized coverage">
+            <select
+              value={draft.coverageName || ''}
+              onChange={(event) => setDraft((current) => ({ ...current, coverageName: event.target.value }))}
+              className="atlas-admin-input"
+            >
+              <option value="">not recorded</option>
+              {AUTHORIZED_COVERAGE_PLANS.map((plan) => (
+                <option key={plan.value} value={plan.value}>
+                  {plan.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="insurance number">
+            <input
+              value={draft.insuranceNumber || ''}
+              onChange={(event) => setDraft((current) => ({ ...current, insuranceNumber: event.target.value }))}
+              className="atlas-admin-input"
+              placeholder={coverageNeedsInsuranceNumber(draft.coverageName || '') ? 'required for this plan' : 'optional'}
+            />
           </Field>
         </div>
 

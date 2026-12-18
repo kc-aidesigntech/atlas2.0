@@ -166,6 +166,36 @@ export default function RadialLoadTableOverlay({
           />
         </div>
 
+        {groupedRows.length ? (
+          <div className="mb-5 rounded-[26px] border p-4" style={{ borderColor: '#ffffff25' }}>
+            <small className="block text-[12px] uppercase tracking-[0.12em] text-[#bdbdbd]">parent codes</small>
+            <small className="mt-1 block text-[12px] text-[#8f8f8f]">
+              The second tier under the three domains. A press opens that parent group in the table.
+            </small>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {groupedRows.map((group) => {
+                const domain = group.rows[0]?.mappedDomain
+                const color = domain === 'work' ? SP_COLORS.yellow : domain === 'socialNetworks' ? SP_COLORS.blue : SP_COLORS.orange
+                return (
+                  <button
+                    key={group.parentCode}
+                    type="button"
+                    onClick={() => {
+                      setExpandedParentCodes((current) => ({ ...current, [group.parentCode]: true }))
+                      document.getElementById(`load-parent-${group.parentCode}`)?.scrollIntoView({ block: 'nearest' })
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border px-2 py-1"
+                    style={{ borderColor: color }}
+                  >
+                    <ZCodeBadge value={group.parentCode} fill={getZCodeParentColor(group.parentCode) || color} size="chip" stripLeadingZ />
+                    <span className="text-[12px] text-white">{formatMetricValue(group.averageScore)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {isNavigatorAggregate && navigatorContributors.length ? (
           <div className="mb-5 rounded-[26px] border p-4" style={{ borderColor: '#ffffff25' }}>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -262,7 +292,7 @@ export default function RadialLoadTableOverlay({
                     const parentColor = getZCodeParentColor(group.parentCode) || SP_COLORS.white
                     return (
                       <React.Fragment key={`group:${group.parentCode}`}>
-                        <tr className="bg-white/[0.02]">
+                        <tr id={`load-parent-${group.parentCode}`} className="bg-white/[0.02]">
                           <td className="border-b border-white/10 px-3 py-2">
                             <button
                               type="button"

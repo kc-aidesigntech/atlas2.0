@@ -25,6 +25,9 @@ import {
   type WalletPerson,
   type WalletTask
 } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import { cardAgeStage, walletCardNumberForOverlay } from '@/features/atlas2026/singlepane/domain/cardAging'
+import { cardAgingFace } from '@/features/atlas2026/singlepane/components/cardAgingFaces'
+import { useCardAgingThresholds } from '@/features/atlas2026/singlepane/hooks/useCardAgingThresholds'
 import { useFormSchedules } from '@/features/atlas2026/singlepane/hooks/useFormSchedules'
 import type { WalletSponsorship } from '@/features/atlas2026/singlepane/data-access/walletRepository'
 import { useWalletOverview } from '@/features/atlas2026/singlepane/hooks/useWalletOverview'
@@ -64,6 +67,27 @@ export interface MyWalletPanelProps {
 const ALL_CARD_ENTRIES = [...NAVIGATOR_WALLET_CARD_ENTRIES, ...SUPERVISOR_WALLET_CARD_ENTRIES]
 const NO_SPONSORSHIPS: WalletSponsorship[] = []
 
+/** Saved records that count as uses of one numbered card. Supervisor cards have no count. */
+function correlatedEventCount(
+  cardId: string,
+  records: {
+    ipsccSubmissions: unknown[]
+    selfAssessments: unknown[]
+    createSessions: unknown[]
+  }
+): number | null {
+  switch (cardId) {
+    case 'section_1_ipscc':
+      return records.ipsccSubmissions.length
+    case 'section_2_awareness':
+      return records.selfAssessments.length
+    case 'section_3_create':
+      return records.createSessions.length
+    default:
+      return null
+  }
+}
+
 /**
  * One My Wallet for every tier: the identity band beside the load chart, then
  * two columns. Column 1 holds the cards; a press opens the card's form in an
@@ -94,7 +118,9 @@ export default function MyWalletPanel({
   const canTakeWarmline = hasPermission('warmline_agent.access')
   const [shiftHold, setShiftHold] = React.useState<{ slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null>(null)
   const [reportRequest, setReportRequest] = React.useState<'huddle' | 'eotd' | null>(null)
-  const [openLeads, setOpenLeads] = React.useState<Array<{ id: string; displayName: string; stage: string }>>([])
+  const [openLeads, setOpenLeads] = React.useState<
+    Array<{ id: string; displayName: string; stage: string; coverageName: string | null; scaStatus: 'needed' | 'cleared' | null }>
+  >([])
   const onDueReports = React.useCallback((hold: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null) => {
     setShiftHold(hold)
   }, [])
@@ -112,7 +138,13 @@ export default function MyWalletPanel({
         setOpenLeads(
           result.rows
             .filter((lead) => lead.stage !== 'closed' && lead.stage !== 'referred')
-            .map((lead) => ({ id: lead.id, displayName: lead.displayName, stage: lead.stage }))
+            .map((lead) => ({
+              id: lead.id,
+              displayName: lead.displayName,
+              stage: lead.stage,
+              coverageName: lead.coverageName,
+              scaStatus: lead.scaStatus
+            }))
         )
       })
     }
@@ -129,6 +161,7 @@ export default function MyWalletPanel({
     countRespiteShifts: canTakeRespiteShifts
   })
   const { schedules } = useFormSchedules()
+  const { thresholds } = useCardAgingThresholds()
   // A form on an hourly schedule falls due at the top of an hour, so the clock is then re-read each hour.
   const hasHourlySchedule = Object.values(schedules).some((schedule) => schedule.isActive && schedule.frequency === 'hourly')
   const now = useBusinessDayClock(hasHourlySchedule)
@@ -266,7 +299,17 @@ export default function MyWalletPanel({
   }
 
   const cardEntries = showSupervisees ? ALL_CARD_ENTRIES : NAVIGATOR_WALLET_CARD_ENTRIES
-  const cards = React.useMemo(() => cardEntries.map((entry) => entry.card), [cardEntries])
+  const cards = React.useMemo(
+    () =>
+      cardEntries.map((entry) => {
+        const cardNumber = walletCardNumberForOverlay(entry.card.id)
+        const eventCount = correlatedEventCount(entry.card.id, savedRecords)
+        if (!cardNumber || eventCount === null) return entry.card
+        const stage = cardAgeStage(eventCount, thresholds[cardNumber])
+        return { ...entry.card, faceSrc: cardAgingFace(cardNumber, stage) }
+      }),
+    [cardEntries, savedRecords, thresholds]
+  )
   const canManageAssignments = showEnrollees || showSupervisees
   const assignmentsLabel =
     showEnrollees && showSupervisees ? 'Assign enrollees and navigators' : showEnrollees ? 'Assign enrollees' : 'Assign navigators'

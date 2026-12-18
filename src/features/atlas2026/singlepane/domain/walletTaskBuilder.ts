@@ -45,7 +45,13 @@ export interface WalletTaskSources {
   /** The shift the viewer is in, while a huddle or end of the day (EOTD) form is still open. */
   shiftHold?: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null
   /** Leads that are not closed and not yet referred. Each one is a pad row. */
-  openLeads?: Array<{ id: string; displayName: string; stage: string }>
+  openLeads?: Array<{
+    id: string
+    displayName: string
+    stage: string
+    coverageName: string | null
+    scaStatus: 'needed' | 'cleared' | null
+  }>
 }
 
 function sameName(left: string, right: string): boolean {
@@ -234,7 +240,9 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
       id: `lead:${lead.id}`,
       leadId: lead.id,
       displayName: lead.displayName,
-      stage: lead.stage
+      stage: lead.stage,
+      coverageName: lead.coverageName,
+      scaStatus: lead.scaStatus
     })
   })
 

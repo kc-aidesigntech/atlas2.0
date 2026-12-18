@@ -27,7 +27,9 @@ import {
   type WalletPerson,
   type WalletTask
 } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import { cardAgingFace } from '../../components/cardAgingFaces'
 import { NAVIGATOR_WALLET_CARD_ENTRIES } from '../../components/myWallet/walletCards'
+import { cardAgeStage, DEFAULT_CARD_AGING_THRESHOLDS, walletCardNumberForOverlay } from '../../domain/cardAging'
 import WalletLayout from '../../components/myWallet/WalletLayout'
 import WorkspaceFrame from '../../shell/WorkspaceFrame'
 import {
@@ -47,7 +49,12 @@ import {
 
 const NO_PEOPLE: WalletPerson[] = []
 const NO_SPONSEES: WalletSponsee[] = []
-const FIXTURE_CARDS = NAVIGATOR_WALLET_CARD_ENTRIES.map((entry) => entry.card)
+// Zero saved events, so the prototype prints the new face of each numbered card.
+const FIXTURE_CARDS = NAVIGATOR_WALLET_CARD_ENTRIES.map((entry) => {
+  const cardNumber = walletCardNumberForOverlay(entry.card.id)
+  if (!cardNumber) return entry.card
+  return { ...entry.card, faceSrc: cardAgingFace(cardNumber, cardAgeStage(0, DEFAULT_CARD_AGING_THRESHOLDS[cardNumber])) }
+})
 
 const TODAY_FORMAT = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 

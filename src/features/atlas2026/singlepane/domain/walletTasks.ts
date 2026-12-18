@@ -44,7 +44,15 @@ export type WalletTask =
   /** Opens the end of the day (EOTD) form for the shift the viewer is in. */
   | { kind: 'eotd_due'; id: string; slotId: string }
   /** Opens that lead. The row stays until the stage is referred. */
-  | { kind: 'lead_follow'; id: string; leadId: string; displayName: string; stage: string }
+  | {
+      kind: 'lead_follow'
+      id: string
+      leadId: string
+      displayName: string
+      stage: string
+      coverageName: string | null
+      scaStatus: 'needed' | 'cleared' | null
+    }
 
 export interface WalletTab {
   key: string
@@ -239,7 +247,15 @@ export function parseWalletTask(value: unknown): WalletTask | null {
       return typeof value.slotId === 'string' && value.slotId ? { kind, id, slotId: value.slotId } : null
     case 'lead_follow':
       return typeof value.leadId === 'string' && value.leadId && typeof value.displayName === 'string' && typeof value.stage === 'string'
-        ? { kind, id, leadId: value.leadId, displayName: value.displayName, stage: value.stage }
+        ? {
+            kind,
+            id,
+            leadId: value.leadId,
+            displayName: value.displayName,
+            stage: value.stage,
+            coverageName: typeof value.coverageName === 'string' ? value.coverageName : null,
+            scaStatus: value.scaStatus === 'needed' || value.scaStatus === 'cleared' ? value.scaStatus : null
+          }
         : null
     case 'pick_up_respite_shift':
       return {

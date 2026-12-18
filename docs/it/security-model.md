@@ -165,6 +165,16 @@ declared `STABLE` so the planner can cache argument-free calls
     granted, and there is no insert or delete grant. A trigger writes
     `updated_at` and `updated_by_person_id` on each update. `anon` has no
     grant.
+  - **Card aging** (`20261218130000_card_aging_thresholds.sql`):
+    `atlas.card_aging_thresholds` holds the event counts that move wallet
+    cards `nav-001`, `nav-002`, and `nav-003` from new to used to tattered.
+    It holds no personal data. It is read and written directly under RLS,
+    with no RPC. The select policy accepts every
+    `authenticated` caller; the update policy requires
+    `atlas.fn_is_system_admin()`. `authenticated` is granted `select`, and
+    `update` on `used_after` and `tattered_after` only. A trigger writes
+    `updated_at` and `updated_by_person_id` on each update. `anon` has no
+    grant.
   - **Sponsee rows on My Wallet**: the sponsees tab adds no policy and no RPC.
     It reads the caller's own `fn_wallet_overview.sponsorships_given`, then
     `people_tiers` and `tier_designations` (readable by every signed-in user)

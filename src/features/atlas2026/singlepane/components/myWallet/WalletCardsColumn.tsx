@@ -11,6 +11,8 @@ export interface WalletCard {
   actionLabel: string
   variant: 'green' | 'blue'
   illustration: 'feedback' | 'reflection' | 'create'
+  /** The aging face for a numbered card. Supervisor cards leave this empty. */
+  faceSrc?: string
 }
 
 interface WalletCardsColumnProps {
@@ -40,6 +42,7 @@ export default function WalletCardsColumn({ cards, onOpenCard }: WalletCardsColu
               actionLabel={card.actionLabel}
               variant={card.variant}
               illustration={card.illustration}
+              faceSrc={card.faceSrc}
               onClick={() => onOpenCard(card.id)}
             />
           </div>
