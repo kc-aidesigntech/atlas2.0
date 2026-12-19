@@ -36,6 +36,7 @@ interface ZCodeBadgeProps {
   checked?: boolean
   stripLeadingZ?: boolean
   borderColor?: string
+  textColor?: string
 }
 
 export default function ZCodeBadge({
@@ -45,15 +46,15 @@ export default function ZCodeBadge({
   className,
   checked = false,
   stripLeadingZ = false,
-  borderColor
+  borderColor,
+  textColor
 }: ZCodeBadgeProps) {
-  // Badge sizing stays tokenized so circle and chip motifs remain visually consistent across profile, admin, and survey surfaces.
-  const textColor = usesLightTextOnZCodeColor(fill) ? SP_COLORS.white : SP_COLORS.bg
+  const ink = textColor ?? (usesLightTextOnZCodeColor(fill) ? SP_COLORS.white : SP_COLORS.bg)
   const label = stripLeadingZ ? value.replace(/^z/i, '') : value
   return (
     <span
       className={cn('relative inline-flex items-center justify-center rounded-full border', SIZE_CLASSNAME[size], className)}
-      style={{ backgroundColor: fill, borderColor: borderColor ?? fill, color: textColor }}
+      style={{ backgroundColor: fill, borderColor: borderColor ?? fill, color: ink }}
     >
       {checked ? (
         <span

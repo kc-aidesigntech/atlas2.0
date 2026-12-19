@@ -160,6 +160,8 @@ Every table has RLS enabled with the same pattern: the person named on the row r
 
 From `shared/tiers.ts`: the **badge** is earned by an active tier at or above `t2`. The **ribbon** is earned by an active tier at or above `t2`, or by an active `t1` whose `is_lucid_employee` is true. Alum earns neither.
 
+The circle beside the wallet name uses the [position palette](../src/features/atlas2026/assets/color-coding-of-positions.png): `t1` white, `t2` yellow, `t2b` red, `t3` green, `t3a` blue, `t4` purple, and `t4plus` black. The label is black on white, yellow, and red; it is white on the four darker fills. The palette does not change who earns the badge or the colors of the status and ribbon pills.
+
 ## RPCs
 
 All are `security definer`. Most resolve the caller through `atlas.fn_current_person_id()` and are granted to `authenticated`. `fn_intake_lead` is also granted to `anon` and cannot set an owner.

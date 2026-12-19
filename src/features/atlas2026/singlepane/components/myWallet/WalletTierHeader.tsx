@@ -3,7 +3,7 @@ import { AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives
 import AtlasImageUploadTile from '@/features/atlas2026/components/AtlasImageUploadTile'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import type { AccountSettings } from '@/features/atlas2026/shared/contracts'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { SP_COLORS, TIER_BADGE_COLORS } from '@/features/atlas2026/shared/theme'
 import {
   designationLabel,
   earnsBadge,
@@ -86,7 +86,7 @@ export default function WalletTierHeader({
               {displayName}
             </h2>
             {showBadge && definition ? (
-              <ZCodeBadge value={definition.code} fill={standing?.tierKey === 't4plus' ? SP_COLORS.green : SP_COLORS.deepGreen} size="compact" />
+              <ZCodeBadge value={definition.code} {...TIER_BADGE_COLORS[definition.key]} size="compact" className="w-9 shrink-0" />
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
