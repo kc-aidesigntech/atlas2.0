@@ -92,9 +92,15 @@ export function tasksForViewer(tasks: WalletTask[], tabs: WalletTab[], hasPermis
   return tasks.filter((task) => !hiddenCategories.has(taskCategory(task)))
 }
 
-export type TaskPress = { kind: 'check' } | { kind: 'huddle' } | { kind: 'eotd' } | { kind: 'lead'; leadId: string }
+export type TaskPress =
+  | { kind: 'check' }
+  | { kind: 'huddle' }
+  | { kind: 'eotd' }
+  | { kind: 'lead'; leadId: string }
+  | { kind: 'weekly_review'; personName: string }
+  | { kind: 'create_session'; personName: string }
 
-/** A press checks the row, or opens the huddle, the end of the day (EOTD) form, or one lead. */
+/** A press checks the row, or opens the huddle, the end of the day (EOTD) form, one lead, a weekly review, or a supervisor session. */
 export function taskPress(task: WalletTask): TaskPress {
   switch (task.kind) {
     case 'huddle_due':
@@ -103,12 +109,14 @@ export function taskPress(task: WalletTask): TaskPress {
       return { kind: 'eotd' }
     case 'lead_follow':
       return { kind: 'lead', leadId: task.leadId }
+    case 'navigator_review_due':
+      return { kind: 'weekly_review', personName: task.personName }
+    case 'navigator_create_session_due':
+      return { kind: 'create_session', personName: task.personName }
     case 'ipscc_due':
     case 'self_reflection_due':
     case 'create_session_due':
     case 'instrument_due':
-    case 'navigator_review_due':
-    case 'navigator_create_session_due':
     case 'contact_bridgeline':
     case 'pick_up_leads':
     case 'pick_up_respite_shift':

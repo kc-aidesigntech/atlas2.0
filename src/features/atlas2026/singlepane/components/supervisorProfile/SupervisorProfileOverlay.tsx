@@ -43,6 +43,8 @@ interface SupervisorProfileOverlayProps {
   onRestoreCreateReflectionGenerated: (navigatorName: string) => Promise<unknown> | unknown
   createSessions?: CreateSessionRecord[]
   onSaveCreateSession?: (record: CreateSessionRecord) => Promise<unknown> | unknown
+  /** The navigator a pad row named. The weekly review select starts on this name. */
+  focusNavigatorName?: string
 }
 
 function formatDateLabel(value: string | null | undefined) {
@@ -67,9 +69,10 @@ export default function SupervisorProfileOverlay({
   onSaveCreateReflectionOverride,
   onRestoreCreateReflectionGenerated,
   createSessions = [],
-  onSaveCreateSession
+  onSaveCreateSession,
+  focusNavigatorName
 }: SupervisorProfileOverlayProps) {
-  const [selectedNavigatorName, setSelectedNavigatorName] = React.useState('')
+  const [selectedNavigatorName, setSelectedNavigatorName] = React.useState(focusNavigatorName ?? '')
   const [assessmentNote, setAssessmentNote] = React.useState('')
   const [draftScores, setDraftScores] = React.useState<IpsCompetencyScoreMap>({})
   const [reflectionDrafts, setReflectionDrafts] = React.useState<Record<string, string>>({})
@@ -85,8 +88,12 @@ export default function SupervisorProfileOverlay({
   )
 
   React.useEffect(() => {
+    if (focusNavigatorName && navigatorDirectory.some((row) => row.navigatorName === focusNavigatorName)) {
+      setSelectedNavigatorName(focusNavigatorName)
+      return
+    }
     if (!selectedNavigatorName && navigatorDirectory.length) setSelectedNavigatorName(navigatorDirectory[0].navigatorName)
-  }, [navigatorDirectory, selectedNavigatorName])
+  }, [focusNavigatorName, navigatorDirectory, selectedNavigatorName])
 
   React.useEffect(() => {
     // Initialize only missing drafts so an incoming refresh cannot overwrite active supervisor edits.
@@ -175,6 +182,17 @@ export default function SupervisorProfileOverlay({
               }
             />
             <div className="atlas-surface-raised px-3 py-3">
+              <div className="text-[13px] font-medium text-white">Navigator assessment rollup</div>
+              <div className="mt-2 space-y-2">
+                {competencyByNavigator.length ? competencyByNavigator.map((row) => (
+                  <div key={row.navigatorName} className="atlas-surface-raised flex items-center justify-between px-3 py-2">
+                    <div><small className="block text-[12px] text-white">{row.navigatorName}</small><small className="text-[11px] text-[#cfcfcf]">{row.assessmentCount} assessments{row.lastAssessmentAtIso ? ` • last ${new Date(row.lastAssessmentAtIso).toLocaleDateString()}` : ''}</small></div>
+                    <small className="text-[12px] font-medium text-white">{row.weightedRollingAverage.toFixed(2)}</small>
+                  </div>
+                )) : <small className="block text-[12px] text-[#cfcfcf]">No navigator assessments recorded yet.</small>}
+              </div>
+            </div>
+            <div className="atlas-surface-raised px-3 py-3">
               <div className="text-[13px] font-medium text-white">Historical supervisor assessments</div>
               <div className="mt-2 space-y-2">
                 {allSupervisorIpsAssessments.slice(0, 14).map((record) => (
@@ -222,6 +240,7 @@ export default function SupervisorProfileOverlay({
                   .map((row) => ({ id: row.navigatorPersonId, name: row.navigatorName }))}
                 sessions={createSessions}
                 onSave={onSaveCreateSession}
+                focusCounterpartName={focusNavigatorName}
               />
             ) : null}
             <div className="atlas-surface-raised px-3 py-3 text-[12px] text-white">

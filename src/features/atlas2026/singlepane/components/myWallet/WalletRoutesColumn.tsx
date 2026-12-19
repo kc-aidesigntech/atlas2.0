@@ -47,6 +47,10 @@ export interface WalletRoutesColumnProps {
   onOpenReport?: (kind: 'huddle' | 'eotd') => void
   /** A lead row opens that lead instead of checking. */
   onOpenLead?: (leadId: string) => void
+  /** A weekly review row opens that navigator's review instead of checking. */
+  onOpenWeeklyReview?: (personName: string) => void
+  /** A supervisor session row opens that navigator's session instead of checking. */
+  onOpenCreateSession?: (personName: string) => void
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -78,6 +82,8 @@ export default function WalletRoutesColumn({
   onToggleTask,
   onOpenReport,
   onOpenLead,
+  onOpenWeeklyReview,
+  onOpenCreateSession,
   completed,
   onReopenTask,
   selectedPersonId,
@@ -177,8 +183,25 @@ export default function WalletRoutesColumn({
                   <PadLinkRow
                     key={task.id}
                     onPress={() => {
-                      if (press.kind === 'lead') onOpenLead?.(press.leadId)
-                      else onOpenReport?.(press.kind)
+                      switch (press.kind) {
+                        case 'lead':
+                          onOpenLead?.(press.leadId)
+                          return
+                        case 'huddle':
+                        case 'eotd':
+                          onOpenReport?.(press.kind)
+                          return
+                        case 'weekly_review':
+                          onOpenWeeklyReview?.(press.personName)
+                          return
+                        case 'create_session':
+                          onOpenCreateSession?.(press.personName)
+                          return
+                        default: {
+                          const exhaustive: never = press
+                          return exhaustive
+                        }
+                      }
                     }}
                     flag={flag}
                   >

@@ -11,7 +11,7 @@ export interface WalletCard {
   actionLabel: string
   variant: 'green' | 'blue'
   illustration: 'feedback' | 'reflection' | 'create'
-  /** The aging face for a numbered card. Supervisor cards leave this empty. */
+  /** The aging face for a numbered card. */
   faceSrc?: string
 }
 

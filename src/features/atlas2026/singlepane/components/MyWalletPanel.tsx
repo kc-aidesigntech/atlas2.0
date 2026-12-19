@@ -36,15 +36,11 @@ import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/s
 import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
 import NavigatorCardOverlay from './myWallet/NavigatorCardOverlay'
 import WalletAssignmentsOverlay from './myWallet/WalletAssignmentsOverlay'
-import {
-  NAVIGATOR_WALLET_CARD_ENTRIES,
-  SUPERVISOR_WALLET_CARD_ENTRIES,
-  type WalletCardTarget
-} from './myWallet/walletCards'
+import { NAVIGATOR_WALLET_CARD_ENTRIES, type WalletCardTarget } from './myWallet/walletCards'
 import WalletLayout from './myWallet/WalletLayout'
 import ShiftPlannerNotebook from './shiftPlanner/ShiftPlannerNotebook'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
-import SupervisorProfileOverlay from './supervisorProfile/SupervisorProfileOverlay'
+import SupervisorProfileOverlay, { type SupervisorProfileOverlayKey } from './supervisorProfile/SupervisorProfileOverlay'
 
 export interface MyWalletPanelProps {
   viewerRole: AtlasRole
@@ -58,16 +54,15 @@ export interface MyWalletPanelProps {
   onReplaceAvatar?: (file: File) => Promise<unknown> | unknown
   /** The viewer's enrollees and own records, the three card forms' save handlers, and the enrollee claim surface. */
   navigator: NavigatorMyProfilePanelProps
-  /** The supervisor cards' records and save handlers (`supervision.give`). */
+  /** The supervisor overlays' records and save handlers (`supervision.give`). */
   supervisor: SupervisorWalletProps
   /** Opens the leads screen on one lead. */
   onOpenLead?: (leadId: string) => void
 }
 
-const ALL_CARD_ENTRIES = [...NAVIGATOR_WALLET_CARD_ENTRIES, ...SUPERVISOR_WALLET_CARD_ENTRIES]
 const NO_SPONSORSHIPS: WalletSponsorship[] = []
 
-/** Saved records that count as uses of one numbered card. Supervisor cards have no count. */
+/** Saved records that count as uses of one numbered card. */
 function correlatedEventCount(
   cardId: string,
   records: {
@@ -169,6 +164,8 @@ export default function MyWalletPanel({
   const { checks, storage, error: checkError, checkTask, uncheckTask, reopenTask } = useWalletTaskChecks()
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(displayName), [displayName])
   const [openCard, setOpenCard] = React.useState<WalletCardTarget | null>(null)
+  /** The supervisor form a pad row opened, and the navigator that row named. */
+  const [openSupervisor, setOpenSupervisor] = React.useState<{ overlayId: SupervisorProfileOverlayKey; navigatorName: string } | null>(null)
   const [isAssignmentsOpen, setIsAssignmentsOpen] = React.useState(false)
   const [selectedPersonId, setSelectedPersonId] = React.useState<string | null>(null)
 
@@ -298,7 +295,7 @@ export default function MyWalletPanel({
     if (check) reopenTask(check, reason)
   }
 
-  const cardEntries = showSupervisees ? ALL_CARD_ENTRIES : NAVIGATOR_WALLET_CARD_ENTRIES
+  const cardEntries = NAVIGATOR_WALLET_CARD_ENTRIES
   const cards = React.useMemo(
     () =>
       cardEntries.map((entry) => {
@@ -344,6 +341,8 @@ export default function MyWalletPanel({
           onToggleTask: toggleTask,
           onOpenReport: setReportRequest,
           onOpenLead,
+          onOpenWeeklyReview: (navigatorName) => setOpenSupervisor({ overlayId: 'section_1_weekly_ips', navigatorName }),
+          onOpenCreateSession: (navigatorName) => setOpenSupervisor({ overlayId: 'section_4_create_reflections', navigatorName }),
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
@@ -362,16 +361,17 @@ export default function MyWalletPanel({
         reportRequest={reportRequest}
         onReportRequestHandled={() => setReportRequest(null)}
       />
-      {openCard?.kind === 'navigator' ? (
+      {openCard ? (
         <NavigatorCardOverlay activeOverlay={openCard.overlayId} navigator={navigator} onClose={() => setOpenCard(null)} />
       ) : null}
-      {openCard?.kind === 'supervisor' ? (
+      {openSupervisor ? (
         <SupervisorProfileOverlay
           {...supervisor}
-          activeOverlay={openCard.overlayId}
-          title={SUPERVISOR_PROFILE_CARDS.find((card) => card.overlayId === openCard.overlayId)?.title || 'section'}
+          activeOverlay={openSupervisor.overlayId}
+          focusNavigatorName={openSupervisor.navigatorName}
+          title={SUPERVISOR_PROFILE_CARDS.find((card) => card.overlayId === openSupervisor.overlayId)?.title || 'section'}
           isSavingAssignments={supervisor.isSavingAssignments ?? false}
-          onClose={() => setOpenCard(null)}
+          onClose={() => setOpenSupervisor(null)}
         />
       ) : null}
       {isAssignmentsOpen ? (

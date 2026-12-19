@@ -21,6 +21,8 @@ interface CreateSessionDeskProps {
   counterparts: CreateCounterpart[]
   sessions: CreateSessionRecord[]
   onSave: (record: CreateSessionRecord) => Promise<unknown> | unknown
+  /** The person a pad row named. The counterpart select starts on this name. */
+  focusCounterpartName?: string
 }
 
 function blankSession(input: {
@@ -59,9 +61,12 @@ function blankSession(input: {
   }
 }
 
-export default function CreateSessionDesk({ role, selfName, counterparts, sessions, onSave }: CreateSessionDeskProps) {
+export default function CreateSessionDesk({ role, selfName, counterparts, sessions, onSave, focusCounterpartName }: CreateSessionDeskProps) {
   const [edgeCounterparts, setEdgeCounterparts] = React.useState<CreateCounterpart[]>([])
-  const [counterpartId, setCounterpartId] = React.useState(counterparts[0]?.id || '')
+  const focused = focusCounterpartName
+    ? counterparts.find((person) => person.name.trim().toLowerCase() === focusCounterpartName.trim().toLowerCase())
+    : undefined
+  const [counterpartId, setCounterpartId] = React.useState(focused?.id || counterparts[0]?.id || '')
   const [selectedSessionId, setSelectedSessionId] = React.useState<string | null>(null)
   const [draft, setDraft] = React.useState<CreateSessionRecord | null>(null)
   const [message, setMessage] = React.useState<string | null>(null)
@@ -109,8 +114,15 @@ export default function CreateSessionDesk({ role, selfName, counterparts, sessio
   }, [role, selfName])
 
   React.useEffect(() => {
+    if (focusCounterpartName) {
+      const match = people.find((person) => person.name.trim().toLowerCase() === focusCounterpartName.trim().toLowerCase())
+      if (match) {
+        setCounterpartId(match.id)
+        return
+      }
+    }
     if (!counterpartId && people[0]) setCounterpartId(people[0].id)
-  }, [counterpartId, people])
+  }, [counterpartId, focusCounterpartName, people])
 
   React.useEffect(() => {
     const selected = sessions.find((session) => session.id === selectedSessionId) || null

@@ -214,14 +214,13 @@ One panel for every tier. `MyWalletPanel` builds the data and `myWallet/WalletLa
 
 **Column 1, `load your cards`** (`myWallet/WalletCardsColumn.tsx`). Three cards stay in view; the rest of the list scrolls. The task pad in column 2 stretches to that same height. A press on a card opens its form in an overlay. Card rows come from `myWallet/walletCards.ts`.
 
-The three numbered cards age by use. `nav-001` counts saved Intentional Peer Support Core Competencies (IPSCC) encounters, `nav-002` counts saved self-reflections, and `nav-003` counts saved Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) sessions (seed records are left out). Below `used_after` the face is new, at that count it is used, and at `tattered_after` it is tattered. The faces live in `singlepane/assets/navigation-cards/aging/`. Thresholds are read from `atlas.card_aging_thresholds` (`useCardAgingThresholds`). Supervisor cards have no aging face.
+The three numbered cards age by use. `nav-001` counts saved Intentional Peer Support Core Competencies (IPSCC) encounters, `nav-002` counts saved self-reflections, and `nav-003` counts saved Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) sessions (seed records are left out). Below `used_after` the face is new, at that count it is used, and at `tattered_after` it is tattered. The faces live in `singlepane/assets/navigation-cards/aging/`. Thresholds are read from `atlas.card_aging_thresholds` (`useCardAgingThresholds`). The wallet prints these three cards only. Weekly review, assessment rollup, and C.R.E.A.T.E. reflection review are pad tasks from the scheduled rhythms, not cards.
 
 | Card | Shown to | Overlay |
 |------|----------|---------|
 | `enrollee` / `ipscc` — the Intentional Peer Support Core Competencies (IPSCC) point-of-care survey | every wallet | `myWallet/NavigatorCardOverlay.tsx` → `NavigatorIpsccFeedbackSection` |
 | `self-reflection` / `ips` | every wallet | `NavigatorCardOverlay` → `NavigatorSelfAwarenessSection` |
 | `supervisor c.r.e.a.t.e.` / `sessions` — Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) | every wallet | `NavigatorCardOverlay` → `CreateSessionDesk` with its history |
-| `weekly review`, `assessment rollup`, `c.r.e.a.t.e.` review | `supervision.give` | `supervisorProfile/SupervisorProfileOverlay.tsx` (`SUPERVISOR_WALLET_CARDS` in `supervisorProfile/model.ts`) |
 
 **Column 2, `advance some routes`** (`myWallet/WalletRoutesColumn.tsx`). A row of person circles (`PersonCircleButton`) for the viewer's assigned enrollees, printed only with `enrollee_profile.write`; a press filters the pad to that person. A plus button beside the circles opens `myWallet/WalletAssignmentsOverlay.tsx`: the enrollee claim circles and weekly regulation review badge (`NavigatorMyProfilePanel`) with `enrollee_profile.write`, and the navigator claim circles (`supervisorProfile/SupervisorNavigatorClaims.tsx`) with `supervision.give`. Below that is the task pad (`myWallet/LegalPad.tsx`) with its tabs.
 
@@ -238,6 +237,8 @@ Tasks (`buildWalletTasks` in `singlepane/domain/walletTaskBuilder.ts`). Each for
 | weekly review of one navigator; C.R.E.A.T.E. session with one navigator | `supervision.give`, one each per navigator the viewer has claimed | no saved review by the viewer for that navigator since the latest `supervisor_weekly_review` occurrence began; no closed session by the viewer for that navigator since the latest `create_session` occurrence began | supervision |
 | pick up leads | `leads.engage` | `atlas.leads` rows the caller can read with no owner and `stage` not `closed` (count > 0) | leads |
 | pick up respite shift | `respite_shifts.take` | `atlas.respite_shifts` rows the caller can read with `status = 'cancelled'` and `ends_at` in the future (count > 0) | none |
+
+A press on a weekly review row opens `SupervisorProfileOverlay` on that navigator's review, and the overlay also prints the navigator assessment rollup. A press on a supervisor C.R.E.A.T.E. session row opens the session desk and the reflection review for that navigator. Saving the record removes the row.
 
 No task is written for the `sponsees` tab; it prints the viewer's sponsees (see **Sponsees** below), or `nothing on this tab` when there are none. The task kinds `contact_bridgeline` and `follow_up` exist in `walletTasks.ts` and are written only by the prototype fixtures.
 
@@ -285,7 +286,7 @@ The wallet no longer prints these sections; each record is read where the table 
 | `leads` owned count and **open leads** button | `leads` screen |
 | `competency cards` list | the count stays on the top band; the list is not printed for the holder |
 | `my supervisor` | not printed |
-| route board, IPSCC strain chart, competency dashboard, supervisor competency panel | not printed; the strain rows still print in the self-reflection overlay and the per-navigator competency in the `assessment rollup` overlay |
+| route board, IPSCC strain chart, competency dashboard, supervisor competency panel | not printed; the strain rows still print in the self-reflection overlay and the per-navigator competency in the weekly review overlay |
 
 ### Capability screens (`singlepane/components/tierFeaturePanels/`)
 
