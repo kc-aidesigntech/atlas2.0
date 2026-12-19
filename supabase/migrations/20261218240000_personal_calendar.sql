@@ -31,31 +31,47 @@ $$;
 create trigger trg_calendar_stamp_revision before update on atlas.shift_slots
   for each row execute function atlas.fn_calendar_stamp_revision();
 
--- Scope the canonical identity and permission helpers to verified Auth data,
--- including a claim-only coordinator. No request supplies these claims.
--- The function SET clauses restore the caller's settings when it returns.
+-- Both the signed-in caller and the subscription owner resolve by external reference first, then email.
+create function atlas.fn_person_for_identity(account_id uuid, account_email text)
+returns uuid language sql stable set search_path = '' as $$
+  select p.id from atlas.people p
+  where p.external_ref = account_id::text or lower(p.email) = lower(nullif(account_email, ''))
+  order by case when p.external_ref = account_id::text then 0 else 1 end, p.id
+  limit 1
+$$;
+create or replace function atlas.fn_current_person_id()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select atlas.fn_person_for_identity(auth.uid(), auth.jwt()->>'email')
+$$;
+
+-- The same admin check accepts the signed-in caller or the account read from Auth.
+create function atlas.fn_is_system_admin(person_id uuid, role_claim text)
+returns boolean language sql stable set search_path = '' as $$
+  select atlas.fn_normalize_role_key(role_claim) = 't4plus' or exists (
+    select from atlas.people_role_assignments a join atlas.roles r on r.id = a.role_id
+    where a.person_id = $1 and r.role_key = 't4plus' and a.starts_on <= current_date
+      and (a.ends_on is null or a.ends_on >= current_date)
+  )
+$$;
+create or replace function atlas.fn_is_system_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select atlas.fn_is_system_admin(atlas.fn_current_person_id(), auth.jwt()->'app_metadata'->>'atlas_role')
+$$;
+revoke all on function atlas.fn_person_for_identity(uuid,text), atlas.fn_is_system_admin(uuid,text)
+  from public, anon, authenticated, service_role;
+
+-- A private link supplies its stored account; the reader never changes the request's identity.
 create function atlas.fn_calendar_scope(owner_account uuid)
-returns table(owner_person uuid, allowed_kinds text[]) language plpgsql stable security definer
-set search_path = '' set "request.jwt.claims" = '' set "request.jwt.claim" = '' set "request.jwt.claim.sub" = '' as $$
-declare claims jsonb;
-begin
-  select jsonb_build_object('sub', u.id, 'email', u.email, 'role', 'authenticated',
-    'app_metadata', u.raw_app_meta_data) into claims
-  from auth.users u where u.id = owner_account and u.deleted_at is null and u.is_anonymous is not true
-    and (u.banned_until is null or u.banned_until <= now());
-  if not found then return; end if;
-  perform set_config('request.jwt.claims', claims::text, true);
-  perform set_config('request.jwt.claim.sub', owner_account::text, true);
-  owner_person := atlas.fn_current_person_id();
-  if not exists (select from atlas.people p where p.id = owner_person and p.person_type = 'staff' and p.status = 'active')
-    then return; end if;
-  allowed_kinds := array(
+returns table(owner_person uuid, allowed_kinds text[]) language sql stable security definer set search_path = '' as $$
+  select p.id, array(
     select k from unnest(array['respite', 'warmline']) k
-    where atlas.fn_has_permission('supervision.give')
-       or atlas.fn_has_permission(atlas.fn_shift_permission_for_kind(k))
-  );
-  return next;
-end
+    where atlas.fn_is_system_admin(p.id, u.raw_app_meta_data->>'atlas_role')
+       or atlas.fn_person_has_permission(p.id, 'supervision.give')
+       or atlas.fn_person_has_permission(p.id, atlas.fn_shift_permission_for_kind(k))
+  )
+  from auth.users u join atlas.people p on p.id = atlas.fn_person_for_identity(u.id, u.email)
+  where u.id = owner_account and u.deleted_at is null and u.is_anonymous is not true
+    and (u.banned_until is null or u.banned_until <= now()) and p.person_type = 'staff' and p.status = 'active'
 $$;
 
 create function atlas.fn_calendar_require_owner()

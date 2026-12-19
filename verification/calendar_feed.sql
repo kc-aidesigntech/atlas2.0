@@ -27,6 +27,8 @@ values ('ca1e0000-0000-4000-8000-000000000002',date '2034-01-01','UTC','2034-01-
 
 select pg_temp.check_feed(not has_table_privilege('authenticated','atlas.personal_calendar_links','select')
   and not has_function_privilege('authenticated','atlas.fn_read_calendar_feed(text)','execute')
+  and not has_function_privilege('authenticated','atlas.fn_person_for_identity(uuid,text)','execute')
+  and not has_function_privilege('authenticated','atlas.fn_is_system_admin(uuid,text)','execute')
   and not has_function_privilege('anon','atlas.fn_my_calendar_snapshot()','execute')
   and not has_function_privilege('authenticated','atlas.fn_calendar_scope(uuid)','execute'), 'private grants');
 set local role authenticated;
@@ -45,7 +47,7 @@ set local role service_role;
 select pg_temp.check_feed(jsonb_array_length(atlas.fn_read_calendar_feed(repeat('1',64))) = 2
   and jsonb_array_length(atlas.fn_read_calendar_feed(repeat('2',64))) = 1, 'reader follows digest owner, not request claims');
 select pg_temp.check_feed(current_setting('request.jwt.claims')::jsonb->>'sub'='ca1e0000-0000-4000-8000-000000000002',
-  'reader restores outer claims');
+  'reader leaves outer claims unchanged');
 select pg_temp.check_feed((select array_agg(k order by k) from jsonb_object_keys(atlas.fn_read_calendar_feed(repeat('1',64))->0) k)
   = array['ends_at','id','kind','revised_at','sequence','starts_at'], 'exact event fields');
 select pg_temp.check_feed(atlas.fn_read_calendar_feed(repeat('1',64))#>>'{1,sequence}'='0','offering leaves event unchanged');
@@ -74,6 +76,9 @@ update auth.users set banned_until=now()+ interval '1 day' where email='two@cale
 select pg_temp.check_feed(atlas.fn_read_calendar_feed(repeat('2',64)) is null,'disabled account cannot fetch');
 update atlas.user_permission_exceptions set effect='deny' where person_id='ca1e0000-0000-4000-8000-000000000001';
 select pg_temp.check_feed(atlas.fn_read_calendar_feed(repeat('1',64)) is null,'permission loss prevents fetching');
+set local request.jwt.claims = '{"sub":"ca1e0000-0000-4000-8000-000000000002","app_metadata":{"atlas_role":"t4plus"}}';
+select pg_temp.check_feed(atlas.fn_read_calendar_feed(repeat('1',64)) is null,
+  'a privileged outer request cannot confer access on a different link owner');
 update auth.users set raw_app_meta_data='{"atlas_role":"administrator"}' where email='one@calendar.invalid';
 select pg_temp.check_feed(atlas.fn_read_calendar_feed(repeat('1',64))='[]'::jsonb,'current coordinator claim uses canonical permissions');
 update atlas.people set status='inactive' where id='ca1e0000-0000-4000-8000-000000000001';

@@ -39,6 +39,23 @@ The public address is `<VITE_SUPABASE_URL>/functions/v1/personal-calendar/atlas-
 
 Every fetch checks the digest, issuing account, active staff identity and current schedule permissions. Only the server role can call `atlas.fn_read_calendar_feed`; browser sessions use the owner-only `fn_my_calendar_link`, `fn_set_my_calendar_link`, `fn_revoke_my_calendar_link` and `fn_my_calendar_snapshot` calls. Both feed and snapshot use the same published-slot projection. Each event contains a fixed shift-kind summary, start/end in Coordinated Universal Time (UTC), a stable unique identifier (UID) and revision metadata. Clients display times in their selected zone. Edits preserve the UID; offering, reclaiming or editing private notes does not create a new event.
 
+## Planner fails to load
+If Calendar reports `fn_calendar_planner_load` missing from the schema cache (404) and the wallet’s `shift_slots` count fails (400), check the database behind the **same project address as the browser**. These requests read the schedule database, not the subscription Edge Function. Run this read-only check:
+
+```sql
+select to_regprocedure('atlas.fn_calendar_planner_load(timestamptz,timestamptz)') as planner,
+       exists (select from information_schema.columns where table_schema = 'atlas'
+         and table_name = 'shift_slots' and column_name = 'completed_at') as has_completed_at,
+       exists (select from information_schema.columns where table_schema = 'atlas'
+         and table_name = 'shift_slots' and column_name = 'cancelled_at') as has_cancelled_at;
+```
+
+`NULL, false, false` means the project lacks the calendar reader and both columns used by the wallet count. Reloading the cache cannot create them. Check which calendar migrations are installed, then apply the missing ones in order. The first takes exclusive locks on both roster tables and replaces the old writable respite table with a read-only compatibility view. If the check instead returns a function and both columns, verify the `atlas` schema, named arguments and caller grants before reloading the PostgREST schema cache. After the repair, open **My Wallet → Calendar** as eligible staff and confirm the agenda loads and the open respite count request succeeds, even when its count is zero.
+
+If the personal-calendar migration stops with `42501: permission denied to set parameter "request.jwt.claims"`, it is an older copy. Use the corrected `20261218240000_personal_calendar.sql`: it checks the link owner’s account and schedule permissions without changing the caller’s identity. Retry the rolled-back migration, then continue with the remaining migrations in order. No change to database privileges is needed.
+
+On December 19, 2026 (UTC), all nine calendar migrations were confirmed in the live project. All five existing shift slots remained. Signed-in requests to both the planner and the wallet count returned 200; the open respite count was zero.
+
 ## Diagnosing a refresh
 - **An app is stale but the link works:** check the provider’s polling interval, make sure the calendar was subscribed rather than imported, and check the display time zone. Direct reads return `text/calendar` with `Cache-Control: private, no-store`; provider-side cached copies may remain.
 - **404:** the private link may be incorrect, revoked, replaced or no longer eligible. The response intentionally does not distinguish these cases. Also check secure transport and the exact function path. Do not send the link to support.

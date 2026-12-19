@@ -329,3 +329,7 @@ Apply the calendar migrations in timestamp order after the shift planner and rec
 If cutover reports conflicting legacy coverage, inspect the reported row identifiers and reconcile the ambiguous booking before retrying. Do not remove history to get past the check. If a batch publication reports a stale roster, check both source and destination weeks. The published schedule is unchanged by the failed operation; review the new roster before restarting the draft.
 
 Use the [local database rehearsal](../verification/calendar-local.md) for migrations, [notebook checks](../verification/calendar-browser.md) for the application, and [calendar subscription setup](./it/calendar-subscriptions.md) for deployment, access failures, provider refreshes, and real-client testing.
+
+A missing `fn_calendar_planner_load` paired with a failing open-shift count has been observed when the browser was already updated but the database still had only `fn_shift_planner_load`. Use the [live catalog check](./it/calendar-subscriptions.md#planner-fails-to-load) to distinguish a missing migration from an out-of-date schema cache.
+
+If the hosted project rejects `request.jwt.claims` during the personal-calendar migration, retry the rolled-back step with the corrected migration from this repository. It checks the feed owner directly; it does not set request identity variables.
