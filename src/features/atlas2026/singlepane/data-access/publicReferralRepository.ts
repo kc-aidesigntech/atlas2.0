@@ -1,4 +1,5 @@
 import type { UnassignedEnrolleePickupRecord } from '@/features/atlas2026/shared/contracts'
+import { isAuthorizedCoverage } from '@/features/atlas2026/singlepane/domain/authorizedCoverage'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
 const LOCAL_PUBLIC_REFERRAL_QUEUE_KEY = 'atlas2026.public.referral-queue.v1'
@@ -134,12 +135,47 @@ export async function loadPublicReferralQueueRecords(): Promise<UnassignedEnroll
   return merged
 }
 
+/** Coverage and the insurance number are written into the referral message by the referral form. */
+function coverageFromReferralMessage(message: string): { coverageName: string | null; insuranceNumber: string | null } {
+  const coverage = message.match(/authorized coverage:\s*([^|]+)/i)?.[1]?.trim().toLowerCase() || ''
+  const insurance = message.match(/insurance number:\s*([^|]+)/i)?.[1]?.trim() || ''
+  return {
+    coverageName: isAuthorizedCoverage(coverage) ? coverage : null,
+    insuranceNumber: insurance || null
+  }
+}
+
+/** Opens an unowned lead for this referral. A second call with the same record id returns the lead already opened. */
+async function intakeLeadFromReferral(record: UnassignedEnrolleePickupRecord) {
+  if (!hasSupabaseConfig || !supabase) return
+  const coverage = coverageFromReferralMessage(record.referrerMessage || '')
+  const { error } = await (supabase as any).schema('atlas').rpc('fn_intake_lead', {
+    payload: {
+      display_name: record.fullName,
+      phone: record.phone || null,
+      email: record.email || null,
+      source: record.referrerOrganization || 'referral',
+      notes: [record.backgroundNotes, record.referrerMessage].filter(Boolean).join(' | ') || null,
+      coverage_name: coverage.coverageName,
+      insurance_number: coverage.insuranceNumber,
+      intake_record_id: record.id
+    }
+  })
+  if (error) {
+    throw new Error(`The referral was saved, but the lead could not be opened: ${error.message || 'unknown error'}`)
+  }
+}
+
 export async function enqueuePublicReferralQueueRecord(record: UnassignedEnrolleePickupRecord) {
   const existing = readQueue()
   const deduped = [record, ...existing.filter((item) => item.id !== record.id)]
   writeQueue(deduped)
   // Dual-write to Database (DB) so referral continuity survives browser/device changes.
   await persistRemoteQueueRecord(record)
+  // A partner inquiry is outreach, not a person to enroll. A referral opens an unowned lead.
+  if (!String(record.referrerMessage || '').toLowerCase().includes('public partner inquiry')) {
+    await intakeLeadFromReferral(record)
+  }
   return record
 }
 

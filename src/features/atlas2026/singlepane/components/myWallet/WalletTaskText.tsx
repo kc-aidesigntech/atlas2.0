@@ -20,7 +20,7 @@ function waitLabel(daysWaiting: number | null): string {
 /** A lead stays on the pad until it is referred. Coverage queues the single case agreement (SCA). */
 function leadFollowLabel(coverageName: string | null, scaStatus: 'needed' | 'cleared' | null): string {
   if (!coverageName) return 'lead · record coverage before the agreement'
-  if (scaStatus === 'cleared') return 'agreement cleared · admit and schedule'
+  if (coverageName === 'uninsured' || scaStatus === 'cleared') return 'agreement cleared · admit and schedule'
   return 'needs a single case agreement'
 }
 

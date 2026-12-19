@@ -44,7 +44,7 @@ export interface WalletTaskSources {
   openRespiteShiftCount: number | null
   /** The shift the viewer is in, while a huddle or end of the day (EOTD) form is still open. */
   shiftHold?: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null
-  /** Leads that are not closed and not yet referred. Each one is a pad row. */
+  /** Leads the viewer owns that are not closed and not yet referred. Each one is a pad row. */
   openLeads?: Array<{
     id: string
     displayName: string

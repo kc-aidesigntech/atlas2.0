@@ -3,6 +3,7 @@
  * report due near the end of a shift.
  */
 import React from 'react'
+import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { DAY_MARKS, fromLocalInput, toLocalInput, type ShiftKind } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import {
   clearUnavailability,
@@ -15,13 +16,15 @@ import {
   proposeSwap,
   publishShift,
   saveShiftReport,
-  setUnavailability,
+  blockHeldShifts,
+  updateOneOff,
   takeShift,
   type EligiblePerson,
   type ShiftBoard,
   type ShiftSlot
 } from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
 import { PlannerField, PlannerOverlay, plannerInputClass, statusColor } from './plannerChrome'
+import AvailabilityEditor from './AvailabilityEditor'
 import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 
 export type PlannerDialog =
@@ -37,6 +40,7 @@ export type PlannerDialog =
 
 interface PlannerDialogsProps {
   dialog: PlannerDialog
+  selected?: Date
   board: ShiftBoard
   busy: boolean
   canSupervise: boolean
@@ -49,7 +53,7 @@ function slotById(board: ShiftBoard, slotId: string): ShiftSlot | null {
   return board.slots.find((slot) => slot.id === slotId) ?? null
 }
 
-export default function PlannerDialogs({ dialog, board, busy, canSupervise, canTake, onClose, run }: PlannerDialogsProps) {
+export default function PlannerDialogs({ dialog, selected = new Date(), board, busy, canSupervise, canTake, onClose, run }: PlannerDialogsProps) {
   async function commit(action: () => Promise<unknown>) {
     const saved = await run(action)
     if (saved) onClose()
@@ -72,9 +76,11 @@ export default function PlannerDialogs({ dialog, board, busy, canSupervise, canT
       return (
         <UnavailabilityForm
           board={board}
+          selected={selected}
           busy={busy}
           onClose={onClose}
-          onSave={(action) => commit(action)}
+          onSaved={() => void run(() => Promise.resolve())}
+          onSave={(action) => run(action)}
           onClear={(id) => void run(() => clearUnavailability(id))}
         />
       )
@@ -216,109 +222,93 @@ function PublishForm({
   )
 }
 
-function plusWeeks(iso: string, weeks: number): string {
-  const date = new Date(iso)
-  date.setDate(date.getDate() + weeks * 7)
-  return date.toISOString()
-}
-
 function UnavailabilityForm({
   board,
+  selected,
   busy,
   onClose,
+  onSaved,
   onSave,
   onClear
 }: {
   board: ShiftBoard
+  selected: Date
   busy: boolean
   onClose: () => void
-  onSave: (action: () => Promise<unknown>) => void
+  onSaved: () => void
+  onSave: (action: () => Promise<unknown>) => Promise<boolean>
   onClear: (id: string) => void
 }) {
   const [starts, setStarts] = React.useState(() => toLocalInput(new Date()))
   const [ends, setEnds] = React.useState(() => toLocalInput(new Date(Date.now() + 8 * 60 * 60 * 1000)))
   const [note, setNote] = React.useState('')
-  const [weeks, setWeeks] = React.useState(1)
   const [editingId, setEditingId] = React.useState<string | null>(null)
+  const [editError, setEditError] = React.useState('')
   const upcoming = board.slots.filter((slot) => slot.assigneePersonId === board.personId && new Date(slot.endsAt).getTime() > Date.now())
-  const [availableIds, setAvailableIds] = React.useState<string[]>(() => upcoming.map((slot) => slot.id))
+  const [toBlock, setToBlock] = React.useState<string[]>([])
+  const oneOffs = board.unavailability.filter((item) => !item.projected)
 
   function editWindow(window: ShiftBoard['unavailability'][number]) {
     setEditingId(window.id)
+    setEditError('')
     setStarts(toLocalInput(new Date(window.startsAt)))
     setEnds(toLocalInput(new Date(window.endsAt)))
     setNote(window.note || '')
-    setWeeks(1)
-  }
-
-  function toggleShift(slotId: string) {
-    setAvailableIds((current) => (current.includes(slotId) ? current.filter((id) => id !== slotId) : [...current, slotId]))
   }
 
   return (
     <PlannerOverlay title="unavailability" onClose={onClose}>
-      <form className="flex flex-col gap-3" onSubmit={(event) => {
+      <AvailabilityEditor selected={selected} onSaved={onSaved} />
+      {editingId && <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => {
         event.preventDefault()
-        const startsAt = fromLocalInput(starts)
-        const endsAt = fromLocalInput(ends)
-        if (!startsAt || !endsAt) return
-        const replacing = editingId
-        onSave(async () => {
-          if (replacing) await clearUnavailability(replacing)
-          for (let week = 0; week < weeks; week += 1) {
-            await setUnavailability(plusWeeks(startsAt, week), plusWeeks(endsAt, week), note)
-          }
+        const original = oneOffs.find((w) => w.id === editingId)
+        const startsAt = original && starts === toLocalInput(new Date(original.startsAt)) ? original.startsAt : fromLocalInput(starts)
+        const endsAt = original && ends === toLocalInput(new Date(original.endsAt)) ? original.endsAt : fromLocalInput(ends)
+        if (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) { setEditError('Choose an end after the start.'); return }
+        void onSave(() => updateOneOff(editingId, startsAt, endsAt, note)).then((saved) => {
+          if (saved) setEditingId(null)
+          else setEditError('This window could not be updated. Reload the planner and try again.')
         })
       }}>
+        <h4>Edit one-off window</h4>
         <PlannerField label="from">
           <input className={plannerInputClass} type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} />
         </PlannerField>
         <PlannerField label="until">
           <input className={plannerInputClass} type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} />
         </PlannerField>
-        <PlannerField label="repeat weekly">
-          <select className={plannerInputClass} value={weeks} onChange={(event) => setWeeks(Number(event.target.value))} disabled={editingId !== null}>
-            {[1, 2, 3, 4, 6, 8].map((count) => (
-              <option key={count} value={count}>{count === 1 ? 'this window only' : `${count} weeks`}</option>
-            ))}
-          </select>
-        </PlannerField>
         <PlannerField label="note">
           <input className={plannerInputClass} value={note} onChange={(event) => setNote(event.target.value)} />
         </PlannerField>
-        <button type="submit" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">
-          {editingId ? 'save this window' : 'save window'}
-        </button>
-      </form>
+        <AtlasTextButton type="submit" disabled={busy}>Save window</AtlasTextButton>
+        {editError && <p role="alert">{editError}</p>}
+        <AtlasTextButton type="button" onClick={() => setEditingId(null)}>Cancel edit</AtlasTextButton>
+      </form>}
       <fieldset className="mt-4 flex flex-col gap-2 text-sm">
-        <legend className="text-white/70">check the shifts you are available for. the rest are blocked.</legend>
+        <legend className="text-white/70">Block an upcoming shift without giving up coverage</legend>
         {upcoming.length ? upcoming.map((slot) => (
           <label key={slot.id} className="flex items-center gap-2">
-            <input type="checkbox" checked={availableIds.includes(slot.id)} onChange={() => toggleShift(slot.id)} />
+            <input type="checkbox" checked={slot.conflicts?.includes('unavailable') || toBlock.includes(slot.id)}
+              disabled={busy || slot.conflicts?.includes('unavailable')}
+              onChange={() => setToBlock((ids) => ids.includes(slot.id) ? ids.filter((id) => id !== slot.id) : [...ids, slot.id])} />
             <span>{slot.label} · {new Date(slot.startsAt).toLocaleString()}</span>
           </label>
         )) : <p className="text-white/50">no upcoming shifts on your hook</p>}
-        <button
+        <AtlasTextButton
           type="button"
-          disabled={busy || upcoming.every((slot) => availableIds.includes(slot.id))}
-          className="mt-1 self-start rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40"
-          onClick={() => onSave(async () => {
-            const blocked = upcoming.filter((slot) => !availableIds.includes(slot.id))
-            for (const slot of blocked) {
-              await setUnavailability(slot.startsAt, slot.endsAt, 'not available for this shift')
-            }
-          })}
+          disabled={busy || !toBlock.length}
+          onClick={() => void onSave(() => blockHeldShifts(toBlock)).then((saved) => { if (saved) setToBlock([]) })}
         >
-          block the unchecked shifts
-        </button>
+          Block selected shifts
+        </AtlasTextButton>
       </fieldset>
       <ul className="mt-4 flex flex-col gap-2 text-sm">
-        {board.unavailability.map((window) => (
+        {oneOffs.map((window) => (
           <li key={window.id} className="flex items-center justify-between gap-2">
             <span>{new Date(window.startsAt).toLocaleString()} – {new Date(window.endsAt).toLocaleString()}{window.note ? ` · ${window.note}` : ''}</span>
             <span className="flex gap-2">
-              <button type="button" disabled={busy} onClick={() => editWindow(window)} className="text-white/80">edit</button>
-              <button type="button" disabled={busy} onClick={() => onClear(window.id)} className="text-white/60">clear</button>
+              <AtlasTextButton type="button" disabled={busy} onClick={() => editWindow(window)}>Edit</AtlasTextButton>
+              <AtlasTextButton type="button" disabled={busy} onClick={() => { if (editingId === window.id) setEditingId(null); onClear(window.id) }}>Clear</AtlasTextButton>
             </span>
           </li>
         ))}
@@ -454,6 +444,7 @@ function DetailForm({
     <PlannerOverlay title={slot.label} onClose={onClose}>
       <p className="text-sm text-white/70">{slot.kind} · {statusLabel(slot.status)} · {new Date(slot.startsAt).toLocaleString()}</p>
       {slot.assigneeName ? <p className="mt-1 text-sm">on the hook: {slot.assigneeName}</p> : <p className="mt-1 text-sm" style={{ color }}>open</p>}
+      {slot.conflicts?.length ? <p role="status" className="mt-2 text-sm">Coverage conflict: {slot.conflicts.join(', ')}. The shift is still assigned.</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {canTake(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onTake(slot.id)}>take shift</button> : null}
         {mine && slot.status === 'covered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onOffer(slot.id)}>offer up</button> : null}

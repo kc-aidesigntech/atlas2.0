@@ -1,6 +1,7 @@
 import { DEFAULT_SERVICE_CAPACITY_SECTIONS } from '@/features/atlas2026/singlepane/data/serviceCapacitySurveyCatalog'
 import type {
   AccessMatrixDataset,
+  AccountSettings,
   AdminDataQualityMetric,
   AdminDeletableServiceCapacitySubmissionRecord,
   AdminPortalCustomEnrolleeRecord,
@@ -37,6 +38,7 @@ export type AdminPortalSection =
   | 'relationships'
   | 'assessments'
   | 'permissions'
+  | 'settings'
   | 'matrix-person-roles'
   | 'matrix-navigator-enrollee'
   | 'matrix-supervisor-navigator'
@@ -67,7 +69,8 @@ export interface AdminDataControlPanelProps {
   enrollees: EnrolleeProfile[]
   intakeFormsByEnrolleeId: Record<string, EnrolleeIntakeRecord>
   selectedEnrollee: EnrolleeProfile | null
-  accountSettings: { fullName: string; email: string; organization: string }
+  accountSettings: AccountSettings
+  canManageSystemSettings: boolean
   enrollmentRequests: EnrollmentRequestRecord[]
   supervisorNavigatorCompetency: SupervisorNavigatorCompetencySummary[]
   navigatorProgramState: NavigatorProgramState
@@ -151,8 +154,13 @@ export const ADMIN_SECTIONS: AdminNavEntry[] = [
     ]
   },
   { id: 'assessments', label: 'Assessments', description: 'Control interval rules, due generation, and navigator program monitoring.' },
-  { id: 'permissions', label: 'Permissions', description: 'Open a person or a role. People inherit the role unless an exception is set.' }
+  { id: 'permissions', label: 'Permissions', description: 'Open a person or a role. People inherit the role unless an exception is set.' },
+  { id: 'settings', label: 'Settings', description: 'Manage the live Google Calendar subscription test.' }
 ]
+
+export function adminSectionsForViewer(canManageSystemSettings: boolean) {
+  return canManageSystemSettings ? ADMIN_SECTIONS : ADMIN_SECTIONS.filter((entry) => entry.id !== 'settings')
+}
 
 export function isAdminMatrixSection(section: AdminPortalSection): section is AdminMatrixSection {
   return (
@@ -163,8 +171,8 @@ export function isAdminMatrixSection(section: AdminPortalSection): section is Ad
   )
 }
 
-export function readStoredAdminPortalSection(value: string | null): AdminPortalSection {
-  const known = ADMIN_SECTIONS.flatMap((section) => [section.id, ...(section.children?.map((child) => child.id) || [])])
+export function readStoredAdminPortalSection(value: string | null, canManageSystemSettings: boolean): AdminPortalSection {
+  const known = adminSectionsForViewer(canManageSystemSettings).flatMap((section) => [section.id, ...(section.children?.map((child) => child.id) || [])])
   return known.find((id) => id === value) || 'overview'
 }
 

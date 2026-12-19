@@ -251,7 +251,9 @@ and the inventory query in `verification/prod_commission_verify.sql` section F.
    the view now wraps `atlas.fn_list_active_enrollment_roster()`, a STABLE
    SECURITY DEFINER function that applies administrator / navigator / supervisor
    scope set-based once instead of re-evaluating `fn_can_access_enrollment_as_staff`
-   per joined row. Dependent assignment/load views may still need the same pattern
+   per joined row. `20261218200000_pilot_roster.sql` also keeps a roster row only
+   when the enrollee's `atlas.people.status` is `active`, so a disabled pilot
+   person leaves the roster. Dependent assignment/load views may still need the same pattern
    if they show the same timeout signature.
 6. **Remembered workspace loads** — `20261004040625_workspace_record_revisions.sql`
    adds `atlas.fn_workspace_record_revisions()` (same staff scope as the roster,

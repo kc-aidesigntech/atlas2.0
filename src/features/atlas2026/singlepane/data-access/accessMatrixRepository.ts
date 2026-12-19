@@ -70,6 +70,7 @@ export async function loadAccessMatrixDataset(): Promise<AccessMatrixDataset> {
           .schema('atlas')
           .from('people')
           .select('id, display_name, first_name, last_name, email')
+          .eq('status', 'active')
           .order('display_name', { ascending: true }),
         (supabase as any)
           .schema('atlas')

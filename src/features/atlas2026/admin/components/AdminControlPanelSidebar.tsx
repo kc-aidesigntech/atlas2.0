@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { ChevronDown, ShieldCheck } from 'lucide-react'
 import { AtlasIconButton, AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import { ADMIN_SECTIONS, parentAdminSectionId, type AdminPortalSection } from './adminDataControlPanelModel'
+import { adminSectionsForViewer, parentAdminSectionId, type AdminPortalSection } from './adminDataControlPanelModel'
 
 interface AdminControlPanelSidebarProps {
   accountSettings: { fullName: string; organization: string }
+  canManageSystemSettings: boolean
   activeSection: AdminPortalSection
   onSelectSection: (section: AdminPortalSection) => void
   portalMessage: string | null
@@ -15,11 +16,13 @@ interface AdminControlPanelSidebarProps {
 // The sidebar owns navigation presentation while the parent retains route state.
 export default function AdminControlPanelSidebar({
   accountSettings,
+  canManageSystemSettings,
   activeSection,
   onSelectSection,
   portalMessage,
   registryError
 }: AdminControlPanelSidebarProps) {
+  const sections = adminSectionsForViewer(canManageSystemSettings)
   const [openParentIds, setOpenParentIds] = useState<AdminPortalSection[]>(() => {
     const parentId = parentAdminSectionId(activeSection)
     return parentId ? [parentId] : []
@@ -47,7 +50,7 @@ export default function AdminControlPanelSidebar({
 
   function selectSection(sectionId: AdminPortalSection) {
     onSelectSection(sectionId)
-    const entry = ADMIN_SECTIONS.find((section) => section.id === sectionId)
+    const entry = sections.find((section) => section.id === sectionId)
     if (!entry?.children?.length) return
     setOpenParentIds((current) => (current.includes(sectionId) ? current : [...current, sectionId]))
   }
@@ -72,7 +75,7 @@ export default function AdminControlPanelSidebar({
       </AtlasInsetCard>
 
       <div className="space-y-2">
-        {ADMIN_SECTIONS.map((section) => {
+        {sections.map((section) => {
           const isActive = section.id === activeSection
           const childIsActive = Boolean(section.children?.some((child) => child.id === activeSection))
           const isOpen = openParentIds.includes(section.id)

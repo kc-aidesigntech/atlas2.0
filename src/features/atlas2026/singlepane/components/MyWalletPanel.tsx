@@ -9,6 +9,7 @@ import {
   type TierStanding
 } from '@/features/atlas2026/shared/tiers'
 import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
+import { resolveSessionPersonIdFromMetadata } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 import { listLeads } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
 import { buildWalletTasks } from '@/features/atlas2026/singlepane/domain/walletTaskBuilder'
@@ -58,6 +59,8 @@ export interface MyWalletPanelProps {
   supervisor: SupervisorWalletProps
   /** Opens the leads screen on one lead. */
   onOpenLead?: (leadId: string) => void
+  /** Opens the leads screen so the viewer can pick up an unowned lead. */
+  onOpenLeads?: () => void
 }
 
 const NO_SPONSORSHIPS: WalletSponsorship[] = []
@@ -103,7 +106,8 @@ export default function MyWalletPanel({
   onReplaceAvatar,
   navigator,
   supervisor,
-  onOpenLead
+  onOpenLead,
+  onOpenLeads
 }: MyWalletPanelProps) {
   const showEnrollees = hasPermission('enrollee_profile.write')
   const showSupervisees = hasPermission('supervision.give')
@@ -127,12 +131,19 @@ export default function MyWalletPanel({
     }
     let cancelled = false
     const load = () => {
-      void listLeads().then((result) => {
+      void Promise.all([listLeads(), resolveSessionPersonIdFromMetadata()]).then(([result, viewerPersonId]) => {
         if (cancelled) return
+        // Follow-up rows are the viewer's owned leads. Unowned leads stay on the pickup row.
         // Referred leads have moved on to scheduling, so the pad drops them.
         setOpenLeads(
           result.rows
-            .filter((lead) => lead.stage !== 'closed' && lead.stage !== 'referred')
+            .filter(
+              (lead) =>
+                lead.stage !== 'closed' &&
+                lead.stage !== 'referred' &&
+                Boolean(viewerPersonId) &&
+                lead.ownerPersonId === viewerPersonId
+            )
             .map((lead) => ({
               id: lead.id,
               displayName: lead.displayName,
@@ -150,7 +161,7 @@ export default function MyWalletPanel({
       window.removeEventListener('focus', load)
     }
   }, [canEngageLeads])
-  const { overview, pickupCounts, isLoading } = useWalletOverview({
+  const { overview, pickupCounts, isLoading, reload: reloadWallet } = useWalletOverview({
     enabled: true,
     countLeads: canEngageLeads,
     countRespiteShifts: canTakeRespiteShifts
@@ -341,6 +352,7 @@ export default function MyWalletPanel({
           onToggleTask: toggleTask,
           onOpenReport: setReportRequest,
           onOpenLead,
+          onOpenLeads,
           onOpenWeeklyReview: (navigatorName) => setOpenSupervisor({ overlayId: 'section_1_weekly_ips', navigatorName }),
           onOpenCreateSession: (navigatorName) => setOpenSupervisor({ overlayId: 'section_4_create_reflections', navigatorName }),
           completed,
@@ -353,6 +365,7 @@ export default function MyWalletPanel({
         }}
       />
       <ShiftPlannerNotebook
+        onRosterWrite={reloadWallet}
         canTakeRespite={canTakeRespiteShifts}
         canTakeWarmline={canTakeWarmline}
         canSupervise={showSupervisees}

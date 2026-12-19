@@ -2,7 +2,7 @@
 
 This document explains the Supabase example dataset added for the Atlas (ATLAS) schema.
 
-The corresponding seed lives in `supabase/migrations/20260415_example_records_seed.sql`.
+The live traditional enrollees are seeded by `supabase/migrations/20261218200000_pilot_roster.sql`: Sandra Morrison (`ATLAS-EX-001`), Marcus Thompson (`ATLAS-EX-002`), and Elena Rodriguez (`ATLAS-EX-003`). Each of those people has `atlas.people.is_pilot` true. The same migration seeds one mock staff person at each Residency tier. `atlas.fn_disable_pilot_roster()` hides the whole set at go-live. The older file `supabase/migrations/20260415_example_records_seed.sql` is the archived example dataset this page first described.
 
 `SAMPLE_DATA.md` is older Firebase/Firestore-oriented sample content. This file is specifically for the newer Supabase-backed example records.
 

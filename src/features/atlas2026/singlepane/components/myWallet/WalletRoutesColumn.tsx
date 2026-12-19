@@ -47,6 +47,8 @@ export interface WalletRoutesColumnProps {
   onOpenReport?: (kind: 'huddle' | 'eotd') => void
   /** A lead row opens that lead instead of checking. */
   onOpenLead?: (leadId: string) => void
+  /** The pick-up-leads row opens the leads screen. */
+  onOpenLeads?: () => void
   /** A weekly review row opens that navigator's review instead of checking. */
   onOpenWeeklyReview?: (personName: string) => void
   /** A supervisor session row opens that navigator's session instead of checking. */
@@ -82,6 +84,7 @@ export default function WalletRoutesColumn({
   onToggleTask,
   onOpenReport,
   onOpenLead,
+  onOpenLeads,
   onOpenWeeklyReview,
   onOpenCreateSession,
   completed,
@@ -186,6 +189,9 @@ export default function WalletRoutesColumn({
                       switch (press.kind) {
                         case 'lead':
                           onOpenLead?.(press.leadId)
+                          return
+                        case 'pickup_leads':
+                          onOpenLeads?.()
                           return
                         case 'huddle':
                         case 'eotd':

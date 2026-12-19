@@ -3,24 +3,20 @@
  * End of the day (EOTD) is the report due near the end of a scheduled shift.
  */
 import React from 'react'
-import { ArrowLeftRight, Calendar, CheckSquare, ChevronLeft, ChevronRight, Clock, Layers, Pencil, UserX, Users } from 'lucide-react'
+import { ArrowLeftRight, Calendar, CheckSquare, Clock, Layers, Pencil, UserX, Users } from 'lucide-react'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
   activeAssignment,
   canTakeShift,
-  coverageDot,
   dayHeading,
   dayKey,
   dayKeyFromIso,
   eotdGlow,
   huddleGlow,
-  monthGrid,
-  monthHeading,
-  weekRow,
+  touchesLocalDay,
   type CalendarView,
   rangesOverlap,
   shiftTimeLabel,
-  type CoverageDot,
   type ShiftKind
 } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import {
@@ -34,6 +30,8 @@ import {
 } from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
 import { useShiftPlanner } from '@/features/atlas2026/singlepane/hooks/useShiftPlanner'
 import PlannerDialogs, { type PlannerDialog } from './ShiftPlannerForms'
+import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
+import WorkCalendarPage from './WorkCalendarPage'
 import {
   ActionCard,
   GlowPill,
@@ -47,6 +45,7 @@ import {
 } from './plannerChrome'
 
 interface ShiftPlannerNotebookProps {
+  onRosterWrite?: () => void
   canTakeRespite: boolean
   canTakeWarmline: boolean
   canSupervise: boolean
@@ -59,30 +58,18 @@ interface ShiftPlannerNotebookProps {
   onReportRequestHandled?: () => void
 }
 
-const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-
-function slotTouchesDay(slot: ShiftSlot, key: string): boolean {
-  const start = new Date(slot.startsAt)
-  const end = new Date(slot.endsAt)
-  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate())
-  const last = new Date(end.getFullYear(), end.getMonth(), end.getDate())
-  while (cursor.getTime() <= last.getTime()) {
-    if (dayKey(cursor) === key) return true
-    cursor.setDate(cursor.getDate() + 1)
-  }
-  return false
-}
-
 function kindAllowed(kind: ShiftKind, canTakeRespite: boolean, canTakeWarmline: boolean): boolean {
   if (kind === 'respite') return canTakeRespite
   return canTakeWarmline
 }
 
 function viewerIsUnavailable(slot: ShiftSlot, board: ShiftBoard): boolean {
-  return board.unavailability.some((window) => rangesOverlap(slot.startsAt, slot.endsAt, window.startsAt, window.endsAt))
+  const overlaps = (window: { startsAt: string; endsAt: string }) => rangesOverlap(slot.startsAt, slot.endsAt, window.startsAt, window.endsAt)
+  return board.unavailability.some(overlaps) || board.slots.some(held => held.assigneePersonId === board.personId && held.id !== slot.id && overlaps(held))
 }
 
 export default function ShiftPlannerNotebook({
+  onRosterWrite,
   canTakeRespite,
   canTakeWarmline,
   canSupervise,
@@ -92,6 +79,8 @@ export default function ShiftPlannerNotebook({
   onReportRequestHandled
 }: ShiftPlannerNotebookProps) {
   const planner = useShiftPlanner()
+  const bookId = React.useId()
+  const hasCalendar = canTakeRespite || canTakeWarmline || canSupervise
   const [tab, setTab] = React.useState<PlannerTabKey>('planner')
   const [calendarView, setCalendarView] = React.useState<CalendarView>('week')
   const [selected, setSelected] = React.useState(() => new Date())
@@ -153,7 +142,7 @@ export default function ShiftPlannerNotebook({
   function offerSelected() {
     if (!board) return
     const slot = board.slots.find((entry) => entry.id === selectedSlotId && entry.assigneePersonId === board.personId && entry.status === 'covered')
-      ?? board.slots.find((entry) => slotTouchesDay(entry, selectedKey) && entry.assigneePersonId === board.personId && entry.status === 'covered')
+      ?? board.slots.find((entry) => touchesLocalDay(entry, selected) && entry.assigneePersonId === board.personId && entry.status === 'covered')
     if (!slot) {
       setHint('select a shift you are scheduled for')
       return
@@ -185,8 +174,8 @@ export default function ShiftPlannerNotebook({
   }
 
   React.useEffect(() => {
-    if (hideMyShifts && tab === 'myShifts') setTab('planner')
-  }, [hideMyShifts, tab])
+    if ((hideMyShifts && tab === 'myShifts') || (!hasCalendar && tab === 'calendar')) setTab('planner')
+  }, [hasCalendar, hideMyShifts, tab])
 
   React.useEffect(() => {
     if (!onDueReports) return
@@ -234,24 +223,45 @@ export default function ShiftPlannerNotebook({
     if (saved) setNoteDraft('')
   }
 
+  const navigation: CalendarNavigation = {
+    selected, calendarView, onCalendarView: setCalendarView, onSelectDay: selectDay,
+    onPrevious: () => stepCalendar(-1), onNext: () => stepCalendar(1), onToday: () => selectDay(new Date())
+  }
+  const hiddenTabs: PlannerTabKey[] = []
+  if (hideMyShifts) hiddenTabs.push('myShifts')
+  if (!hasCalendar) hiddenTabs.push('calendar')
+  function openSlot(slotId: string) {
+    setSelectedSlotId(slotId)
+    setDialog({ type: 'detail', slotId })
+  }
+  async function runAndRefreshWallet(action: () => Promise<unknown>) {
+    const saved = await planner.run(action)
+    if (saved) onRosterWrite?.()
+    return saved
+  }
   return (
     <section className="mx-auto mt-8 w-full max-w-[980px]" aria-label="shift planner">
       <style>{plannerKeyframes()}</style>
       <div className="flex items-stretch">
+        <PlannerTabList bookId={bookId} active={tab} offerCount={board?.notices.length ?? 0}
+          onSelect={setTab} hiddenKeys={hiddenTabs} />
         <div className="relative min-w-0 flex-1">
           <SpiralBinding />
           <div
             ref={pageRef}
-            className="relative overflow-hidden rounded-[32px] border border-white/15 py-7 pl-[var(--spiral-gutter,3rem)] pr-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
-            style={{ backgroundColor: PLANNER_PAGE, minHeight: binderHeight ?? undefined }}
+            id={`${bookId}-page`}
+            role="tabpanel"
+            aria-labelledby={`${bookId}-tab-${tab}`}
+            tabIndex={0}
+            className="relative overflow-hidden rounded-[32px] border border-white/15 py-7 pl-[var(--spiral-gutter,3rem)] pr-3 text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:pr-6"
+            style={{ backgroundColor: PLANNER_PAGE, minHeight: tab === 'planner' ? undefined : binderHeight ?? undefined }}
           >
             {planner.error ? <p className="mb-3 text-xs text-[#ffb4b4]">{planner.error}</p> : null}
             {planner.phase === 'loading' && !board ? <p className="text-sm text-white/60">loading the board</p> : null}
             {tab === 'planner' ? (
               <PlannerPage
+                {...navigation}
                 board={board}
-                visibleMonth={planner.visibleMonth}
-                selected={selected}
                 selectedSlotId={selectedSlotId}
                 noteDraft={noteDraft}
                 hint={hint}
@@ -259,30 +269,21 @@ export default function ShiftPlannerNotebook({
                 eotdState={eotdState}
                 canSupervise={canSupervise}
                 standing={board?.standing ?? 'clear'}
-                calendarView={calendarView}
-                onCalendarView={setCalendarView}
                 onNote={setNoteDraft}
                 onSubmitNote={() => void submitNote()}
                 noteBusy={planner.busy}
-                onSelectDay={selectDay}
-                onSelectSlot={(slotId) => {
-                  setSelectedSlotId(slotId)
-                  setDialog({ type: 'detail', slotId })
-                }}
+                onSelectSlot={openSlot}
                 onHuddle={() => openReport('huddle')}
                 onEotd={() => openReport('eotd')}
                 onOffer={offerSelected}
                 onSwap={() => setDialog({ type: 'swap' })}
                 onUnavailable={() => setDialog({ type: 'unavailability' })}
                 onManage={() => setDialog({ type: 'manage' })}
-                onPrevious={() => stepCalendar(-1)}
-                onNext={() => stepCalendar(1)}
-                onToday={() => {
-                  planner.showToday()
-                  setSelected(new Date())
-                }}
               />
             ) : null}
+            {tab === 'calendar' && hasCalendar && <WorkCalendarPage {...navigation} board={board} canSupervise={canSupervise}
+              onAvailability={() => setDialog({ type: 'unavailability' })} onSelectSlot={openSlot}
+              onReload={() => { void planner.reload(); onRosterWrite?.() }} />}
             {tab === 'myShifts' && !hideMyShifts ? (
               <MyShiftsPage
                 board={board}
@@ -295,8 +296,8 @@ export default function ShiftPlannerNotebook({
                 board={board}
                 busy={planner.busy}
                 canSupervise={canSupervise}
-                onRespond={(notice, accept) => void planner.run(() => respondNotice(notice.id, accept))}
-                onCancelSwap={(swapId) => void planner.run(() => respondSwap(swapId, false))}
+                onRespond={(notice, accept) => void runAndRefreshWallet(() => respondNotice(notice.id, accept))}
+                onCancelSwap={(swapId) => void runAndRefreshWallet(() => respondSwap(swapId, false))}
                 onDesignation={() => setDialog({ type: 'designation' })}
                 onSecondment={() => setDialog({ type: 'secondment' })}
               />
@@ -306,62 +307,24 @@ export default function ShiftPlannerNotebook({
               <PlannerDialogs
                 key={`${dialog.type}-${'slotId' in dialog ? dialog.slotId : ''}`}
                 dialog={dialog}
+                selected={selected}
                 board={board}
                 busy={planner.busy}
                 canSupervise={canSupervise}
                 canTake={allowTake}
                 onClose={() => setDialog(null)}
-                run={planner.run}
+                run={runAndRefreshWallet}
               />
             ) : null}
           </div>
         </div>
-        <PlannerTabList
-          active={tab}
-          offerCount={board?.notices.length ?? 0}
-          onSelect={setTab}
-          hiddenKeys={hideMyShifts ? ['myShifts'] : []}
-        />
       </div>
     </section>
   )
 }
 
-function calendarCells(view: CalendarView, selected: Date, visibleMonth: Date) {
-  switch (view) {
-    case 'week':
-      return weekRow(selected)
-    case 'month':
-      return monthGrid(visibleMonth.getFullYear(), visibleMonth.getMonth())
-    case 'day':
-      return [{ date: selected, inMonth: true, key: dayKey(selected) }]
-    default: {
-      const unhandled: never = view
-      return unhandled
-    }
-  }
-}
-
-function viewStepLabel(view: CalendarView): string {
-  switch (view) {
-    case 'week':
-      return 'week'
-    case 'month':
-      return 'month'
-    case 'day':
-      return 'day'
-    default: {
-      const unhandled: never = view
-      return unhandled
-    }
-  }
-}
-
-const CALENDAR_VIEWS: CalendarView[] = ['week', 'month', 'day']
-
 function PlannerPage({
   board,
-  visibleMonth,
   selected,
   selectedSlotId,
   noteDraft,
@@ -388,7 +351,6 @@ function PlannerPage({
   onToday
 }: {
   board: ShiftBoard | null
-  visibleMonth: Date
   selected: Date
   selectedSlotId: string | null
   noteDraft: string
@@ -414,20 +376,10 @@ function PlannerPage({
   onNext: () => void
   onToday: () => void
 }) {
-  const selectedKey = dayKey(selected)
-  const cells = calendarCells(calendarView, selected, visibleMonth)
-  const daySlots = (board?.slots ?? []).filter((slot) => slotTouchesDay(slot, selectedKey))
-  const dots = new Map<string, CoverageDot>()
-  for (const cell of cells) {
-    const statuses = (board?.slots ?? []).filter((slot) => slotTouchesDay(slot, cell.key)).map((slot) => slot.status)
-    dots.set(cell.key, coverageDot(statuses))
-  }
-  const heading = calendarView === 'month' ? monthHeading(visibleMonth) : monthHeading(selected)
-  const stepLabel = viewStepLabel(calendarView)
-  const selectedDot = dots.get(selectedKey) ?? null
+  const daySlots = (board?.slots ?? []).filter((slot) => touchesLocalDay(slot, selected))
 
   return (
-    <div role="tabpanel" aria-label="planner">
+    <div>
       <header className="flex items-center gap-4">
         <span className="flex h-16 w-16 items-center justify-center rounded-[18px] border border-white/30">
           <Calendar className="h-8 w-8" aria-hidden />
@@ -476,60 +428,7 @@ function PlannerPage({
         </button>
       </div>
       <p className="mt-2 text-[15px] text-white/45">each enter adds a line on the priorities tab.</p>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[32px] font-bold tracking-tight">{heading}</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-white/15 p-1 text-[15px] font-semibold">
-            {CALENDAR_VIEWS.map((view) => (
-              <button
-                key={view}
-                type="button"
-                aria-pressed={calendarView === view}
-                onClick={() => onCalendarView(view)}
-                className={`rounded-full px-4 py-1.5 ${calendarView === view ? 'bg-white/25 text-white' : 'text-white/60'}`}
-              >
-                {view}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1 rounded-full border border-white/15 px-1 py-1 text-[16px]">
-            <button type="button" aria-label={`previous ${stepLabel}`} onClick={onPrevious} className="rounded-full p-1.5"><ChevronLeft className="h-5 w-5" /></button>
-            <button type="button" onClick={onToday} className="px-2">today</button>
-            <button type="button" aria-label={`next ${stepLabel}`} onClick={onNext} className="rounded-full p-1.5"><ChevronRight className="h-5 w-5" /></button>
-          </div>
-        </div>
-      </div>
-      {calendarView === 'day' ? (
-        <div className="mt-6">
-          <p className="text-[15px] font-semibold uppercase tracking-[0.18em] text-white/50">{selected.toLocaleDateString(undefined, { weekday: 'long' }).toLowerCase()}</p>
-          <p className="mt-1 text-[72px] font-bold leading-none tracking-tight">{selected.getDate()}</p>
-          <CoverageDotMark dot={selectedDot} className="mt-3 h-3 w-3" />
-        </div>
-      ) : (
-        <>
-          <div className="mt-5 grid grid-cols-7 text-center text-[13px] font-semibold uppercase tracking-[0.16em] text-white/50">
-            {WEEKDAYS.map((day) => <div key={day}>{day}</div>)}
-          </div>
-          <div className={`mt-2 grid grid-cols-7 text-center ${calendarView === 'week' ? 'gap-x-1' : 'gap-y-1'}`}>
-            {cells.map((cell) => {
-              const dot = dots.get(cell.key) ?? null
-              const isSelected = cell.key === selectedKey
-              return (
-                <button
-                  key={cell.key}
-                  type="button"
-                  onClick={() => onSelectDay(cell.date)}
-                  className={`mx-auto flex w-full flex-col items-center justify-center rounded-2xl font-semibold ${calendarView === 'week' ? 'h-[84px] text-[26px]' : 'h-14 text-[18px]'} ${cell.inMonth ? 'text-white' : 'text-white/30'}`}
-                  style={isSelected ? { boxShadow: 'inset 0 0 0 2px #fff' } : undefined}
-                >
-                  {cell.date.getDate()}
-                  <CoverageDotMark dot={dot} className={calendarView === 'week' ? 'mt-1.5 h-2.5 w-2.5' : 'mt-1 h-2 w-2'} />
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
+      <PlannerDateNavigator {...{ selected, calendarView, onCalendarView, onSelectDay, onPrevious, onNext, onToday }} slots={board?.slots ?? []} />
       <div className="mt-8 flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-[26px] font-bold tracking-tight">
           <Clock className="h-6 w-6" aria-hidden /> shifts · {dayHeading(selected)}
@@ -563,11 +462,6 @@ function PlannerPage({
   )
 }
 
-function CoverageDotMark({ dot, className }: { dot: CoverageDot | null; className: string }) {
-  const dotFill = dot === 'open' ? SP_COLORS.red : dot === 'offered' ? SP_COLORS.yellow : dot === 'covered' ? SP_COLORS.green : 'transparent'
-  return <span className={`rounded-full ${className}`} style={{ backgroundColor: dotFill }} />
-}
-
 function MyShiftsPage({
   board,
   onSelectSlot,
@@ -582,7 +476,7 @@ function MyShiftsPage({
     .slice()
     .sort((left, right) => new Date(left.startsAt).getTime() - new Date(right.startsAt).getTime())
   return (
-    <div role="tabpanel" aria-label="my shifts">
+    <div>
       <h2 className="text-[40px] font-bold tracking-tight">my shifts</h2>
       <p className="mt-1.5 text-[17px] text-white/65">shifts you hold, including one you offered that nobody has taken.</p>
       {board?.standing === 'schedule_removed' ? (
@@ -626,7 +520,7 @@ function OffersPage({
   const notices = board?.notices ?? []
   const outgoing = (board?.swaps ?? []).filter((swap) => swap.proposerPersonId === board?.personId)
   return (
-    <div role="tabpanel" aria-label="offers">
+    <div>
       <h2 className="text-[40px] font-bold tracking-tight">offers</h2>
       <p className="mt-1.5 text-[17px] text-white/65">shifts offered up, swaps, designations, and secondments.</p>
       {canSupervise ? (
@@ -642,8 +536,8 @@ function OffersPage({
             <h3 className="text-sm font-semibold">{notice.title}</h3>
             {notice.body ? <p className="text-xs text-white/60">{notice.body}</p> : null}
             <div className="mt-2 flex gap-2">
-              <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs" onClick={() => onRespond(notice, true)}>{notice.kind === 'shift_available' ? 'take' : 'accept'}</button>
-              <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/60" onClick={() => onRespond(notice, false)}>decline</button>
+              {notice.kind !== 'shift_changed' && <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs" onClick={() => onRespond(notice, true)}>{notice.kind === 'shift_available' ? 'take' : 'accept'}</button>}
+              <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/60" onClick={() => onRespond(notice, false)}>{notice.kind === 'shift_changed' ? 'dismiss' : 'decline'}</button>
             </div>
           </article>
         ))}
@@ -664,7 +558,7 @@ function PrioritiesPage({ board, selectedKey }: { board: ShiftBoard | null; sele
   const days = new Set<string>([selectedKey, ...notes.map((note) => note.onDate), ...reports.map((report) => dayKeyFromIso(report.startsAt))])
   const ordered = Array.from(days).filter((day) => day <= selectedKey).sort((left, right) => right.localeCompare(left))
   return (
-    <div role="tabpanel" aria-label="priorities">
+    <div>
       <h2 className="text-[40px] font-bold tracking-tight">priorities</h2>
       <p className="mt-1.5 text-[17px] text-white/65">priority lines, huddle reports, and eotds through {selectedKey}.</p>
       <div className="mt-4 flex flex-col gap-4">

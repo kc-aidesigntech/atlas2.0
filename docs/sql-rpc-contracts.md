@@ -47,7 +47,11 @@ Full descriptions, the permission table, and the `fn_wallet_overview` JavaScript
 | `atlas.fn_enroll_in_cohort` | `cohort_id`, `target_person_id` | Inserts `ips_cohort_enrollments` row; trigger moves active `t1` to `t2` | `authenticated`; system admin or `supervision.give` |
 | `atlas.fn_create_sponsorship` | `sponsor_person_id`, `sponsored_person_id` | Inserts active `sponsorships` row (existing active pair returned) | `authenticated`; `sponsorship.give` as the sponsor, or system admin / `supervision.give` for any sponsor |
 | `atlas.fn_issue_competency_card` | `target_person_id`, `card_id`, `assessment_id?` | Upserts `people_competency_cards` row | `authenticated`; system admin or `supervision.give` |
-| `atlas.fn_upsert_lead` | `payload jsonb` | Inserts or updates one `leads` row, including coverage, insurance number, and single case agreement (SCA) status | `authenticated`; system admin or `leads.engage` |
+| `atlas.fn_upsert_lead` | `payload jsonb` | Inserts or updates one `leads` row, including coverage, insurance number, and single case agreement (SCA) status. Stage `referred` is rejected. | `authenticated`; system admin or `leads.engage` |
+| `atlas.fn_intake_lead` | `payload jsonb` | Inserts one unowned lead from a referral. A repeated `intake_record_id` returns the existing lead. | `anon`, `authenticated`; cannot set an owner |
+| `atlas.fn_claim_lead` | `lead_id uuid` | Sets the caller as owner of an unowned lead | `authenticated`; system admin or `leads.engage` |
+| `atlas.fn_admit_lead` | `lead_id uuid` | After coverage and the SCA are ready, creates the enrollee, links the lead, and assigns the owner when that owner can hold an enrollee | `authenticated`; lead owner or system admin, with `leads.engage` |
+| `atlas.fn_disable_pilot_roster` | none | Sets every `people.is_pilot` row inactive and closes those enrollments and assignments | `authenticated`; `fn_is_system_admin()` |
 | `atlas.fn_wallet_overview` | none | none (read-only) | `authenticated`; caller's own rows only |
 | `atlas.fn_update_partner_station` | `target_station_id`, `payload jsonb` (`station_name`, `capacity_total`, `capacity_available`) | Updates the keys present on one `partner_stations` row; returns the row as JSON | `authenticated`; system admin or `partner_profile.write` |
 | `atlas.fn_set_route_plan_stop_status` | `target_stop_id`, `next_status` (`planned` / `active` / `completed` / `blocked`) | Sets `route_plan_stops.status`; returns the row as JSON | `authenticated`; system admin or `partner_milestones.write` |
@@ -56,7 +60,9 @@ My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_t
 
 ## Shift planner
 
-The notebook under My Wallet reads `atlas.fn_shift_planner_load` and writes through the calls below (`20261205090000_shift_planner.sql`). End of the day (EOTD) is the report filed near the end of a shift. Respite slots require `respite_shifts.take`. Warm-line slots require `warmline_agent.access`. Publishing the open board and logging attendance require `supervision.give`. A person taken off the open schedule (`schedule_removed`) may still publish a stay they source for themselves.
+The notebook under My Wallet reads `atlas.fn_calendar_planner_load`, which extends `atlas.fn_shift_planner_load` with the viewer's blocked time and visible assignment conflicts. End of the day (EOTD) is the report filed near the end of a shift. Respite slots require `respite_shifts.take`. Warm-line slots require `warmline_agent.access`. Publishing the open board and logging attendance require `supervision.give`. A person taken off the open schedule (`schedule_removed`) may still publish a stay they source for themselves.
+
+On the Calendar tab, `atlas.fn_calendar_week_open`, `atlas.fn_calendar_week_edit`, and `atlas.fn_calendar_week_publish` operate on a scheduler's private, versioned draft. Only publication changes staff shifts and sends `shift_changed` notices. `atlas.fn_calendar_save_availability` saves a viewer's set and local recurrence rules; `atlas.fn_calendar_busy` returns intervals without set names. See [personal calendar contracts](./it/calendar-subscriptions.md#endpoint-and-deployment) for snapshots, feed access, and link management.
 
 | RPC | Inputs | Side Effects | Permissions |
 | --- | --- | --- | --- |
@@ -64,6 +70,8 @@ The notebook under My Wallet reads `atlas.fn_shift_planner_load` and writes thro
 | `atlas.fn_shift_eligible_staff` | `slot_kind` (`respite`, `warmline`, or `travel`) | none (read-only) | `authenticated`; `supervision.give` |
 | `atlas.fn_shift_publish` | slot id or null, kind, label, start, end, note, assignee, sourced-by | Inserts a slot, or edits an open one. An open insert notifies eligible staff. | `authenticated`; `supervision.give`, or `schedule_removed` sourcing a stay for themselves |
 | `atlas.fn_shift_take` | `target_slot_id` | Covers an open or offered slot. The previous assignee is off the hook. | `authenticated`; the kind permission, not unavailable, and not the person already on the hook |
+| `atlas.fn_respite_self_schedule` | `slot_label`, `slot_starts`, `slot_ends`, `slot_note` | Creates a covered respite slot for the caller. | `authenticated`; may hold an unsourced respite shift |
+| `atlas.fn_respite_finish_or_release` | `target_slot_id`, `complete_shift` | True records completion and keeps the holder; false opens the slot, clears the holder, and notifies eligible staff. Both close pending offers and swaps. | `authenticated`; `respite_shifts.take` and current holder of the active respite slot |
 | `atlas.fn_shift_offer` | `target_slot_id` | Marks the caller's covered slot offered and notifies everyone else who can take it. The caller stays assigned. | `authenticated`; assignee of a covered slot |
 | `atlas.fn_shift_reclaim` | `target_slot_id` | Puts an offered slot back to covered and marks its availability notices read. | `authenticated`; the assignee who offered it |
 | `atlas.fn_shift_swap_propose` | `target_slot_id`, `counter_slot_id` | Inserts a proposed swap and a notice for the other assignee | `authenticated`; assignee of a covered slot |

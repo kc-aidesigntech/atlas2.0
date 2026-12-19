@@ -177,13 +177,13 @@ export async function loadWalletOverview(): Promise<WalletOverview | null> {
 export interface WalletPickupCounts {
   /** Leads with no owner whose stage is not `closed`; null when the count was not asked for or the read failed. */
   availableLeadCount: number | null
-  /** Cancelled respite shifts whose end time has not passed; null when the count was not asked for or the read failed. */
+  /** Unassigned respite slots whose end has not passed; null when not requested or unreadable. */
   openRespiteShiftCount: number | null
 }
 
 /**
  * Counts rows with two head requests, one per flag that is true. Row-Level
- * Security (RLS) on `atlas.leads` and `atlas.respite_shifts` decides which
+ * Security (RLS) on `atlas.leads` and `atlas.shift_slots` decides which
  * rows the caller's count includes.
  */
 export async function loadWalletPickupCounts(input: { leads: boolean; respiteShifts: boolean }): Promise<WalletPickupCounts> {
@@ -204,8 +204,10 @@ export async function loadWalletPickupCounts(input: { leads: boolean; respiteShi
       : null,
     input.respiteShifts
       ? readCount(
-          'respite_shifts',
-          atlas.from('respite_shifts').select('id', { count: 'exact', head: true }).eq('status', 'cancelled').gt('ends_at', new Date().toISOString())
+          'shift_slots',
+          atlas.from('shift_slots').select('id', { count: 'exact', head: true })
+            .eq('kind', 'respite').eq('status', 'open').is('completed_at', null).is('cancelled_at', null)
+            .gt('ends_at', new Date().toISOString())
         )
       : null
   ])

@@ -22,6 +22,9 @@ Words used on this page: a **tier holder** is a person with an active `atlas.peo
 | `20261116091000_wallet_task_checks_reason_required.sql` | Replaces the `wallet_task_checks_reopen_reason_check` constraint so a reopened check with a null reason is rejected. |
 | `20261124060000_form_schedules.sql` | `atlas.form_schedules`: the repeat rule of each form the My Wallet task pad schedules; read by every signed-in user, updated by a system administrator; four rows seeded, each weekly on Monday. |
 | `20261218130000_card_aging_thresholds.sql` | `atlas.card_aging_thresholds`: event counts that move wallet cards `nav-001`, `nav-002`, and `nav-003` from new to used to tattered; read by every signed-in user, updated by a system administrator; seeded at 3 and 10. |
+| `20261218120000_lead_coverage_sca.sql` | `atlas.leads` gains `coverage_name`, `insurance_number`, and `sca_status`. A covered plan other than uninsured sets `sca_status` to `needed`. |
+| `20261218190000_lead_monitor.sql` | A referral opens an unowned lead through `fn_intake_lead`. `fn_claim_lead` sets the owner. `fn_admit_lead` creates the enrollee after coverage and the single case agreement (SCA) are ready. Open intake events with no matching lead are backfilled. |
+| `20261218200000_pilot_roster.sql` | `atlas.people.is_pilot`. Seeds one mock person at each tier and the three traditional enrollees, all marked pilot. `fn_disable_pilot_roster` sets those people inactive and closes their enrollments and assignments. Enrollee roster readers keep only people whose `status` is `active`. |
 
 ### `ends_on` rule
 
@@ -50,6 +53,10 @@ Ladder order is `t1 < t2 < t2b < t3 < t3a < t4 < t4plus` (`atlas.fn_tier_rank`, 
 ### Tier standing: `atlas.people_tiers`
 
 One row per person: `tier_key`, `tier_status` (`active` | `alum`), `entered_at`, `left_at`, `is_lucid_employee`. Any signed-in user reads the table. Tier managers may update `is_lucid_employee` directly; every other write goes through the Remote Procedure Calls (RPCs) below.
+
+### Pilot roster
+
+`20261218200000_pilot_roster.sql` marks mock people with `atlas.people.is_pilot`. The staff rows are Pilot Candidate (`t1`), Pilot Apprentice (`t2`), Pilot Peer Resident (`t2b`), Pilot Travel Peer (`t3`), Pilot Peer Navigator (`t3a`), Pilot Supervisor (`t4`), and Pilot Coordinator (`t4plus`). The three traditional enrollees are Sandra Morrison, Marcus Thompson, and Elena Rodriguez, assigned to Pilot Peer Navigator and supervised by Pilot Supervisor. These rows are not Authentication (Auth) logins. `fn_disable_pilot_roster()` sets every pilot person `inactive`. `v_people_directory`, the access matrix people read, and the enrollee roster readers keep only `status = 'active'`.
 
 ### Designations: `atlas.tier_designations`
 
@@ -131,15 +138,15 @@ Every table has RLS enabled with the same pattern: the person named on the row r
 | `ips_cohort_enrollments` | `cohort_id`, `person_id`, `enrolled_at`, `enrolled_by`, `status` (`enrolled` \| `completed` \| `withdrawn`); unique `(cohort_id, person_id)` | self, `supervision.give` | `supervision.give` |
 | `competency_cards` | catalog: `card_key`, `title`, `description`, `tier_min`. Seeded: `ips_core_complete`, `co_reflection`, `relational_practice` (t2); `hospitality`, `warmline_operator`, `group_facilitation` (t2b); `navigation_systems` (t3a); `supervision_practice` (t4) | any signed-in user | `supervision.give` |
 | `people_competency_cards` | `person_id`, `card_id`, `earned_at`, `issued_by_person_id`, `assessment_id` → `navigator_competency_assessments`, `note`; unique `(person_id, card_id)` | self, `competency_cards.view`, `supervision.give` | `supervision.give` |
-| `respite_shifts` | `person_id`, `site`, `starts_at`, `ends_at`, `status` (`scheduled` \| `completed` \| `cancelled`) | self, `respite_shifts.take`, `supervision.give` | `respite_shifts.take` on own rows; `supervision.give` on any |
+| `respite_shifts` (compatibility view of `shift_slots`) | `person_id`, `site`, `starts_at`, `ends_at`, legacy `status` (`scheduled` \| `completed` \| `cancelled`) | uses the underlying respite slot policies | read-only |
 | `secondments` | `person_id`, `host_organization`, `partner_id`, `starts_on`, `ends_on`, `status` (`planned` \| `active` \| `completed` \| `cancelled`) | self, `secondment_schedule.view`, `supervision.give` | `supervision.give` |
 | `secondment_schedule` | `secondment_id`, `day_of_week` (0 Sunday – 6 Saturday), `starts_time`, `ends_time`, `location` | seconded person, `secondment_schedule.view`, `supervision.give` | `supervision.give` |
-| `leads` | `person_id` (nullable), `display_name`, `phone`, `email`, `source`, `stage` (`new` \| `contacted` \| `engaged` \| `referred` \| `closed`), `owner_person_id`, `notes`, `last_contact_at` | the lead's own person, the owner, `leads.engage` | `leads.engage` |
+| `leads` | `person_id` (nullable), `display_name`, `phone`, `email`, `source`, `stage` (`new` \| `contacted` \| `engaged` \| `referred` \| `closed`), `owner_person_id`, `notes`, `last_contact_at`, `coverage_name`, `insurance_number`, `sca_status` (`needed` \| `cleared` \| null), `intake_record_id` | the lead's own person, the owner, `leads.engage` | `leads.engage` |
 | `wallet_task_checks` | `person_id` (default `fn_current_person_id()`), `task_key`, `task` (jsonb), `done_at`, `reopened_at`, `reopen_reason` (both set or both null). One open row per `(person_id, task_key)` (partial unique index). | the person on the row, with `wallet.access`. No `supervision.give` read and no `fn_is_system_admin()` policy. | the person on the row, with `wallet.access`: insert `task_key` and `task`; update `reopened_at` and `reopen_reason` on an open row; delete an open row whose `done_at` is under 24 hours old |
 | `form_schedules` | `form_key` (primary key: `ipscc_encounter`, `self_reflection`, `create_session`, `supervisor_weekly_review`), `label`, `is_active`, `frequency` (`hourly` \| `daily` \| `weekly` \| `monthly`), `interval_count` (1 – 99), `weekdays` (0 Sunday – 6 Saturday), `monthly_mode` (`day_of_month` \| `nth_weekday`), `month_days` (1 – 31), `nth_week` (1 – 4, -1 last), `nth_weekday`, `anchor_date`, `updated_at`, `updated_by_person_id` (both written by a trigger). A weekly row holds at least one weekday; a monthly row holds its mode and that mode's days. | any signed-in user | `fn_is_system_admin()`: update of the nine rule columns from `is_active` through `anchor_date`. No insert or delete for `authenticated`. |
 | `card_aging_thresholds` | `card_number` (`nav-001` \| `nav-002` \| `nav-003`), `label`, `used_after` (≥ 1), `tattered_after` (greater than `used_after`), `updated_at`, `updated_by_person_id` (both written by a trigger). Seeded at 3 and 10. | any signed-in user | `fn_is_system_admin()`: update of `used_after` and `tattered_after`. No insert or delete for `authenticated`. |
 
-`public_referral_intake_events.referrer_person_id` (nullable, → `atlas.people`) records who made the referral so it counts toward that person's sponsorship record.
+`public_referral_intake_events.referrer_person_id` (nullable, → `atlas.people`) records who made the referral so it counts toward that person's sponsorship record. A partner or public referral still writes that intake event, and `fn_intake_lead` also opens an unowned `leads` row from the same submission. Pickup claims the lead. Admission creates the enrollee.
 
 ### T1 → T2 cohort trigger
 
@@ -155,7 +162,7 @@ From `shared/tiers.ts`: the **badge** is earned by an active tier at or above `t
 
 ## RPCs
 
-All are `security definer`, resolve the caller through `atlas.fn_current_person_id()`, and are granted to `authenticated`.
+All are `security definer`. Most resolve the caller through `atlas.fn_current_person_id()` and are granted to `authenticated`. `fn_intake_lead` is also granted to `anon` and cannot set an owner.
 
 | RPC | Caller | Does |
 |-----|--------|------|
@@ -168,7 +175,11 @@ All are `security definer`, resolve the caller through `atlas.fn_current_person_
 | `fn_enroll_in_cohort(cohort_id, target_person_id)` | system admin or `supervision.give` | Inserts the enrollment (returns the existing id when the pair exists); the trigger then advances an active `t1` to `t2`. |
 | `fn_create_sponsorship(sponsor_person_id, sponsored_person_id)` | `sponsorship.give` naming self as sponsor; system admin or `supervision.give` naming anyone | Inserts an active sponsorship; returns the existing active row's id when there is one. |
 | `fn_issue_competency_card(target_person_id, card_id, assessment_id default null)` | system admin or `supervision.give` | Inserts the `people_competency_cards` row; on an existing pair keeps `earned_at` and refreshes `issued_by_person_id` and `assessment_id`. `assessment_id` must be an assessment of the target. |
-| `fn_upsert_lead(payload jsonb)` | system admin or `leads.engage` | Inserts (owner defaults to caller; `display_name` required) or, when `id` is present, updates only the keys present in the payload. `coverage_name` other than `uninsured` sets `sca_status` to `needed` when it is empty. |
+| `fn_upsert_lead(payload jsonb)` | system admin or `leads.engage` | Inserts (owner defaults to caller; `display_name` required) or, when `id` is present, updates only the keys present in the payload. `coverage_name` other than `uninsured` sets `sca_status` to `needed` when it is empty. Stage `referred` is rejected; admission writes that stage. |
+| `fn_intake_lead(payload jsonb)` | anon or authenticated | Inserts one unowned lead (`display_name` required). A repeated `intake_record_id` returns the lead already opened from that referral. The caller cannot set an owner. |
+| `fn_claim_lead(lead_id uuid)` | system admin or `leads.engage` | Sets `owner_person_id` to the caller when the lead is unowned or already owned by the caller. Referred and closed leads are refused. |
+| `fn_admit_lead(lead_id uuid)` | lead owner, or system admin | Refuses unless coverage is recorded, an insurance number is present unless the plan is uninsured, and the SCA is cleared unless the plan is uninsured. Creates or reuses the person, enrollee, and active enrollment, sets `person_id` and `stage = 'referred'`, and assigns the enrollment to the owner when the owner's active tier is `t3a`, `t4`, or `t4plus`. A `t2b` owner leaves the enrollment unassigned. |
+| `fn_disable_pilot_roster()` | system admin | Sets every `people.is_pilot` row to `inactive`, cancels those enrollees' active enrollments, ends their open navigator and supervisor assignments, closes open role assignments with `ends_on = current_date - 1`, and marks active pilot tiers alum. Returns the number of people newly set inactive. |
 | `fn_wallet_overview()` | any signed-in | One JSON document for the caller's own rows; no permission key beyond being signed in. |
 | `fn_update_partner_station(target_station_id, payload jsonb)` | system admin or `partner_profile.write` | Updates `station_name`, `capacity_total`, `capacity_available` on one `partner_stations` row from the payload keys present (empty name or negative capacity raises); returns the row as JSON. |
 | `fn_set_route_plan_stop_status(target_stop_id, next_status)` | system admin or `partner_milestones.write` | Sets `route_plan_stops.status` to `planned`, `active`, `completed`, or `blocked`; returns the row as JSON. |
@@ -235,10 +246,11 @@ Tasks (`buildWalletTasks` in `singlepane/domain/walletTaskBuilder.ts`). Each for
 | self-reflection | `enrollee_profile.write` or `supervision.receive` | no saved self-reflection since the latest `self_reflection` occurrence began | none |
 | supervisor C.R.E.A.T.E. session | `supervision.receive` without `supervision.give` | no closed session naming the viewer since the latest `create_session` occurrence began | supervision |
 | weekly review of one navigator; C.R.E.A.T.E. session with one navigator | `supervision.give`, one each per navigator the viewer has claimed | no saved review by the viewer for that navigator since the latest `supervisor_weekly_review` occurrence began; no closed session by the viewer for that navigator since the latest `create_session` occurrence began | supervision |
-| pick up leads | `leads.engage` | `atlas.leads` rows the caller can read with no owner and `stage` not `closed` (count > 0) | leads |
-| pick up respite shift | `respite_shifts.take` | `atlas.respite_shifts` rows the caller can read with `status = 'cancelled'` and `ends_at` in the future (count > 0) | none |
+| pick up leads | `leads.engage` | `atlas.leads` rows the caller can read with no owner and `stage` not `closed` (count > 0). A press opens the leads screen. | leads |
+| follow one owned lead | `leads.engage`, one per lead the viewer owns whose stage is not `closed` or `referred` | coverage is missing, a covered plan still needs an SCA, or the agreement is cleared and the lead is ready to admit | leads |
+| pick up respite shift | `respite_shifts.take` | Unassigned, uncompleted `respite` slots the caller can read with `status = 'open'` and `ends_at` in the future (count > 0) | none |
 
-A press on a weekly review row opens `SupervisorProfileOverlay` on that navigator's review, and the overlay also prints the navigator assessment rollup. A press on a supervisor C.R.E.A.T.E. session row opens the session desk and the reflection review for that navigator. Saving the record removes the row.
+A press on a weekly review row opens `SupervisorProfileOverlay` on that navigator's review, and the overlay also prints the navigator assessment rollup. A press on a supervisor C.R.E.A.T.E. session row opens the session desk and the reflection review for that navigator. A press on a lead follow-up row opens that lead. Saving the record removes the row. After admission the lead leaves the pad. If the viewer is the assigned navigator, the Intentional Peer Support Core Competencies (IPSCC) and regulation-review tasks for that enrollee start from `atlas.form_schedules`.
 
 No task is written for the `sponsees` tab; it prints the viewer's sponsees (see **Sponsees** below), or `nothing on this tab` when there are none. The task kinds `contact_bridgeline` and `follow_up` exist in `walletTasks.ts` and are written only by the prototype fixtures.
 
@@ -269,7 +281,9 @@ Checks (`singlepane/domain/walletTaskChecks.ts`, `singlepane/hooks/useWalletTask
 - From the next day the check is listed in the completed dialog (`myWallet/CompletedTasksDialog.tsx`, opened by the history button at the pad's top right). Unchecking there requires a reason and updates the row's `reopened_at` and `reopen_reason`; the row is kept and no longer listed.
 - When the table cannot be read (local mode, or a database without the table) the checks are held in component state and the column prints `checked tasks are kept on this page only, until it reloads`.
 
-**Shift planner** (`singlepane/components/shiftPlanner/`, `20261205090000_shift_planner.sql`). The notebook renders under the two columns on My Wallet only. It is a separate motif from the legal pad. `atlas.respite_shifts` stays the self-scheduled list on the Respite shifts screen. The planner board is `atlas.shift_slots`: `open` (red, nobody holds it), `covered` (green, scheduled), or `offered` (yellow). Offering does not clear the assignee; they stay on the hook until someone else takes the slot.
+**Shift planner** (`singlepane/components/shiftPlanner/`). The notebook and the Respite shifts screen share `atlas.shift_slots`: `open` (nobody holds it), `covered` (scheduled), or `offered` (still held until someone takes it). Release clears the holder immediately. Completion records `completed_at` without removing the holder, notes, or reports; completed shifts remain in respite history but leave the active planner.
+
+`20261218210000_calendar_legacy_roster.sql` keeps each original respite row in the read-only `atlas.respite_shifts_legacy` archive with its `mapped_slot_id`. Matching site (ignoring case and outer spaces), start, end, holder, and state map to one slot; distinct notes are retained. The migration stops on ambiguous groups, conflicting holders, identifier collisions, or conflicting bookings and reports the affected identifiers. Review those records before retrying; run the migration in one transaction. Rehearse on a disposable pre-cutover database with `psql -f verification/calendar_legacy.sql`.
 
 Respite slots use `respite_shifts.take`. Warm-line slots use `warmline_agent.access`. Neither gate reads the `warmline_operator` designation. `supervision.give` publishes slots, logs callouts and no-call no-shows, and reads reports. A huddle flashes red 10 minutes after the shift starts. An end of the day (EOTD) report flashes red 30 minutes before the end and is due 10 minutes before the end. A coordinator (t4plus) does not get the my-shifts tab. The person who offered a shift can take it back while they are still the assignee. Both forms open only while now is inside a shift the viewer holds. `it_sucked` and `confused` set `supervision_flag`.
 
@@ -294,8 +308,8 @@ The wallet no longer prints these sections; each record is read where the table 
 
 | Screen id | Panel | Permission key(s) | Writes |
 |-----------|-------|-------------------|--------|
-| `leads` | `LeadsPanel` | `leads.engage` | `fn_upsert_lead` for every create and edit |
-| `respite shifts` | `RespiteShiftsPanel` | `respite_shifts.take` | direct table writes under RLS: insert a scheduled shift for self, claim a cancelled shift (`person_id` = self, `status` = `scheduled`), set own shift `cancelled` / `completed` |
+| `leads` | `LeadsPanel` | `leads.engage` | `fn_upsert_lead` for create and edit; `fn_claim_lead` to pick up an unowned lead; `fn_admit_lead` for refer for scheduling |
+| `respite shifts` | `RespiteShiftsPanel` | `respite_shifts.take` | `fn_respite_self_schedule` schedules the caller, `fn_shift_take` claims an open or offered slot, and `fn_respite_finish_or_release` completes or releases a slot the caller holds |
 | `secondment schedule` | `SecondmentSchedulePanel` | `secondment_schedule.view` | none (read-only) |
 | `partners` | `PartnersPanel` | `partner_profile.write` (station name and capacities), `partner_milestones.write` (stop status); no-access when neither | `fn_update_partner_station`; `fn_set_route_plan_stop_status`. Station list is `v_partner_station_directory`; stops are `route_plan_stops` for the station. **open organizations** jumps to the admin `system operations` screen (administrator experience only). |
 | `cohorts` | `CohortsPanel` | `supervision.give` | insert into `ips_cohorts` under RLS; `fn_enroll_in_cohort` (trigger advances `t1` → `t2`) |

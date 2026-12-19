@@ -128,11 +128,11 @@ export interface LeadUpsertInput {
   scaStatus?: 'needed' | 'cleared' | null
 }
 
-export type RespiteShiftStatus = 'scheduled' | 'completed' | 'cancelled'
+export type RespiteShiftStatus = 'open' | 'covered' | 'offered' | 'completed'
 
 export interface RespiteShiftRecord {
   id: string
-  personId: string
+  personId: string | null
   personName: string
   site: string
   startsAtIso: string
@@ -543,77 +543,77 @@ export async function upsertLead(input: LeadUpsertInput): Promise<string> {
   return text(data)
 }
 
+/** Calls `fn_claim_lead`; the signed-in person becomes the owner of an unowned lead. */
+export async function claimLead(leadId: string): Promise<void> {
+  const client = requireSupabase()
+  const { error } = await client.schema('atlas').rpc('fn_claim_lead', { lead_id: leadId })
+  throwOnError(error, 'Unable to pick up the lead.')
+}
+
+/** Calls `fn_admit_lead`; coverage and the agreement must already be ready. Returns the enrollee person id. */
+export async function admitLead(leadId: string): Promise<string> {
+  const client = requireSupabase()
+  const { data, error } = await client.schema('atlas').rpc('fn_admit_lead', { lead_id: leadId })
+  throwOnError(error, 'Unable to admit the lead.')
+  return text(data)
+}
+
 // ---------------------------------------------------------------------------
 // Respite shifts
 // ---------------------------------------------------------------------------
 
-/** Reads `atlas.respite_shifts` with person names, soonest start first. */
+/** Reads published respite slots, including completed shifts, most recent start first. */
 export async function listRespiteShifts(): Promise<TierFeatureList<RespiteShiftRecord>> {
   if (!hasSupabaseConfig || !supabase) return UNAVAILABLE
   const { data, error } = await (supabase as any)
     .schema('atlas')
-    .from('respite_shifts')
-    .select('id, person_id, site, starts_at, ends_at, status, note')
+    .from('shift_slots')
+    .select('id, assignee_person_id, label, starts_at, ends_at, status, completed_at, note')
+    .eq('kind', 'respite')
+    .is('cancelled_at', null)
     .order('starts_at', { ascending: false })
-  if (error) return unavailable('respite_shifts', error)
+  if (error) return unavailable('shift_slots', error)
   const rows = (data || []) as Row[]
-  const names = await loadPeopleNames(rows.map((row) => text(row.person_id)))
+  const names = await loadPeopleNames(rows.map((row) => nullableText(row.assignee_person_id)))
   return {
     source: 'table',
     rows: rows.map((row) => ({
       id: text(row.id),
-      personId: text(row.person_id),
-      personName: personName(names, text(row.person_id)),
-      site: text(row.site),
+      personId: nullableText(row.assignee_person_id),
+      personName: row.assignee_person_id ? personName(names, text(row.assignee_person_id)) : 'unassigned',
+      site: text(row.label),
       startsAtIso: text(row.starts_at),
       endsAtIso: text(row.ends_at),
-      status: oneOf<RespiteShiftStatus>(row.status, ['scheduled', 'completed', 'cancelled'], 'scheduled'),
+      status: row.completed_at ? 'completed' : oneOf<RespiteShiftStatus>(row.status, ['open', 'covered', 'offered'], 'covered'),
       note: nullableText(row.note)
     }))
   }
 }
 
-/** Inserts a scheduled `atlas.respite_shifts` row for `personId` and returns its id. */
+/** The database assigns the new covered slot to the signed-in person. */
 export async function createRespiteShift(input: {
-  personId: string
   site: string
   startsAtIso: string
   endsAtIso: string
   note?: string | null
 }): Promise<string> {
   const client = requireSupabase()
-  const { data, error } = await client
-    .schema('atlas')
-    .from('respite_shifts')
-    .insert({
-      person_id: input.personId,
-      site: input.site.trim(),
-      starts_at: input.startsAtIso,
-      ends_at: input.endsAtIso,
-      status: 'scheduled',
-      note: input.note || null
-    })
-    .select('id')
-    .single()
+  const { data, error } = await client.schema('atlas').rpc('fn_respite_self_schedule', {
+    slot_label: input.site,
+    slot_starts: input.startsAtIso,
+    slot_ends: input.endsAtIso,
+    slot_note: input.note || null
+  })
   throwOnError(error, 'Unable to create the respite shift.')
-  return text((data as Row | null)?.id)
+  return text(data)
 }
 
-/** Updates the shift's `person_id` to the claimant and resets `status` to `scheduled`. */
-export async function claimRespiteShift(shiftId: string, personId: string): Promise<void> {
+export async function finishOrReleaseRespiteShift(shiftId: string, action: 'complete' | 'release'): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client
-    .schema('atlas')
-    .from('respite_shifts')
-    .update({ person_id: personId, status: 'scheduled' })
-    .eq('id', shiftId)
-  throwOnError(error, 'Unable to claim the respite shift.')
-}
-
-/** Updates the shift's `status`; `cancelled` releases it, `completed` closes it. */
-export async function setRespiteShiftStatus(shiftId: string, status: RespiteShiftStatus): Promise<void> {
-  const client = requireSupabase()
-  const { error } = await client.schema('atlas').from('respite_shifts').update({ status }).eq('id', shiftId)
+  const { error } = await client.schema('atlas').rpc('fn_respite_finish_or_release', {
+    target_slot_id: shiftId,
+    complete_shift: action === 'complete'
+  })
   throwOnError(error, 'Unable to update the respite shift.')
 }
 

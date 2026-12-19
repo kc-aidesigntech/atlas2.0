@@ -20,30 +20,49 @@ export function useShiftPlanner() {
   const [phase, setPhase] = React.useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-
-  React.useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000)
-    return () => window.clearInterval(id)
-  }, [])
+  const generation = React.useRef(0)
+  const currentMonth = React.useRef(visibleMonth)
+  const writePending = React.useRef(false)
 
   const reload = React.useCallback(async () => {
-    const range = plannerRange(visibleMonth, new Date())
+    const request = ++generation.current
+    const range = plannerRange(currentMonth.current, new Date())
     try {
       const next = await loadShiftPlanner(range.startIso, range.endIso)
+      if (request !== generation.current) return
       setBoard(next)
       setPhase('ready')
       setError(null)
     } catch (caught) {
+      if (request !== generation.current) return
       setError(caught instanceof Error ? caught.message : 'the board did not load')
       setPhase((current) => (current === 'ready' ? 'ready' : 'unavailable'))
     }
-  }, [visibleMonth])
+  }, [])
 
   React.useEffect(() => {
+    currentMonth.current = visibleMonth
     void reload()
+    return () => { generation.current++ }
+  }, [reload, visibleMonth])
+
+  React.useEffect(() => {
+    const refreshVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      setNow(new Date())
+      if (!writePending.current) void reload()
+    }
+    const id = window.setInterval(refreshVisible, 60_000)
+    document.addEventListener('visibilitychange', refreshVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', refreshVisible)
+    }
   }, [reload])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    if (writePending.current) return false
+    writePending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -54,6 +73,7 @@ export function useShiftPlanner() {
       setError(caught instanceof Error ? caught.message : 'that did not save')
       return false
     } finally {
+      writePending.current = false
       setBusy(false)
     }
   }
@@ -83,6 +103,7 @@ export function useShiftPlanner() {
     phase,
     error,
     busy,
+    reload,
     run,
     showPreviousMonth,
     showNextMonth,

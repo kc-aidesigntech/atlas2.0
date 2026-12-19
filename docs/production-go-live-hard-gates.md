@@ -38,6 +38,8 @@ Pilot identities are for local/staging walkthroughs only.
 
 **Do not** run `pilot_setup.sql` teardown against production without an explicit ops change window and backup. Prefer Auth dashboard deletion of known pilot emails after verifying no production data depends on those person ids.
 
+The live roster also holds people marked `atlas.people.is_pilot`: one mock person at each tier (`Pilot Candidate` through `Pilot Coordinator`) and the three traditional enrollees (Sandra Morrison, Marcus Thompson, Elena Rodriguez). These rows are not Auth logins. At go-live a system administrator calls `atlas.fn_disable_pilot_roster()`. That sets every pilot person `inactive`, cancels their enrollments, and closes their assignments. Directory and enrollee roster readers keep only `status = 'active'`.
+
 ---
 
 ## 2. Migrations and RLS verify path

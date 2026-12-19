@@ -322,3 +322,10 @@ Before first live partner traffic, complete the engineering gates in:
 - `verification/prod_commission_verify.sql` — non-destructive production pre-flight (do **not** run `verification/pilot_setup.sql` on production)
 
 Pilot accounts (`@atlas.test`) are for staging only; see [../PILOT.md](../PILOT.md).
+
+## 13. Work scheduling calendar
+Apply the five calendar migrations in timestamp order (`20261218210000` through `20261218250000`) after the existing shift planner and reclaim migrations, then deploy `personal-calendar` and the web client. The final migration creates the default-off Google Calendar test setting. The respite cutover runs in a transaction: it preserves legacy rows in `atlas.respite_shifts_legacy` and exposes the published roster through the original read interface. Older clients that write directly to the respite table must reload the updated web app.
+
+If cutover reports conflicting legacy coverage, inspect the reported row identifiers and reconcile the ambiguous booking before retrying. Do not remove history to get past the check. A rejected week publication is also transactional: if a concurrent claim changed the week, reload the private draft and reconcile it with the published shifts.
+
+Use the [local database rehearsal](../verification/calendar-local.md) for migrations, [notebook checks](../verification/calendar-browser.md) for the application, and [calendar subscription setup](./it/calendar-subscriptions.md) for deployment, access failures, provider refreshes, and real-client testing.

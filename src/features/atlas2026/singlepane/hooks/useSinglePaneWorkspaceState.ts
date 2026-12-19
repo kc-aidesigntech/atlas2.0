@@ -360,5 +360,6 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     saveAccessMatrixPartnerPrimaryContacts, saveEnrolleeIntake,
     reloadZCodeDomainSurveyHistory, reloadAdminDeletableServiceCapacitySubmissions,
     applyScribeMenuVisibility,
+    refreshAssignmentParityViews,
   }
 }

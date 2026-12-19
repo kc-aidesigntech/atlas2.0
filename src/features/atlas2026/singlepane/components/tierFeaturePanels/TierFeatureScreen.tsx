@@ -23,6 +23,8 @@ interface TierFeatureScreenProps {
   onOpenAdminScreen?: () => void
   /** The lead the task pad opened. The leads panel shows that row. */
   focusLeadId?: string | null
+  /** Reloads assigned enrollees after a lead is admitted. */
+  onLeadAdmitted?: () => void
 }
 
 /**
@@ -30,10 +32,16 @@ interface TierFeatureScreenProps {
  * permission booleans it gates on; `hasPermission` already passes every key
  * for a system administrator.
  */
-export default function TierFeatureScreen({ screenId, hasPermission, onOpenAdminScreen, focusLeadId = null }: TierFeatureScreenProps) {
+export default function TierFeatureScreen({
+  screenId,
+  hasPermission,
+  onOpenAdminScreen,
+  focusLeadId = null,
+  onLeadAdmitted
+}: TierFeatureScreenProps) {
   switch (screenId) {
     case 'leads':
-      return <LeadsPanel canEngageLeads={hasPermission('leads.engage')} focusLeadId={focusLeadId} />
+      return <LeadsPanel canEngageLeads={hasPermission('leads.engage')} focusLeadId={focusLeadId} onLeadAdmitted={onLeadAdmitted} />
     case 'respite shifts':
       return <RespiteShiftsPanel canTakeShifts={hasPermission('respite_shifts.take')} />
     case 'secondment schedule':

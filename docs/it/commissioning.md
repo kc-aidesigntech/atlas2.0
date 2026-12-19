@@ -38,6 +38,7 @@ Optional integrations:
 - Pray Phone warm line: `VITE_ATLAS_PRAYPHONE_URL` — see [prayphone.md](./prayphone.md)
 - Maps: `VITE_GOOGLE_MAPS_API_KEY`
 - AlayaCare broker (no client secrets in `VITE_*`): see `env.template`
+- Personal shift calendars use the existing Supabase project address. After the five calendar migrations, deploy the `personal-calendar` Edge Function before rolling out the web client. **Admin controls → Settings** can then enable an isolated [live Google Calendar test](./calendar-subscriptions.md#test-in-google-calendar-from-admin-settings) without publishing any staff data.
 
 ## Procedure (summary)
 
@@ -48,7 +49,7 @@ Optional integrations:
 5. Configure Auth providers and identity bridge — [auth-and-identity.md](./auth-and-identity.md)
 6. For Target B: enable bootstrap flag, sign in, confirm shell loads without silent empty states
 7. Run verification: `verification/prod_commission_verify.sql` (production-like) or `verification/pilot_verify.sql` (pilot only)
-8. Before any real site: [production-go-live-hard-gates.md](../production-go-live-hard-gates.md)
+8. Before any real site: [production-go-live-hard-gates.md](../production-go-live-hard-gates.md). A system administrator then calls `atlas.fn_disable_pilot_roster()` so the mock tier positions and the three traditional pilot enrollees leave the active roster.
 
 ## Local app
 
@@ -68,6 +69,8 @@ npm run dev
 | Red permission banner | RLS deny (expected if identity/role missing) | `atlas.people` + role assignment |
 | Survey save fails | Missing survey migrations / RPC grants | Commissioning appendix migration list |
 | Inference / reflection fails | MCP down or bearer mismatch | [mcp-consumer.md](./mcp-consumer.md) |
+| Weekly publication reports that the roster changed | A claim, edit, or other publication changed a shift in the draft week | Reload the saved draft; review and restart a stale draft against the published roster. No partial week was published. |
+| Subscription fails or changes do not appear in a calendar app | Gateway configuration, an inactive link, a one-time import, or the provider's refresh interval | See [calendar refresh troubleshooting](./calendar-subscriptions.md#diagnosing-a-refresh). Never paste a private feed address into a support ticket. |
 | Profile photo save fails with `exceeded the quota` / `QuotaExceededError` on an `atlas2026.singlepane.*` key | Browser localStorage full from legacy data-URL avatar caches predating Storage-backed uploads | Current builds self-heal by pruning oversized `atlas2026.*` image caches and retrying; the localStorage copy is cache-only when Supabase is configured. Manual recovery: clear site data for the app origin. |
 | `permission denied for table navigator_ipscc_encounter_submissions (42501)` while a profile appears signed in | Requests running as `anon` (no persisted Supabase auth session — can be a side effect of full localStorage blocking the `sb-*-auth-token` write) | Clear site data and sign in again; confirm `authenticated` grants via `information_schema.role_table_grants` |
 

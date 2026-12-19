@@ -1,6 +1,6 @@
 /**
  * Shift planner Remote Procedure Calls (RPCs). Reads and writes go through
- * `atlas.fn_shift_*` so the hook rule and the notice fan-out stay in the database.
+ * the Atlas schema. The database checks each holder and sends coverage notices.
  */
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 import {
@@ -23,6 +23,7 @@ export interface ShiftSlot {
   offeredByPersonId: string | null
   sourcedByPersonId: string | null
   note: string | null
+  conflicts?: string[]
 }
 
 export interface UnavailabilityWindow {
@@ -30,6 +31,23 @@ export interface UnavailabilityWindow {
   startsAt: string
   endsAt: string
   note: string | null
+  projected?: boolean
+}
+
+export interface AvailabilityBlock {
+  local_date: string
+  start_minute: number
+  end_minute: number
+  all_day: boolean
+}
+
+export interface AvailabilitySet {
+  id: string | null
+  label: string
+  zone: string
+  weekly: boolean
+  until_date: string | null
+  blocks: AvailabilityBlock[]
 }
 
 export interface ShiftSwap {
@@ -47,7 +65,7 @@ export interface ShiftSwap {
   counterStartsAt: string
 }
 
-export type NoticeKind = 'shift_available' | 'shift_swap' | 'designation_offer' | 'secondment_offer'
+export type NoticeKind = 'shift_available' | 'shift_changed' | 'shift_swap' | 'designation_offer' | 'secondment_offer'
 
 export interface StaffNotice {
   id: string
@@ -135,7 +153,7 @@ function isStanding(value: unknown): value is ShiftStanding {
 }
 
 function isNoticeKind(value: unknown): value is NoticeKind {
-  return value === 'shift_available' || value === 'shift_swap' || value === 'designation_offer' || value === 'secondment_offer'
+  return value === 'shift_available' || value === 'shift_changed' || value === 'shift_swap' || value === 'designation_offer' || value === 'secondment_offer'
 }
 
 function isDayMark(value: unknown): value is DayMark {
@@ -168,17 +186,27 @@ function parseSlot(row: Record<string, unknown>): ShiftSlot | null {
 function parseBoard(data: unknown): ShiftBoard {
   const row = isRecord(data) ? data : {}
   const standing = isStanding(row.standing) ? row.standing : 'clear'
+  const conflicts = new Map<string, string[]>()
+  for (const entry of rows(row.assignment_conflicts)) {
+    if (typeof entry.slot_id !== 'string' || typeof entry.reason !== 'string') continue
+    const reasons = conflicts.get(entry.slot_id) ?? []
+    reasons.push(entry.reason)
+    conflicts.set(entry.slot_id, reasons)
+  }
   return {
     personId: text(row.person_id) || '',
     standing,
     slots: rows(row.slots).flatMap((entry) => {
       const slot = parseSlot(entry)
-      return slot ? [slot] : []
+      return slot ? [{ ...slot, conflicts: conflicts.get(slot.id) ?? [] }] : []
     }),
-    unavailability: rows(row.unavailability).flatMap((entry) => {
+    unavailability: [...rows(row.unavailability).flatMap((entry) => {
       if (typeof entry.id !== 'string' || typeof entry.starts_at !== 'string' || typeof entry.ends_at !== 'string') return []
       return [{ id: entry.id, startsAt: entry.starts_at, endsAt: entry.ends_at, note: text(entry.note) }]
-    }),
+    }), ...rows(row.busy_windows).flatMap((entry) => {
+      if (typeof entry.starts_at !== 'string' || typeof entry.ends_at !== 'string') return []
+      return [{ id: `busy:${entry.starts_at}/${entry.ends_at}`, startsAt: entry.starts_at, endsAt: entry.ends_at, note: null, projected: true }]
+    })],
     swaps: rows(row.swaps).flatMap((entry) => {
       if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || typeof entry.counter_slot_id !== 'string') return []
       return [{
@@ -264,8 +292,44 @@ async function callRpc(name: string, args: Record<string, unknown>): Promise<unk
 }
 
 export async function loadShiftPlanner(rangeStart: string, rangeEnd: string): Promise<ShiftBoard> {
-  const data = await callRpc('fn_shift_planner_load', { range_start: rangeStart, range_end: rangeEnd })
+  const data = await callRpc('fn_calendar_planner_load', { range_start: rangeStart, range_end: rangeEnd })
   return parseBoard(data)
+}
+
+export async function loadMyAvailability(): Promise<AvailabilitySet[]> {
+  const data = await callRpc('fn_calendar_my_availability', {})
+  if (!Array.isArray(data)) throw new Error('Your saved availability could not be read.')
+  return data.map((s: unknown) => {
+    if (!isRecord(s) || typeof s.id !== 'string' || typeof s.label !== 'string' || typeof s.zone !== 'string'
+      || typeof s.weekly !== 'boolean' || !Array.isArray(s.blocks) || !s.blocks.length) throw new Error('A saved availability set could not be read.')
+    return {
+      id: s.id, label: s.label, zone: s.zone, weekly: s.weekly, until_date: text(s.until_date),
+      blocks: s.blocks.map((b: unknown) => {
+        if (!isRecord(b) || typeof b.local_date !== 'string' || typeof b.start_minute !== 'number'
+          || typeof b.end_minute !== 'number' || typeof b.all_day !== 'boolean') throw new Error('A saved time block could not be read.')
+        return { local_date: b.local_date, start_minute: b.start_minute, end_minute: b.end_minute, all_day: b.all_day }
+      })
+    }
+  })
+}
+
+export async function saveAvailabilitySet(set: AvailabilitySet): Promise<string> {
+  return await callRpc('fn_calendar_save_availability', {
+    target_id: set.id, set_label: set.label, set_zone: set.zone, repeats_weekly: set.weekly,
+    until_date: set.until_date, blocks: set.blocks
+  }) as string
+}
+
+export function deleteAvailabilitySet(id: string): Promise<unknown> {
+  return callRpc('fn_calendar_delete_availability', { target_id: id })
+}
+
+export function updateOneOff(id: string, startsAt: string, endsAt: string, note: string): Promise<unknown> {
+  return callRpc('fn_calendar_update_one_off', { target_id: id, window_starts: startsAt, window_ends: endsAt, window_note: note })
+}
+
+export function blockHeldShifts(ids: string[]): Promise<unknown> {
+  return callRpc('fn_calendar_block_held_shifts', { slot_ids: ids })
 }
 
 export async function loadEligibleStaff(kind: ShiftKind | 'travel'): Promise<EligiblePerson[]> {

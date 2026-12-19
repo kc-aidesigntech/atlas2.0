@@ -15,6 +15,7 @@ export const PLANNER_PAGE = '#0c0c0c'
 
 export const PLANNER_TABS = [
   { key: 'planner', label: 'planner', color: SP_COLORS.green },
+  { key: 'calendar', label: 'calendar', color: SP_COLORS.purple },
   { key: 'myShifts', label: 'my shifts', color: SP_COLORS.blue },
   { key: 'offers', label: 'offers', color: SP_COLORS.yellow },
   { key: 'priorities', label: 'priorities', color: SP_COLORS.orange }
@@ -82,11 +83,13 @@ export function SpiralBinding() {
 }
 
 export function PlannerTabList({
+  bookId,
   active,
   offerCount,
   onSelect,
   hiddenKeys = []
 }: {
+  bookId: string
   active: PlannerTabKey
   offerCount: number
   onSelect: (key: PlannerTabKey) => void
@@ -95,7 +98,7 @@ export function PlannerTabList({
 }) {
   const tabs = PLANNER_TABS.filter((tab) => !hiddenKeys.includes(tab.key))
   return (
-    <div className="-ml-2 flex w-14 shrink-0 flex-col items-start pt-16" role="tablist" aria-label="planner sections">
+    <div className="order-last -ml-2 flex w-10 shrink-0 flex-col items-start pt-8 sm:w-14 sm:pt-16" role="tablist" aria-label="planner sections" aria-orientation="vertical">
       {tabs.map((tab, index) => {
         const selected = tab.key === active
         const ink = usesLightTextOnZCodeColor(tab.color) ? SP_COLORS.white : '#1b1b1b'
@@ -104,9 +107,21 @@ export function PlannerTabList({
             key={tab.key}
             type="button"
             role="tab"
+            id={`${bookId}-tab-${tab.key}`}
+            aria-controls={selected ? `${bookId}-page` : undefined}
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(tab.key)}
-            className={`relative rounded-r-[26px] border border-black/15 font-bold tracking-wide ${selected ? 'w-14 py-8 text-[18px]' : 'w-11 py-5 text-[16px]'}`}
+            onKeyDown={(event) => {
+              const next = event.key === 'ArrowDown' ? (index + 1) % tabs.length
+                : event.key === 'ArrowUp' ? (index + tabs.length - 1) % tabs.length
+                : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1
+              if (next < 0) return
+              event.preventDefault()
+              onSelect(tabs[next].key)
+              document.getElementById(`${bookId}-tab-${tabs[next].key}`)?.focus()
+            }}
+            className={`relative rounded-r-[26px] border border-black/15 font-bold tracking-wide ${selected ? 'w-10 py-5 text-base sm:w-14 sm:py-8 sm:text-[18px]' : 'w-8 py-4 text-sm sm:w-11 sm:py-5 sm:text-[16px]'}`}
             style={{
               backgroundColor: tab.color,
               color: ink,
@@ -177,13 +192,13 @@ export function ShiftRow({
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-center gap-4 rounded-2xl border bg-white/[0.03] py-4 pl-4 pr-4 text-left"
+      className="flex w-full flex-wrap items-center gap-2 rounded-2xl border bg-white/[0.03] p-3 text-left sm:flex-nowrap sm:gap-4 sm:p-4"
       style={{ borderColor: selected ? SP_COLORS.white : 'rgba(255,255,255,0.1)', borderLeftWidth: 8, borderLeftColor: color }}
     >
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border-2" style={{ borderColor: color, color }}>
+      <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 sm:flex" style={{ borderColor: color, color }}>
         <Icon className="h-6 w-6" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 basis-full break-words sm:flex-1">
         <span className="block text-[22px] font-semibold leading-tight">{label || kind}</span>
         <span className="mt-0.5 block text-[16px] text-white/65">{time}</span>
       </span>
@@ -213,7 +228,7 @@ export const plannerInputClass =
 
 export function PlannerField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block text-left text-xs text-white/70">
+    <label className="block min-w-0 text-left text-xs text-white/70">
       {label}
       <div className="mt-1">{children}</div>
     </label>
@@ -222,8 +237,8 @@ export function PlannerField({ label, children }: { label: string; children: Rea
 
 export function PlannerOverlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/75 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#141414] p-4 text-white">
+    <div className="absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/75 p-1 sm:p-4">
+      <div className="w-full min-w-0 max-w-md rounded-2xl border border-white/15 bg-[#141414] p-2 text-white sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold">{title}</h3>
           <button type="button" onClick={onClose} className="text-sm text-white/60">

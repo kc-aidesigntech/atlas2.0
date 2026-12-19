@@ -1,12 +1,12 @@
 import React from 'react'
 import { Field, RecordTable } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { takeShift } from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
 import {
-  claimRespiteShift,
   createRespiteShift,
+  finishOrReleaseRespiteShift,
   listRespiteShifts,
   resolveViewerPersonId,
-  setRespiteShiftStatus,
   type RespiteShiftRecord
 } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
 import {
@@ -27,12 +27,6 @@ interface RespiteShiftsPanelProps {
   canTakeShifts: boolean
 }
 
-/**
- * Respite shifts for `respite_shifts.take` holders. Lists every
- * `atlas.respite_shifts` row Row-Level Security (RLS) returns; the viewer
- * claims a cancelled shift onto their own person id, releases (cancels) or
- * completes their own shifts, and schedules a new shift for themself.
- */
 export default function RespiteShiftsPanel({ canTakeShifts }: RespiteShiftsPanelProps) {
   const shifts = useTierFeatureList(listRespiteShifts)
   const write = useTierFeatureWrite(shifts.reload)
@@ -63,7 +57,7 @@ export default function RespiteShiftsPanel({ canTakeShifts }: RespiteShiftsPanel
   function submitShift() {
     if (!viewerPersonId || !startsAtIso || !endsAtIso) return
     void write.run('create', async () => {
-      await createRespiteShift({ personId: viewerPersonId, site, startsAtIso, endsAtIso, note: note.trim() || null })
+      await createRespiteShift({ site, startsAtIso, endsAtIso, note: note.trim() || null })
       setSite('')
       setNote('')
       setIsComposerOpen(false)
@@ -120,8 +114,7 @@ export default function RespiteShiftsPanel({ canTakeShifts }: RespiteShiftsPanel
             renderRow={(row) => {
               const shift = row as RespiteShiftRecord
               const isMine = Boolean(viewerPersonId) && shift.personId === viewerPersonId
-              // A cancelled shift is open for anyone with the key; a scheduled one belongs to its holder.
-              const canClaim = Boolean(viewerPersonId) && !isMine && shift.status === 'cancelled'
+              const canClaim = Boolean(viewerPersonId) && !isMine && (shift.status === 'open' || shift.status === 'offered')
               return (
                 <div className="grid items-center gap-3 px-4 py-3 text-[13px] text-white" style={{ gridTemplateColumns: '1.3fr repeat(4, minmax(0, 1fr))' }}>
                   <div className="min-w-0">
@@ -138,16 +131,16 @@ export default function RespiteShiftsPanel({ canTakeShifts }: RespiteShiftsPanel
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canClaim ? (
-                      <TierFeatureActionButton onClick={() => void write.run(`claim:${shift.id}`, () => claimRespiteShift(shift.id, viewerPersonId as string))} disabled={isBusy} accent={SP_COLORS.deepGreen}>
+                      <TierFeatureActionButton onClick={() => void write.run(`claim:${shift.id}`, () => takeShift(shift.id))} disabled={isBusy} accent={SP_COLORS.deepGreen}>
                         {write.busyKey === `claim:${shift.id}` ? 'claiming…' : 'claim'}
                       </TierFeatureActionButton>
                     ) : null}
-                    {isMine && shift.status === 'scheduled' ? (
+                    {isMine && (shift.status === 'covered' || shift.status === 'offered') ? (
                       <>
-                        <TierFeatureActionButton onClick={() => void write.run(`complete:${shift.id}`, () => setRespiteShiftStatus(shift.id, 'completed'))} disabled={isBusy}>
+                        <TierFeatureActionButton onClick={() => void write.run(`complete:${shift.id}`, () => finishOrReleaseRespiteShift(shift.id, 'complete'))} disabled={isBusy}>
                           {write.busyKey === `complete:${shift.id}` ? 'saving…' : 'complete'}
                         </TierFeatureActionButton>
-                        <TierFeatureActionButton onClick={() => void write.run(`release:${shift.id}`, () => setRespiteShiftStatus(shift.id, 'cancelled'))} disabled={isBusy} accent={SP_COLORS.red}>
+                        <TierFeatureActionButton onClick={() => void write.run(`release:${shift.id}`, () => finishOrReleaseRespiteShift(shift.id, 'release'))} disabled={isBusy} accent={SP_COLORS.red}>
                           {write.busyKey === `release:${shift.id}` ? 'saving…' : 'release'}
                         </TierFeatureActionButton>
                       </>

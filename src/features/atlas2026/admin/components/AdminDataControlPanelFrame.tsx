@@ -7,6 +7,7 @@ import type { AdminPortalSection } from './adminDataControlPanelModel'
 
 interface AdminDataControlPanelFrameProps {
   accountSettings: AccountSettings
+  canManageSystemSettings: boolean
   activeSection: AdminPortalSection
   onSelectSection: (section: AdminPortalSection) => void
   onJumpToAssignments: () => void
@@ -19,6 +20,7 @@ interface AdminDataControlPanelFrameProps {
 
 export default function AdminDataControlPanelFrame({
   accountSettings,
+  canManageSystemSettings,
   activeSection,
   onSelectSection,
   onJumpToAssignments,
@@ -53,6 +55,7 @@ export default function AdminDataControlPanelFrame({
       <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         <AdminControlPanelSidebar
           accountSettings={accountSettings}
+          canManageSystemSettings={canManageSystemSettings}
           activeSection={activeSection}
           onSelectSection={onSelectSection}
           portalMessage={portalMessage}

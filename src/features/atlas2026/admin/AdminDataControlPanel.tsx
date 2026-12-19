@@ -10,6 +10,7 @@ import AdminOrganizationsSection from '@/features/atlas2026/admin/components/Adm
 import AdminRelationshipsSection from '@/features/atlas2026/admin/components/AdminRelationshipsSection'
 import AdminAssessmentsSection from '@/features/atlas2026/admin/components/AdminAssessmentsSection'
 import AdminPermissionsSection from '@/features/atlas2026/admin/components/AdminPermissionsSection'
+import AdminCalendarTestSettings from '@/features/atlas2026/admin/components/AdminCalendarTestSettings'
 import { useAdminPanelActions } from '@/features/atlas2026/admin/components/useAdminPanelActions'
 import type { CombinedEnrolleeRow } from '@/features/atlas2026/admin/components/types'
 import {
@@ -21,7 +22,7 @@ import {
   createDefaultFeaturePolicy, createPortalId, formatDateLabel, formatMetricLabel,
   isAdminMatrixSection, readAdminSessionValue, readPermissionInteraction, readPermissionRecordKind,
   readStoredAdminPortalSection, toAtlasRoles, writeAdminSessionValue,
-  type AdminDataControlPanelProps, type AdminMatrixSection, type AdminPortalSection,
+  type AdminDataControlPanelProps, type AdminMatrixSection,
 } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 import { Field, RecordTable, StatusPill, ZCodeParentFilterCircle } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import LiveAccessMatrixPanel, { type LiveAccessMatrixSection } from '@/features/atlas2026/singlepane/components/LiveAccessMatrixPanel'
@@ -61,6 +62,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     intakeFormsByEnrolleeId,
     selectedEnrollee,
     accountSettings,
+    canManageSystemSettings,
     enrollmentRequests,
     supervisorNavigatorCompetency,
     navigatorProgramState,
@@ -97,7 +99,8 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     onOverrideEnrolleeZCodes,
     onScribeMenuChanged,
   } = props
-  const [activeSection, setActiveSection] = useState<AdminPortalSection>(() => readStoredAdminPortalSection(readAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY)))
+  const [requestedSection, setActiveSection] = useState(() => readAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY))
+  const activeSection = readStoredAdminPortalSection(requestedSection, canManageSystemSettings)
   const [selectedEnrolleeId, setSelectedEnrolleeId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_ENROLLEE_KEY) || selectedEnrollee?.id || null)
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_PERSON_KEY))
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_ORGANIZATION_KEY))
@@ -149,8 +152,8 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     }
   }, [combinedOrganizations, selectedOrganizationId])
   useEffect(() => {
-    writeAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY, activeSection)
-  }, [activeSection])
+    writeAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY, requestedSection)
+  }, [requestedSection])
 
   useEffect(() => {
     writeAdminSessionValue(ADMIN_SELECTED_ENROLLEE_KEY, selectedEnrolleeId)
@@ -323,7 +326,8 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
 
   return (
     <>
-      <AdminDataControlPanelFrame accountSettings={accountSettings} activeSection={activeSection} onSelectSection={setActiveSection} onJumpToAssignments={() => setActiveSection('relationships')} portalMessage={portalMessage} registryError={registryError} isSavingRegistry={isSavingRegistry} overviewCards={overviewCards}>
+      <AdminDataControlPanelFrame accountSettings={accountSettings} canManageSystemSettings={canManageSystemSettings} activeSection={activeSection} onSelectSection={setActiveSection} onJumpToAssignments={() => setActiveSection('relationships')} portalMessage={portalMessage} registryError={registryError} isSavingRegistry={isSavingRegistry} overviewCards={overviewCards}>
+        {activeSection === 'settings' ? <AdminCalendarTestSettings /> : null}
         {activeSection === 'overview' ? (
           <AdminOverviewSection
             metrics={metrics}

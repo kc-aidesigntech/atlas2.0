@@ -26,7 +26,8 @@ import {
   isAdministratorExperience,
   isNavigatorExperience,
   isSupervisorTier,
-  isSystemAdmin
+  isSystemAdmin,
+  normalizeRoleKey
 } from '../domain/roles'
 
 const AdminDataControlPanel = React.lazy(() => import('../../admin/AdminDataControlPanel'))
@@ -209,7 +210,8 @@ export default function SinglePaneWorkspace() {
     deleteEnrolleeBurdenSurveyDraft,
     partnerStationSpecialties,
     reloadEnrolleeBurdenSurveyHistoryForEnrollment,
-    applyScribeMenuVisibility
+    applyScribeMenuVisibility,
+    refreshAssignmentParityViews
   } = useSinglePaneData()
   // Dropdown-only enrollee list: merge in optimistic self-assignment placeholders so a freshly
   // claimed enrollee shows in the navigator dropdown immediately. Kept separate from the
@@ -224,6 +226,10 @@ export default function SinglePaneWorkspace() {
     [pendingAssignmentEnrollees]
   )
   const { session, signOut, refreshIdentities, linkOAuthProvider } = useSupabaseAuth()
+  const canManageSystemSettings = Boolean(session && !remoteSession?.isActive && (
+    isSystemAdmin(normalizeRoleKey(session.user.app_metadata?.atlas_role)) ||
+    (viewerTier?.tierStatus === 'active' && isSystemAdmin(viewerTier.tierKey))
+  ))
   const showLiveAuthSecurity = hasSupabaseConfig && isSinglePaneSupabaseBootstrapEnabled && Boolean(session)
   const [linkedAuthProviders, setLinkedAuthProviders] = React.useState<string[] | null>(null)
   const [linkBusyProvider, setLinkBusyProvider] = React.useState<'google' | 'apple' | null>(null)
@@ -1056,6 +1062,9 @@ export default function SinglePaneWorkspace() {
                     hasPermission={hasPermission}
                     onOpenAdminScreen={isAdministratorUi ? () => setActiveMenu('system operations') : undefined}
                     focusLeadId={focusLeadId}
+                    onLeadAdmitted={() => {
+                      void refreshAssignmentParityViews()
+                    }}
                   />
                 ) : isPartnerStationView ? (
                   <div
@@ -1142,6 +1151,10 @@ export default function SinglePaneWorkspace() {
                     }}
                     onOpenLead={(leadId) => {
                       setFocusLeadId(leadId)
+                      setActiveMenu('leads')
+                    }}
+                    onOpenLeads={() => {
+                      setFocusLeadId(null)
                       setActiveMenu('leads')
                     }}
                   />
@@ -1241,6 +1254,8 @@ export default function SinglePaneWorkspace() {
                     {viewerCanAccessAdminRegistryCards ? (
                       <div className="w-full space-y-4">
                         <AdminDataControlPanel
+                          key={session?.user.id ?? 'offline'}
+                          canManageSystemSettings={canManageSystemSettings}
                           metrics={adminMetrics}
                           zCodeDomainSurveyHistorySummary={zCodeDomainSurveyHistorySummary}
                           isLoadingZCodeDomainSurveyHistorySummary={isLoadingZCodeDomainSurveyHistorySummary}

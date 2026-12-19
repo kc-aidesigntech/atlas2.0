@@ -15,7 +15,10 @@ import {
   eotdGlow,
   eotdIsDue,
   huddleGlow,
+  monthGrid,
+  plannerRange,
   standingAfterAttendance,
+  touchesLocalDay,
   weekRow
 } from '../src/features/atlas2026/singlepane/domain/shiftPlannerRules.ts'
 
@@ -89,5 +92,20 @@ assert.equal(week[0].date.getDay(), 0)
 assert.equal(week[0].key, dayKey(new Date(2026, 10, 29)))
 assert.equal(week[5].key, '2026-12-04')
 assert.equal(week.every((cell) => cell.inMonth), true)
+
+const overnight = {
+  startsAt: new Date(2027, 2, 13, 23).toISOString(),
+  endsAt: new Date(2027, 2, 15, 0).toISOString()
+}
+assert.equal(touchesLocalDay(overnight, new Date(2027, 2, 13)), true)
+assert.equal(touchesLocalDay(overnight, new Date(2027, 2, 14)), true)
+assert.equal(touchesLocalDay(overnight, new Date(2027, 2, 15)), false)
+for (const year of [2023, 2029]) {
+  const cells = monthGrid(year, 1)
+  const range = plannerRange(new Date(year, 1, 15), new Date(2026, 11, 18))
+  assert.ok(+new Date(range.startIso) <= +cells[0].date)
+  const last = cells[cells.length - 1].date
+  assert.ok(+new Date(range.endIso) >= +new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1))
+}
 
 console.log('shift planner rules ok')

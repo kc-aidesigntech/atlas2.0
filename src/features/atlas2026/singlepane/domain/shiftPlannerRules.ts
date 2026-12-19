@@ -152,9 +152,17 @@ export function rangesOverlap(leftStart: string, leftEnd: string, rightStart: st
   return new Date(leftStart).getTime() < new Date(rightEnd).getTime() && new Date(leftEnd).getTime() > new Date(rightStart).getTime()
 }
 
+export function touchesLocalDay(window: { startsAt: string; endsAt: string }, day: Date): boolean {
+  const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+  return Date.parse(window.startsAt) < +next && Date.parse(window.endsAt) > +midnight
+}
+
 export function plannerRange(visibleMonth: Date, now: Date): { startIso: string; endIso: string } {
-  const monthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1).getTime()
-  const monthEnd = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1).getTime()
+  const cells = monthGrid(visibleMonth.getFullYear(), visibleMonth.getMonth())
+  const monthStart = +cells[0].date
+  const last = cells[cells.length - 1].date
+  const monthEnd = +new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1)
   const start = new Date(Math.min(monthStart, now.getTime() - 90 * 24 * 60 * 60 * 1000))
   const end = new Date(Math.max(monthEnd, now.getTime() + 70 * 24 * 60 * 60 * 1000))
   return { startIso: start.toISOString(), endIso: end.toISOString() }
