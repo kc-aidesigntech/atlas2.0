@@ -3,6 +3,7 @@
  * clock so huddle and end of the day (EOTD) glows start without a reload.
  */
 import React from 'react'
+import { supabase } from '@/lib/supabaseClient'
 import {
   loadShiftPlanner,
   type ShiftBoard
@@ -45,6 +46,24 @@ export function useShiftPlanner() {
     void reload()
     return () => { generation.current++ }
   }, [reload, visibleMonth])
+
+  React.useEffect(() => {
+    let account: string | null | undefined
+    let timer: number | undefined
+    const sub = supabase?.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user.id ?? null
+      if (account !== undefined && next !== account) {
+        generation.current++
+        setBoard(null)
+        setError(null)
+        setPhase(next ? 'loading' : 'unavailable')
+        window.clearTimeout(timer)
+        if (next) timer = window.setTimeout(() => void reload(), 0)
+      }
+      account = next
+    })
+    return () => { sub?.data.subscription.unsubscribe(); window.clearTimeout(timer) }
+  }, [reload])
 
   React.useEffect(() => {
     const refreshVisible = () => {

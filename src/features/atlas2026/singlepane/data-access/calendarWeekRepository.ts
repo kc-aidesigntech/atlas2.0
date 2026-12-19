@@ -26,6 +26,7 @@ export interface WeekDraft {
   range_start: string
   range_end: string
   stale: boolean
+  can_undo_batch?: boolean
   rows: DraftShift[]
   busy: { person_id: string; starts_at: string; ends_at: string }[]
 }
@@ -55,4 +56,21 @@ export function editWeek(draft: WeekDraft, operation: 'save' | 'preview' | 'undo
 
 export function publishWeek(draft: WeekDraft) {
   return weekCall<string>('fn_calendar_week_publish', { draft_id: draft.id, expected_version: draft.version })
+}
+
+export interface RosterAssignment {
+  person_id: string
+  work_location: string | null
+  scheduling_group: string | null
+  version: number
+}
+
+export function loadRosterAssignments() {
+  return weekCall<RosterAssignment[]>('fn_calendar_roster_facets', {})
+}
+
+export function saveRosterAssignment(person: string, location: string, group: string, expectedVersion: number) {
+  return weekCall<RosterAssignment>('fn_calendar_set_roster_facets', {
+    roster_person: person, location_name: location.trim() || null, group_name: group.trim() || null, expected_version: expectedVersion
+  })
 }

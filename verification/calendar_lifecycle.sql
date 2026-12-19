@@ -150,4 +150,68 @@ begin
   set local role service_role;
   perform pg_temp.expect(atlas.fn_read_calendar_feed(a_digest) is null,'both test subscriptions are revoked');
 end $$;
+
+-- A private class schedule conflicts with two published shifts. One reviewed reassignment resolves both.
+reset role;
+do $$
+declare
+  admin_id uuid := gen_random_uuid(); holder uuid := gen_random_uuid(); relief uuid := gen_random_uuid();
+  monday_shift uuid := gen_random_uuid(); wednesday_shift uuid := gen_random_uuid();
+  wk date := date_trunc('week', current_date)::date + 34;
+  mon date := wk + 1; wed date := wk + 3;
+  pattern jsonb; preview jsonb; queue jsonb; d jsonb; batch jsonb; id uuid; old_feed jsonb;
+begin
+  insert into auth.users(id,email,raw_app_meta_data)
+    select p, p::text || '@calendar.invalid', '{}' from unnest(array[admin_id,holder,relief]) p;
+  insert into atlas.user_permission_exceptions(person_id,permission_id,effect)
+    select p,k.id,'allow' from unnest(array[admin_id,holder,relief]) p cross join atlas.permissions k
+    where k.permission_key='respite_shifts.take' or (p=admin_id and k.permission_key='supervision.give');
+  set local role authenticated;
+  perform pg_temp.sign_in(admin_id);
+  d := atlas.fn_calendar_week_open(wk,'UTC'); id := (d->>'id')::uuid;
+  d := atlas.fn_calendar_week_edit(id,(d->>'version')::int,'save',monday_shift,
+    pg_temp.shift_fields(holder,mon + time '09:00', mon + time '11:00'));
+  d := atlas.fn_calendar_week_edit(id,(d->>'version')::int,'save',wednesday_shift,
+    pg_temp.shift_fields(holder,wed + time '10:00', wed + time '14:00'));
+  perform atlas.fn_calendar_week_publish(id,(d->>'version')::int);
+  set constraints all immediate;
+  perform pg_temp.sign_in(holder);
+  old_feed := atlas.fn_my_calendar_snapshot();
+  pattern := (select jsonb_agg(jsonb_build_object('local_date',dt,'start_minute',480,'end_minute',720,'all_day',false))
+              from unnest(array[mon-7,wed-7]) dt);
+  preview := atlas.fn_calendar_preview_availability('UTC',true,wed+60,pattern,mon-7,wed+60);
+  perform pg_temp.expect(jsonb_array_length(preview)=2 and preview @> jsonb_build_array(
+    jsonb_build_object('id',monday_shift),jsonb_build_object('id',wednesday_shift)), 'preview identifies both future class conflicts');
+  perform atlas.fn_calendar_save_availability(null,'Private class name','UTC',true,wed+60,pattern,mon-10);
+  perform pg_temp.expect((select effective_from=mon-10 from atlas.fn_calendar_my_availability()
+    where label='Private class name'), 'set start survives reopening before its first blocked weekday');
+  perform pg_temp.expect(atlas.fn_my_calendar_snapshot()=old_feed,'new blocks did not edit or release published work');
+  perform pg_temp.sign_in(admin_id);
+  queue := atlas.fn_calendar_team_attention();
+  perform pg_temp.expect(position('Private class name' in queue::text)=0 and exists(
+    select from jsonb_array_elements(queue->'availability') a where a->>'personId'=holder::text
+      and jsonb_array_length(a->'shifts')=2), 'attention links to both shifts, not private reasons');
+  d := atlas.fn_calendar_week_open(wk,'UTC'); id := (d->>'id')::uuid;
+  batch := jsonb_build_object('requestId',gen_random_uuid(),'operation','assign','slotIds',array[monday_shift,wednesday_shift],
+    'assigneePersonId',relief,'dayOffset',0,'minuteOffset',0);
+  preview := atlas.fn_calendar_batch(id,(d->>'version')::int,batch,false);
+  perform pg_temp.expect(jsonb_array_length(preview->'rows')=2 and not exists(
+    select from jsonb_array_elements(preview->'rows') r where r->>'beforePerson'<>holder::text
+      or r->>'afterPerson'<>relief::text or jsonb_array_length(r->'conflicts')<>0), 'batch compares both assignments');
+  d := atlas.fn_calendar_batch(id,(d->>'version')::int,batch,true);
+  perform pg_temp.sign_in(holder);
+  perform pg_temp.expect(atlas.fn_my_calendar_snapshot()=old_feed,'saved batch does not change the published calendar');
+  perform pg_temp.sign_in(admin_id);
+  perform atlas.fn_calendar_week_publish(id,(d->>'version')::int);
+  perform atlas.fn_calendar_week_publish(id,(d->>'version')::int);
+  queue := atlas.fn_calendar_team_attention();
+  perform pg_temp.expect(not exists(select from jsonb_array_elements(queue->'availability') a
+    where a->>'personId'=holder::text and a->'shifts'<>'[]'), 'resolved conflicts leave the attention queue');
+  perform pg_temp.sign_in(holder);
+  perform pg_temp.expect(atlas.fn_my_calendar_snapshot()='[]','old holder no longer receives the moved assignments');
+  perform pg_temp.sign_in(relief);
+  preview := atlas.fn_my_calendar_snapshot();
+  perform pg_temp.expect(jsonb_array_length(preview)=2 and preview @> jsonb_build_array(
+    jsonb_build_object('id',monday_shift),jsonb_build_object('id',wednesday_shift)), 'both original event identities transfer once');
+end $$;
 rollback;

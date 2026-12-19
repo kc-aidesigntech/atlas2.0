@@ -2,11 +2,11 @@
 
 ## Document Control
 
-- Version: `1.1`
+- Version: `1.2`
 - Status: `Active`
 - Applies to: `web app`, `single-pane workspace`, `public landing pages`, `admin workflows`
 - Primary implementation references: `src/index.css`, `packages/shared/src/atlas2026/theme.ts`, `packages/shared/src/atlas2026/zCodeColors.ts`
-- Last refreshed: `2026-05-03`
+- Last refreshed: `2026-12-18`
 
 ## Purpose
 
@@ -33,7 +33,7 @@ It is the canonical style source for design, product, and engineering decisions 
 
 - **Shared canonical tokens**: `packages/shared/src/atlas2026/theme.ts` and `packages/shared/src/atlas2026/zCodeColors.ts`.
 - **Global interface tokens**: `src/index.css` custom properties (`--atlas-*`, `--surface-*`, `--foreground-*`).
-- **Component-level variables**: local CSS variables for button/input variants (for example `--button-border-color`).
+- **Component-level variables**: local Cascading Style Sheets (CSS) variables for button/input variants (for example `--button-border-color`).
 - When tokens conflict, canonical shared tokens define semantic meaning and global interface tokens define shell presentation defaults.
 
 ### 1) Core Neutrals (foundation surfaces)
@@ -59,18 +59,18 @@ It is the canonical style source for design, product, and engineering decisions 
 - `steel`: `#808183`
 - `white`: `#ffffff`
 
-### 3) Lucid Accent Layer (global UI accent)
+### 3) Sitewide interface accents
 
 - `lucidGreen`: `rgb(129 188 54)`
-- `lucidTeal`: `rgb(58 104 130)`
+- Shared buttons and button-style links default to solid white (`#ffffff`) with black (`#000000`) text and icons. Neutral filled pills and calendar unavailability blocks use the same pair.
 - Default shell accent token (`--accent-color`) is `lucidGreen`.
 - Selection tint and ambient accent surfaces derive from the current accent token.
-- Input focus treatment uses `lucidTeal` as the field border and focus ring signal.
+- Focused fields retain their dark surface and light text; the border and focus ring turn white.
 
 ### 4) Semantic Usage Rules
 
 - `lucidGreen` = universal interface accent for shell emphasis and non-critical highlights.
-- `lucidTeal` = focus and interactive control affordance, especially form fields.
+- White also marks active admin navigation. Position colors, including the black Coordinator wallet badge with white lettering, are independent of control colors.
 - `yellow` = readiness, primary operational accent, highlight intent.
 - `orange` = in-progress or active operational work.
 - `red` = blocked, failed, or immediate risk.
@@ -185,7 +185,7 @@ It is the canonical style source for design, product, and engineering decisions 
 ### Buttons
 
 - Use sign-line button language for primary ATLAS controls.
-- Primary action buttons default to `yellow` operational semantics unless a stronger status semantic is required.
+- Unaccented controls default to white with black lettering. Operational actions with an explicit signal retain that color.
 - Hover and active interactions use subtle brightness lift, not large motion shifts.
 - Disabled states must reduce contrast and remove hover affordances.
 - Keep sign-line interaction brightness conservative (`~1.18` default max lift).
@@ -194,7 +194,7 @@ It is the canonical style source for design, product, and engineering decisions 
 
 - Inputs are full-width within their field container.
 - Default field styling: dark surface, light text, subtle border.
-- Focus styling must be visible and accessible (teal-tinted border + soft ring).
+- Standard fields use a white focus border and ring against the dark surface.
 - Form labels are concise, small, and clearly associated with controls.
 
 ### Sliders and Specialized Controls
@@ -240,6 +240,7 @@ It is the canonical style source for design, product, and engineering decisions 
 ## Iconography and Visual Assets
 
 - Prefer simple, geometric icons with consistent stroke weight.
+- The site’s Atlas mark uses a white globe, green figure and black outlines (`atlas-green-white.png`).
 - Icons should support text labels rather than replace them for critical actions.
 - Imagery should be operationally relevant, not decorative-first.
 - Profile and avatar visuals should not disrupt panel readability.
@@ -281,7 +282,7 @@ It is the canonical style source for design, product, and engineering decisions 
 - Do use semantic tokens and shared constants for status color.
 - Do keep surfaces dark, calm, and high-contrast for long sessions.
 - Do prioritize readability over novelty.
-- Do align focus and interaction styling with the lucid accent layer.
+- Do pair white control surfaces with black lettering and icons.
 - Do use canonical Atlas utility classes before writing new `text-[...]` and `rounded-[...]` values.
 - Do not introduce random hex values for one-off components.
 - Do not rely on color alone to communicate critical state.

@@ -14,7 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "supabase" / "migrations"
 VERIFY = ROOT / "verification"
-CALENDAR = ("calendar_legacy_roster", "calendar_availability", "calendar_week", "personal_calendar", "google_calendar_test")
+CALENDAR = ("calendar_legacy_roster", "calendar_availability", "calendar_week", "personal_calendar",
+            "google_calendar_test", "calendar_attention", "calendar_roster_facets", "calendar_batch", "calendar_set_start")
 
 
 def migration(name):
@@ -153,7 +154,7 @@ def main():
             for name in CALENDAR:
                 install(name)
             for name in ("calendar_lifecycle", "calendar_legacy", "calendar_availability", "calendar_week", "calendar_feed",
-                         "google_calendar_test"):
+                         "google_calendar_test", "calendar_attention", "calendar_roster_facets", "calendar_batch"):
                 suite(name)
             concurrent_claims(psql, env, sql)
         finally:

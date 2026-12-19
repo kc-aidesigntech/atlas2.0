@@ -45,6 +45,7 @@ export interface AvailabilitySet {
   id: string | null
   label: string
   zone: string
+  effective_from?: string
   weekly: boolean
   until_date: string | null
   blocks: AvailabilityBlock[]
@@ -65,7 +66,7 @@ export interface ShiftSwap {
   counterStartsAt: string
 }
 
-export type NoticeKind = 'shift_available' | 'shift_changed' | 'shift_swap' | 'designation_offer' | 'secondment_offer'
+export type NoticeKind = 'shift_available' | 'shift_changed' | 'shift_swap' | 'designation_offer' | 'secondment_offer' | 'time_off_decision'
 
 export interface StaffNotice {
   id: string
@@ -153,7 +154,7 @@ function isStanding(value: unknown): value is ShiftStanding {
 }
 
 function isNoticeKind(value: unknown): value is NoticeKind {
-  return value === 'shift_available' || value === 'shift_changed' || value === 'shift_swap' || value === 'designation_offer' || value === 'secondment_offer'
+  return value === 'shift_available' || value === 'shift_changed' || value === 'shift_swap' || value === 'designation_offer' || value === 'secondment_offer' || value === 'time_off_decision'
 }
 
 function isDayMark(value: unknown): value is DayMark {
@@ -304,6 +305,7 @@ export async function loadMyAvailability(): Promise<AvailabilitySet[]> {
       || typeof s.weekly !== 'boolean' || !Array.isArray(s.blocks) || !s.blocks.length) throw new Error('A saved availability set could not be read.')
     return {
       id: s.id, label: s.label, zone: s.zone, weekly: s.weekly, until_date: text(s.until_date),
+      effective_from: text(s.effective_from) ?? undefined,
       blocks: s.blocks.map((b: unknown) => {
         if (!isRecord(b) || typeof b.local_date !== 'string' || typeof b.start_minute !== 'number'
           || typeof b.end_minute !== 'number' || typeof b.all_day !== 'boolean') throw new Error('A saved time block could not be read.')
@@ -313,10 +315,10 @@ export async function loadMyAvailability(): Promise<AvailabilitySet[]> {
   })
 }
 
-export async function saveAvailabilitySet(set: AvailabilitySet): Promise<string> {
+export async function saveAvailabilitySet(set: AvailabilitySet, effectiveFrom = set.effective_from): Promise<string> {
   return await callRpc('fn_calendar_save_availability', {
     target_id: set.id, set_label: set.label, set_zone: set.zone, repeats_weekly: set.weekly,
-    until_date: set.until_date, blocks: set.blocks
+    until_date: set.until_date, blocks: set.blocks, ...(effectiveFrom ? { effective_from: effectiveFrom } : {})
   }) as string
 }
 

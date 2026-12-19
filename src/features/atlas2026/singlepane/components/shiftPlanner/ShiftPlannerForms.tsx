@@ -6,7 +6,6 @@ import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { DAY_MARKS, fromLocalInput, toLocalInput, type ShiftKind } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import {
-  clearUnavailability,
   loadEligibleStaff,
   logAttendance,
   offerDesignation,
@@ -24,14 +23,12 @@ import {
   type ShiftSlot
 } from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
 import { PlannerField, PlannerOverlay, plannerInputClass, statusColor } from './plannerChrome'
-import AvailabilityEditor from './AvailabilityEditor'
 import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 
 export type PlannerDialog =
-  | { type: 'manage' }
+  | { type: 'manage'; day: Date }
   | { type: 'source' }
-  | { type: 'unavailability' }
-  | { type: 'swap' }
+  | { type: 'swap'; slotId?: string }
   | { type: 'huddle'; slotId: string }
   | { type: 'eotd'; slotId: string }
   | { type: 'detail'; slotId: string }
@@ -40,12 +37,12 @@ export type PlannerDialog =
 
 interface PlannerDialogsProps {
   dialog: PlannerDialog
-  selected?: Date
   board: ShiftBoard
   busy: boolean
   canSupervise: boolean
   canTake: (slot: ShiftSlot) => boolean
   onClose: () => void
+  onSwap: (slotId: string) => void
   run: (action: () => Promise<unknown>) => Promise<boolean>
 }
 
@@ -53,7 +50,7 @@ function slotById(board: ShiftBoard, slotId: string): ShiftSlot | null {
   return board.slots.find((slot) => slot.id === slotId) ?? null
 }
 
-export default function PlannerDialogs({ dialog, selected = new Date(), board, busy, canSupervise, canTake, onClose, run }: PlannerDialogsProps) {
+export default function PlannerDialogs({ dialog, board, busy, canSupervise, canTake, onClose, onSwap, run }: PlannerDialogsProps) {
   async function commit(action: () => Promise<unknown>) {
     const saved = await run(action)
     if (saved) onClose()
@@ -61,7 +58,7 @@ export default function PlannerDialogs({ dialog, selected = new Date(), board, b
 
   switch (dialog.type) {
     case 'manage':
-      return <PublishForm busy={busy} onClose={onClose} onSubmit={(input) => commit(() => publishShift(input))} />
+      return <PublishForm busy={busy} day={dialog.day} onClose={onClose} onSubmit={(input) => commit(() => publishShift(input))} />
     case 'source':
       return (
         <PublishForm
@@ -72,20 +69,8 @@ export default function PlannerDialogs({ dialog, selected = new Date(), board, b
           onSubmit={(input) => commit(() => publishShift(input))}
         />
       )
-    case 'unavailability':
-      return (
-        <UnavailabilityForm
-          board={board}
-          selected={selected}
-          busy={busy}
-          onClose={onClose}
-          onSaved={() => void run(() => Promise.resolve())}
-          onSave={(action) => run(action)}
-          onClear={(id) => void run(() => clearUnavailability(id))}
-        />
-      )
     case 'swap':
-      return <SwapForm board={board} busy={busy} onClose={onClose} onSubmit={(slotId, counterSlotId) => commit(() => proposeSwap(slotId, counterSlotId))} />
+      return <SwapForm board={board} initialSlotId={dialog.slotId} busy={busy} onClose={onClose} onSubmit={(slotId, counterSlotId) => commit(() => proposeSwap(slotId, counterSlotId))} />
     case 'huddle':
       return <ReportForm dialog={dialog} board={board} busy={busy} onClose={onClose} onSubmit={(payload) => commit(() => saveShiftReport(dialog.slotId, 'huddle', payload))} />
     case 'eotd':
@@ -102,6 +87,7 @@ export default function PlannerDialogs({ dialog, selected = new Date(), board, b
           onTake={(slotId) => commit(() => takeShift(slotId))}
           onOffer={(slotId) => commit(() => offerShift(slotId))}
           onReclaim={(slotId) => commit(() => reclaimShift(slotId))}
+          onSwap={onSwap}
           onAttendance={(slotId, personId, kind) => commit(() => logAttendance(slotId, personId, kind, ''))}
         />
       )
@@ -118,12 +104,14 @@ export default function PlannerDialogs({ dialog, selected = new Date(), board, b
 
 function PublishForm({
   busy,
+  day,
   sourced = false,
   personId = null,
   onClose,
   onSubmit
 }: {
   busy: boolean
+  day?: Date
   sourced?: boolean
   personId?: string | null
   onClose: () => void
@@ -140,8 +128,8 @@ function PublishForm({
 }) {
   const [kind, setKind] = React.useState<ShiftKind>('respite')
   const [label, setLabel] = React.useState('respite')
-  const [starts, setStarts] = React.useState(() => toLocalInput(new Date()))
-  const [ends, setEnds] = React.useState(() => toLocalInput(new Date(Date.now() + 4 * 60 * 60 * 1000)))
+  const [starts, setStarts] = React.useState(() => toLocalInput(day ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9) : new Date()))
+  const [ends, setEnds] = React.useState(() => toLocalInput(day ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), 13) : new Date(Date.now() + 4 * 60 * 60 * 1000)))
   const [note, setNote] = React.useState('')
   const [assignee, setAssignee] = React.useState('')
   const [people, setPeople] = React.useState<EligiblePerson[]>([])
@@ -222,20 +210,14 @@ function PublishForm({
   )
 }
 
-function UnavailabilityForm({
+export function LegacyUnavailability({
   board,
-  selected,
   busy,
-  onClose,
-  onSaved,
   onSave,
   onClear
 }: {
   board: ShiftBoard
-  selected: Date
   busy: boolean
-  onClose: () => void
-  onSaved: () => void
   onSave: (action: () => Promise<unknown>) => Promise<boolean>
   onClear: (id: string) => void
 }) {
@@ -257,8 +239,8 @@ function UnavailabilityForm({
   }
 
   return (
-    <PlannerOverlay title="unavailability" onClose={onClose}>
-      <AvailabilityEditor selected={selected} onSaved={onSaved} />
+    <details className="mt-5 border-t border-white/15 pt-3">
+      <summary className="cursor-pointer font-semibold">One-off windows and held shifts</summary>
       {editingId && <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => {
         event.preventDefault()
         const original = oneOffs.find((w) => w.id === editingId)
@@ -313,24 +295,26 @@ function UnavailabilityForm({
           </li>
         ))}
       </ul>
-    </PlannerOverlay>
+    </details>
   )
 }
 
 function SwapForm({
   board,
+  initialSlotId,
   busy,
   onClose,
   onSubmit
 }: {
   board: ShiftBoard
+  initialSlotId?: string
   busy: boolean
   onClose: () => void
   onSubmit: (slotId: string, counterSlotId: string) => void
 }) {
   const mine = board.slots.filter((slot) => slot.status === 'covered' && slot.assigneePersonId === board.personId)
   const theirs = board.slots.filter((slot) => slot.status === 'covered' && slot.assigneePersonId && slot.assigneePersonId !== board.personId)
-  const [slotId, setSlotId] = React.useState(mine[0]?.id ?? '')
+  const [slotId, setSlotId] = React.useState(mine.find(slot => slot.id === initialSlotId)?.id ?? mine[0]?.id ?? '')
   const [counterSlotId, setCounterSlotId] = React.useState(theirs[0]?.id ?? '')
 
   return (
@@ -423,6 +407,7 @@ function DetailForm({
   onTake,
   onOffer,
   onReclaim,
+  onSwap,
   onAttendance
 }: {
   slot: ShiftSlot | null
@@ -434,6 +419,7 @@ function DetailForm({
   onTake: (slotId: string) => void
   onOffer: (slotId: string) => void
   onReclaim: (slotId: string) => void
+  onSwap: (slotId: string) => void
   onAttendance: (slotId: string, personId: string, kind: 'callout' | 'no_call_no_show') => void
 }) {
   if (!slot) return <PlannerOverlay title="shift" onClose={onClose}><p className="text-sm text-white/70">that shift is outside this month.</p></PlannerOverlay>
@@ -448,6 +434,7 @@ function DetailForm({
       <div className="mt-4 flex flex-wrap gap-2">
         {canTake(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onTake(slot.id)}>take shift</button> : null}
         {mine && slot.status === 'covered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onOffer(slot.id)}>offer up</button> : null}
+        {mine && slot.status === 'covered' && <AtlasTextButton disabled={busy} onClick={() => onSwap(slot.id)}>Propose swap</AtlasTextButton>}
         {mine && slot.status === 'offered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onReclaim(slot.id)}>take it back</button> : null}
         {canSupervise && slot.assigneePersonId ? (
           <>

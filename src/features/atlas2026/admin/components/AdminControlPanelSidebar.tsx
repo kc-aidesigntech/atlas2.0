@@ -84,15 +84,15 @@ export default function AdminControlPanelSidebar({
               <div className="flex items-start gap-2">
                 <AtlasTextButton
                   onClick={() => selectSection(section.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className="min-w-0 flex-1 px-4 py-3 text-left"
                   style={{
-                    ['--button-border-color' as const]: isActive || childIsActive ? 'var(--atlas-signal-lucid-teal)' : '#ffffff25',
-                    color: SP_COLORS.white,
-                    backgroundColor: isActive ? 'var(--atlas-signal-lucid-teal)' : 'var(--surface-button)'
+                    ['--button-border-color' as const]: isActive || childIsActive ? SP_COLORS.white : '#ffffff25',
+                    backgroundColor: isActive ? SP_COLORS.white : 'var(--surface-button)'
                   } as React.CSSProperties}
                 >
                   <div className="text-[14px] font-semibold">{section.label}</div>
-                  <small className="mt-1 block whitespace-normal text-[12px] text-[var(--foreground-secondary)]">{section.description}</small>
+                  <small className="mt-1 block whitespace-normal text-[12px] text-inherit">{section.description}</small>
                 </AtlasTextButton>
                 {section.children?.length ? (
                   <AtlasIconButton
@@ -100,8 +100,7 @@ export default function AdminControlPanelSidebar({
                     aria-label={isOpen ? `Hide ${section.label} matrices` : `Show ${section.label} matrices`}
                     onClick={() => toggleParent(section.id)}
                     style={{
-                      ['--button-border-color' as const]: isOpen ? 'var(--atlas-signal-lucid-teal)' : '#ffffff25',
-                      color: SP_COLORS.white,
+                      ['--button-border-color' as const]: isOpen ? SP_COLORS.white : '#ffffff25',
                       backgroundColor: 'var(--surface-button)'
                     } as React.CSSProperties}
                   >
@@ -116,15 +115,15 @@ export default function AdminControlPanelSidebar({
                       <AtlasTextButton
                         key={child.id}
                         onClick={() => onSelectSection(child.id)}
+                        aria-current={isChildActive ? 'page' : undefined}
                         className="ml-4 w-[calc(100%-1rem)] px-3 py-2 text-left"
                         style={{
-                          ['--button-border-color' as const]: isChildActive ? 'var(--atlas-signal-lucid-teal)' : '#ffffff25',
-                          color: SP_COLORS.white,
-                          backgroundColor: isChildActive ? 'var(--atlas-signal-lucid-teal)' : 'var(--surface-button)'
+                          ['--button-border-color' as const]: isChildActive ? SP_COLORS.white : '#ffffff25',
+                          backgroundColor: isChildActive ? SP_COLORS.white : 'var(--surface-button)'
                         } as React.CSSProperties}
                       >
                         <div className="whitespace-normal text-[13px] font-semibold">{child.label}</div>
-                        <small className="mt-1 block whitespace-normal text-[12px] text-[var(--foreground-secondary)]">{child.description}</small>
+                        <small className="mt-1 block whitespace-normal text-[12px] text-inherit">{child.description}</small>
                       </AtlasTextButton>
                     )
                   })

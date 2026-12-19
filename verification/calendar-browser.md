@@ -1,29 +1,31 @@
-# Calendar notebook browser release checks
+# Offline calendar browser verification
 
-These checks exercise `ShiftPlannerNotebook` under My Wallet. Use the actual notebook, dialogs, `WorkspaceFrame`, workspace section gutters, and `src/index.css`. A full-width Calendar component alone does not reproduce the phone layout: at a 320-pixel viewport, the draft board has only about 155 pixels of usable width.
-
-## Local setup
-
-Use synthetic accounts and shifts. Give a scheduler an offered shift, give a second staff member a different shift on the same day, and leave one open. Include a blocked interval. Use a fresh browser context for each case. The recorded run built the current components with Vite and replaced only the authentication and database client with in-memory responses. The browser served build assets from disk in offline mode; it did not contact Atlas or a calendar provider.
-
-The steps below are the reusable checklist. On a working copy with the ignored local harness present, run these commands from the repository root with Python Playwright and Chrome already installed. The harness is not part of a fresh checkout.
+Run from the repository root:
 
 ```sh
-node .tmp/calendar-browser-harness/build.mjs
-python3 .tmp/calendar-browser-harness/smoke.py
+python3 scripts/calendar-browser/run.py
 ```
 
-## What to check
+The runner builds `ShiftPlannerNotebook` inside the wallet frame, using the application’s styles, authentication provider, dialogs, data repositories and calendar exporter. Only the Supabase client is replaced. Each scenario gets a fresh offline browser context. Switching fixture identities within a scenario preserves the synthetic schedule, private drafts and requests in that tab’s session storage.
 
-1. **Entry and keyboard navigation.** Start on Planner and select a day other than today. Focus the Planner tab and press Arrow Down. Focus, selected tab, and panel name should all change to Calendar without changing the date. For an eligible coordinator, the next tab is Offers, not My shifts. An eligible staff member retains My shifts; a viewer without calendar eligibility skips Calendar entirely.
-2. **Date and schedule scope.** Step forward and back in day, week, and month, including across a month boundary. Switching to Planner and back preserves the date and view. Team schedule includes the held and open shifts. My schedule includes only the viewer's held shifts (including an offer awaiting a taker) and shows their blocked time. Neither personal view nor the non-scheduler's team view shows a draft board.
-3. **Draft board.** At 1440 pixels, verify the staff table has seven day columns plus Staff. At both 375 and 320 pixels, use the Board day selector; switching days updates the listed shifts and agenda. Open an existing shift, close it, and verify focus returns to its opener. Open New shift and verify its start date matches the selected day.
-4. **Phone fit.** At both narrow widths, inspect all three view buttons, including Day, and the inputs and selects in both New shift and Revise shift. Their bounds must fit the notebook panel, not just the viewport; hidden overflow can conceal a failure without a page scrollbar. Open Set availability with All day unchecked. Both complete time values must be readable, including minutes and the day period when using a twelve-hour clock. A passing form submission or an input's outer bounds alone do not verify this.
-5. **Personal calendar connection.** Open Connect my calendar and bring **Open Google Calendar** into view. Inspect its resolved Uniform Resource Locator (URL) without following it. It must equal `https://calendar.google.com/calendar/u/0/r/settings/addbyurl`, with no subscription address, token, or query string attached. Create a fixture private link, close and reopen setup, and verify only its existence is shown. Replace/revoke it; switch fixture identities and confirm a previously displayed address disappears. Download the local `.ics` snapshot and confirm it contains only the current viewer's held shift.
-6. **Availability.** Check that the selected date initializes the editor. Enter a start of 22:00 and end of 06:00: save should fail until Ends the next day is checked. Save a weekly set with a through date and an additional all-day block. Reopen, revise, and delete it. Check the saved values, not just the confirmation message.
+## Prerequisites and output
 
-## Recorded result
+Use the repository’s installed Node dependencies, Python 3.9 or later, the Python Playwright package and a local Chrome installation. On a fresh checkout, provision the dependencies once with `npm ci` and `python3 -m pip install -r scripts/calendar-browser/requirements.txt` in a Python virtual environment. For Playwright-managed Chromium instead of Chrome, install its browser binary before disconnecting, then run with `BROWSER_CHANNEL=''`. The test command itself neither downloads dependencies nor starts a server.
 
-On December 18, 2026, Chrome 159.0.8154.108 and Playwright 1.60.0 passed the checklist without injected styles. The scheduler ran at 1440, 375, and 320 pixels; the eligible staff and ineligible cases ran at 375 and 320 respectively. In the narrow scheduler cases, the panel's scroll width equaled its client width with both draft editors open individually. The native availability value measured 76.9 pixels, with 160.2 pixels visible at 375 and 105.2 at 320. No unexpected requests or browser exceptions were observed.
+The runner serves compiled assets from a temporary directory on disk. Unexpected browser requests, unknown fixture calls, browser exceptions and failed assertions make it exit nonzero. No Atlas connection settings, accounts, credentials or provider subscription are used.
 
-This verifies the rendered Google setup destination, not Google sign-in, subscription acceptance, or refresh timing. For database enforcement and feed lifecycle checks, see [Calendar database verification](calendar-local.md).
+- `.tmp/calendar-browser/seven-day-timeline.png` is a screenshot cropped from the dialog header through Sunday: a private named set, seven populated rows, and three held shifts on a separate layer. The `timeline` case checks each bar’s horizontal position and duration, checks that all seven rows fit, and also writes the full dialog to `schedule-settings.png`.
+- `.tmp/calendar-browser/result.json` records a full run. A targeted run writes `result-<case names>.json`. A failing case also writes its screenshot and accessibility tree when the page is available.
+- To rerun only a scenario, pass its name, for example `python3 scripts/calendar-browser/run.py employee-to-publish`. `--help` lists the case names.
+
+## What the browser checks
+
+- **Employee to scheduler to publication.** On desktop, draw Monday 08:00–12:00, resize both edges, move the bar and copy it to Wednesday using the keyboard. The phone walkthrough creates the same set with the day editor. In both, preview three named overlaps (including next Monday), then save. The scheduler opens two of those shifts from attention, retains their warnings under a roster filter, sees a conflicting assignment blocked and stages a reassignment. The employee’s published agenda and downloaded personal calendar stay unchanged until publication. After one publish, the reassigned shifts disappear from that employee’s agenda and snapshot; unaffected event identities remain.
+- **Touch and exact times.** On a 320-pixel viewport, tap to add a Friday block, enter 13:27–06:09 the next day, retain the edit across a dismissal attempt, and reopen it with its separate effective start date intact. Deleting the constraint clears the coverage warning without removing the shift. Updating only a legacy window’s note preserves its original seconds. Additional desktop/phone cases cover cross-row drag, overnight continuation, copying weekdays, narrowing the preview, cancel, rename and opening the affected shift’s offer/swap actions.
+- **Batch operations.** On a 375-pixel viewport, select the filtered day or full week; preview a cross-week copy, stage it privately, undo it, preview a date/time move, then switch to open coverage. Changing the action invalidates the previous review. On desktop, attention preselects the affected shifts on a seven-day staff table.
+- **Immediate publication.** Open the single-shift publisher from Team scheduling on a selected Friday. Check its dates, publish an open shift with a note, and verify it appears in the published agenda without invoking week publication.
+- **Time off and privacy.** An employee requests dated leave with a private note. The scheduler sees the pending request but not the note; the separate availability list stays empty. Approval notifies the employee, who can acknowledge the decision. In the ordinary availability walkthrough, the scheduler sees the change and its shifts but not the set name, and no time-off request is created.
+- **Navigation, focus and time zones.** Calendar day/week/month, the Planner shortcuts and the labeled settings dialog run inside the actual notebook. Tests check the selected date, keyboard navigation, focus on entry and return to the opener, missing scheduler controls for employees, and the missing Calendar tab for an ineligible viewer. In a browser set to Coordinated Universal Time (UTC), New York’s skipped and repeated hours appear on the appropriate Sunday of the selected week.
+- **Calendar connections.** Create, replace and revoke a synthetic private link. After leaving the connections tab, the issued address is not redisplayed. Inspect Google’s setup destination without following the link. Download and parse the real `.ics` output to check published personal event identities.
+
+The fixture returns deterministic responses; it does not prove database authorization, transaction isolation, live subscription refresh, or behavior on physical phones. For enforcement, retry, concurrency and feed behavior against the actual migrations, use [calendar database verification](calendar-local.md).

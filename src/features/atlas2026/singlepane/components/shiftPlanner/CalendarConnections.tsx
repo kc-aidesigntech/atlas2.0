@@ -7,20 +7,19 @@ import { supabase } from '@/lib/supabaseClient'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 
 export default function CalendarConnections() {
-  const [open, setOpen] = React.useState(false)
-  const [account, setAccount] = React.useState<string | null>(null)
+  const [account, setAccount] = React.useState<string | null | undefined>(undefined)
 
   React.useEffect(() => {
+    if (!supabase) { setAccount(null); return }
     const subscription = supabase?.auth.onAuthStateChange((_event, session) => setAccount(session?.user.id ?? null))
     return () => subscription?.data.subscription.unsubscribe()
   }, [])
 
   return (
     <AtlasInsetCard>
-      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary className="cursor-pointer font-semibold">Connect my calendar</summary>
-        {open && (account ? <ConnectionSettings key={account} /> : <p>Sign in to manage your work calendar.</p>)}
-      </details>
+      <h3 className="font-semibold">Connect my calendar</h3>
+      {account === undefined ? <p role="status">Loading your connection…</p>
+        : account ? <ConnectionSettings key={account} /> : <p>Sign in to manage your work calendar.</p>}
     </AtlasInsetCard>
   )
 }

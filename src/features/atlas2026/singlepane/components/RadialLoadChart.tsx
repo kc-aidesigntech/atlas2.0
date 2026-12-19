@@ -361,7 +361,7 @@ export default function RadialLoadChart({ load, onClick, size = 'default' }: Rad
               <Radar
                 dataKey="value"
                 stroke="transparent"
-                fill="var(--atlas-signal-lucid-teal)"
+                fill={SP_COLORS.white}
                 fillOpacity={0.5}
                 strokeOpacity={1}
                 strokeWidth={radarStrokeWidth}

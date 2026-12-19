@@ -1,7 +1,7 @@
 import React from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { ShiftSlot } from '../../data-access/shiftPlannerRepository'
+import type { ShiftSlot, UnavailabilityWindow } from '../../data-access/shiftPlannerRepository'
 import { coverageDot, dayKey, monthGrid, monthHeading, touchesLocalDay, weekRow, type CalendarView } from '../../domain/shiftPlannerRules'
 
 export interface CalendarNavigation {
@@ -16,6 +16,7 @@ export interface CalendarNavigation {
 
 interface NavigatorProps extends CalendarNavigation {
   slots: readonly ShiftSlot[]
+  blocked?: readonly UnavailabilityWindow[]
   showEvents?: boolean
 }
 
@@ -24,7 +25,7 @@ const weekdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 
 export default function PlannerDateNavigator({
-  selected, slots, calendarView, onCalendarView, onSelectDay, onPrevious, onNext, onToday, showEvents = false
+  selected, slots, blocked = [], calendarView, onCalendarView, onSelectDay, onPrevious, onNext, onToday, showEvents = false
 }: NavigatorProps) {
   const selectedKey = dayKey(selected)
   const cells = calendarView === 'month' ? monthGrid(selected.getFullYear(), selected.getMonth()) : weekRow(selected)
@@ -61,15 +62,17 @@ export default function PlannerDateNavigator({
         {cells.map(cell => {
           const rows = perDay(cell.date)
           const first = rows[0]
+          const unavailable = blocked.some(window => touchesLocalDay(window, cell.date))
           const summary = first ? `${clock.format(new Date(first.startsAt))} ${first.label}${rows.length > 1 ? ` +${rows.length - 1}` : ''}` : ''
           return <button key={cell.key} type="button" onClick={() => onSelectDay(cell.date)} aria-pressed={cell.key === selectedKey}
-            aria-label={`${cell.date.toLocaleDateString(undefined, { dateStyle: 'full' })} · ${rows.length} ${rows.length === 1 ? 'shift' : 'shifts'}`}
-            title={showEvents ? summary : undefined}
+            aria-label={`${cell.date.toLocaleDateString(undefined, { dateStyle: 'full' })} · ${rows.length} ${rows.length === 1 ? 'shift' : 'shifts'}${unavailable ? ' · Blocked time' : ''}`}
+            title={showEvents ? [summary, unavailable && 'Blocked time'].filter(Boolean).join(' · ') : undefined}
             className={`flex min-w-0 flex-col items-center justify-center rounded-2xl font-semibold ${calendarView === 'week' ? 'min-h-[76px] text-xl sm:text-[26px]' : 'min-h-14 text-[18px]'} ${cell.inMonth ? 'text-white' : 'text-white/45'}`}
             style={cell.key === selectedKey ? { boxShadow: 'inset 0 0 0 2px #fff' } : undefined}>
             {cell.date.getDate()}
             {dot(rows)}
             {showEvents && first && <span aria-hidden className="hidden w-full truncate px-1 text-xs font-normal sm:block">{summary}</span>}
+            {unavailable && <span aria-hidden className="w-full truncate text-xs font-normal text-white/75">Blocked</span>}
           </button>
         })}
       </div>

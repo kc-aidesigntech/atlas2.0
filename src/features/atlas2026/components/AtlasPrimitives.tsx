@@ -4,9 +4,9 @@
  */
 import React from 'react'
 import { X } from 'lucide-react'
+import { ATLAS_NEUTRAL_COLORS } from '@atlas/shared'
 
 const ATLAS_LUCID_GREEN = '#81bc36'
-const ATLAS_DEFAULT_BUTTON_ACCENT = 'var(--atlas-signal-lucid-teal)'
 
 function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ')
@@ -45,7 +45,7 @@ function readAlphaChannel(color: string) {
 }
 
 function parseRgbChannels(color: string) {
-  const normalized = stripAlphaChannel(color)
+  const normalized = stripAlphaChannel(color).replace(/^#([\da-f])([\da-f])([\da-f])$/i, '#$1$1$2$2$3$3')
   const hexMatch = normalized.match(/^#([\da-fA-F]{6})$/)
   if (hexMatch) {
     const hex = hexMatch[1]
@@ -56,7 +56,7 @@ function parseRgbChannels(color: string) {
     }
   }
 
-  const rgbMatch = normalized.match(/^rgb\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/i)
+  const rgbMatch = normalized.match(/^rgb\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*\)$/i)
   if (rgbMatch) {
     return {
       r: Number.parseFloat(rgbMatch[1]),
@@ -69,7 +69,7 @@ function parseRgbChannels(color: string) {
 }
 
 function isWhiteLikeColor(color: string) {
-  if (/white/i.test(color)) return true
+  if (/^(white|var\(--atlas-signal-white\))$/i.test(color.trim())) return true
   const channels = parseRgbChannels(color)
   if (!channels) return false
   return channels.r > 228 && channels.g > 228 && channels.b > 228
@@ -92,19 +92,20 @@ function getContrastTextColor(fillColor: string) {
 
 function resolveSolidButtonStyle(style: React.CSSProperties | undefined) {
   const nextStyle: ButtonStyle = { ...(style as ButtonStyle | undefined) }
-  const accent = readStyleValue(style, '--button-border-color') ?? readStyleValue(style, 'borderColor') ?? ATLAS_DEFAULT_BUTTON_ACCENT
+  const accent = readStyleValue(style, '--button-border-color') ?? readStyleValue(style, 'borderColor') ?? ATLAS_NEUTRAL_COLORS.text
   const explicitFill = readStyleValue(style, '--button-fill-color') ?? readStyleValue(style, 'backgroundColor')
   const solidAccent = stripAlphaChannel(accent)
   const accentAlpha = readAlphaChannel(accent)
   const isNeutralUnselected = isWhiteLikeColor(solidAccent) && accentAlpha < 0.55
-  const fill = explicitFill ? stripAlphaChannel(explicitFill) : isNeutralUnselected ? '#181b20' : isWhiteLikeColor(solidAccent) ? '#ffffff' : solidAccent
+  const fill = explicitFill ? stripAlphaChannel(explicitFill) : isNeutralUnselected ? '#181b20' : isWhiteLikeColor(solidAccent) ? ATLAS_NEUTRAL_COLORS.text : solidAccent
   const explicitTextColor = readStyleValue(style, 'color')
   const explicitLineColor = readStyleValue(style, '--button-line-color')
   const legacyOutlineColor = explicitTextColor && stripAlphaChannel(explicitTextColor) === solidAccent
   const lineMatchesFill = explicitLineColor && stripAlphaChannel(explicitLineColor) === stripAlphaChannel(fill)
-  const foreground =
-    readStyleValue(style, '--button-foreground-color') ??
-    (!explicitTextColor || legacyOutlineColor ? getContrastTextColor(fill) : explicitTextColor)
+  const foreground = isWhiteLikeColor(fill)
+    ? ATLAS_NEUTRAL_COLORS.bg
+    : readStyleValue(style, '--button-foreground-color') ??
+      (!explicitTextColor || legacyOutlineColor ? getContrastTextColor(fill) : explicitTextColor)
 
   nextStyle['--button-border-color'] = accent
   nextStyle['--button-fill-color'] = fill
@@ -220,13 +221,17 @@ export function AtlasStatusPill({
   className
 }: {
   children: React.ReactNode
-  color: string
+  color?: string
   className?: string
 }) {
   return (
     <span
       className={cn('atlas-utility inline-flex items-center rounded-full border px-2.5 py-1 md:text-[12px]', className)}
-      style={{ borderColor: `${color}90`, color }}
+      style={color ? { borderColor: `${color}90`, color } : {
+        backgroundColor: ATLAS_NEUTRAL_COLORS.text,
+        borderColor: ATLAS_NEUTRAL_COLORS.text,
+        color: ATLAS_NEUTRAL_COLORS.bg
+      }}
     >
       {children}
     </span>
@@ -294,7 +299,7 @@ export function AtlasCloseButton({
       onClick={onClick}
       aria-label={title}
       title={title}
-      className={cn('h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 aspect-square p-0 text-white', className)}
+      className={cn('h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 aspect-square p-0', className)}
       {...props}
     >
       <X className="h-5 w-5" strokeWidth={2.1} />

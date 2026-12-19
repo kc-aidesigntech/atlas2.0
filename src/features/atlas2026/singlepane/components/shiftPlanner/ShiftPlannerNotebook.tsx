@@ -4,6 +4,7 @@
  */
 import React from 'react'
 import { ArrowLeftRight, Calendar, CheckSquare, Clock, Layers, Pencil, UserX, Users } from 'lucide-react'
+import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
   activeAssignment,
@@ -32,6 +33,7 @@ import { useShiftPlanner } from '@/features/atlas2026/singlepane/hooks/useShiftP
 import PlannerDialogs, { type PlannerDialog } from './ShiftPlannerForms'
 import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
 import WorkCalendarPage from './WorkCalendarPage'
+import ScheduleSettings, { type SettingsSection } from './ScheduleSettings'
 import {
   ActionCard,
   GlowPill,
@@ -86,6 +88,8 @@ export default function ShiftPlannerNotebook({
   const [selected, setSelected] = React.useState(() => new Date())
   const [selectedSlotId, setSelectedSlotId] = React.useState<string | null>(null)
   const [dialog, setDialog] = React.useState<PlannerDialog | null>(null)
+  const [settings, setSettings] = React.useState<SettingsSection | null>(null)
+  const settingsOpener = React.useRef<HTMLElement | null>(null)
   const [hint, setHint] = React.useState<string | null>(null)
   const [noteDraft, setNoteDraft] = React.useState('')
   const board = planner.board
@@ -234,6 +238,14 @@ export default function ShiftPlannerNotebook({
     setSelectedSlotId(slotId)
     setDialog({ type: 'detail', slotId })
   }
+  function openSettings(section: SettingsSection) {
+    settingsOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setSettings(section)
+  }
+  function refreshCalendar() {
+    void planner.reload()
+    onRosterWrite?.()
+  }
   async function runAndRefreshWallet(action: () => Promise<unknown>) {
     const saved = await planner.run(action)
     if (saved) onRosterWrite?.()
@@ -277,13 +289,12 @@ export default function ShiftPlannerNotebook({
                 onEotd={() => openReport('eotd')}
                 onOffer={offerSelected}
                 onSwap={() => setDialog({ type: 'swap' })}
-                onUnavailable={() => setDialog({ type: 'unavailability' })}
-                onManage={() => setDialog({ type: 'manage' })}
+                onUnavailable={() => openSettings('availability')}
+                onManage={() => openSettings('team')}
               />
             ) : null}
             {tab === 'calendar' && hasCalendar && <WorkCalendarPage {...navigation} board={board} canSupervise={canSupervise}
-              onAvailability={() => setDialog({ type: 'unavailability' })} onSelectSlot={openSlot}
-              onReload={() => { void planner.reload(); onRosterWrite?.() }} />}
+              onSettings={() => openSettings('availability')} onSelectSlot={openSlot} />}
             {tab === 'myShifts' && !hideMyShifts ? (
               <MyShiftsPage
                 board={board}
@@ -298,6 +309,7 @@ export default function ShiftPlannerNotebook({
                 canSupervise={canSupervise}
                 onRespond={(notice, accept) => void runAndRefreshWallet(() => respondNotice(notice.id, accept))}
                 onCancelSwap={(swapId) => void runAndRefreshWallet(() => respondSwap(swapId, false))}
+                onTimeOff={() => openSettings('attention')}
                 onDesignation={() => setDialog({ type: 'designation' })}
                 onSecondment={() => setDialog({ type: 'secondment' })}
               />
@@ -307,18 +319,27 @@ export default function ShiftPlannerNotebook({
               <PlannerDialogs
                 key={`${dialog.type}-${'slotId' in dialog ? dialog.slotId : ''}`}
                 dialog={dialog}
-                selected={selected}
                 board={board}
                 busy={planner.busy}
                 canSupervise={canSupervise}
                 canTake={allowTake}
                 onClose={() => setDialog(null)}
+                onSwap={slotId => setDialog({ type: 'swap', slotId })}
                 run={runAndRefreshWallet}
               />
             ) : null}
           </div>
         </div>
       </div>
+      {settings && board && <ScheduleSettings initial={settings} key={board.personId} board={board} selected={selected}
+        canSupervise={canSupervise} busy={planner.busy} error={planner.error} opener={settingsOpener.current}
+        onChanged={refreshCalendar} run={runAndRefreshWallet} onClose={() => setSettings(null)}
+        onSinglePublish={day => { setSettings(null); selectDay(day); setDialog({ type: 'manage', day }) }}
+        onShift={(id, startsAt) => {
+          setSettings(null)
+          if (startsAt) selectDay(new Date(startsAt))
+          openSlot(id)
+        }} />}
     </section>
   )
 }
@@ -506,6 +527,7 @@ function OffersPage({
   canSupervise,
   onRespond,
   onCancelSwap,
+  onTimeOff,
   onDesignation,
   onSecondment
 }: {
@@ -514,6 +536,7 @@ function OffersPage({
   canSupervise: boolean
   onRespond: (notice: StaffNotice, accept: boolean) => void
   onCancelSwap: (swapId: string) => void
+  onTimeOff: () => void
   onDesignation: () => void
   onSecondment: () => void
 }) {
@@ -534,10 +557,11 @@ function OffersPage({
         {notices.map((notice) => (
           <article key={notice.id} className="rounded-2xl border border-white/10 px-3 py-3" style={{ borderLeftWidth: 6, borderLeftColor: notice.kind === 'shift_available' ? statusColor('open') : SP_COLORS.yellow }}>
             <h3 className="text-sm font-semibold">{notice.title}</h3>
-            {notice.body ? <p className="text-xs text-white/60">{notice.body}</p> : null}
+            {notice.body ? <p className="whitespace-pre-line text-xs text-white/60">{notice.body}</p> : null}
             <div className="mt-2 flex gap-2">
-              {notice.kind !== 'shift_changed' && <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs" onClick={() => onRespond(notice, true)}>{notice.kind === 'shift_available' ? 'take' : 'accept'}</button>}
-              <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/60" onClick={() => onRespond(notice, false)}>{notice.kind === 'shift_changed' ? 'dismiss' : 'decline'}</button>
+              {notice.kind === 'time_off_decision' ? <AtlasTextButton onClick={onTimeOff}>View time-off decision</AtlasTextButton>
+                : notice.kind !== 'shift_changed' && <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs" onClick={() => onRespond(notice, true)}>{notice.kind === 'shift_available' ? 'take' : 'accept'}</button>}
+              <button type="button" disabled={busy} className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/60" onClick={() => onRespond(notice, false)}>{notice.kind === 'shift_changed' || notice.kind === 'time_off_decision' ? 'dismiss' : 'decline'}</button>
             </div>
           </article>
         ))}

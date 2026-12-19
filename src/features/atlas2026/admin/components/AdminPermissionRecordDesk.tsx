@@ -66,17 +66,16 @@ function ChoiceButton({
   disabled?: boolean
   onClick: () => void
 }) {
-  const color = selected ? (tone === 'exception' ? SP_COLORS.yellow : 'var(--atlas-signal-lucid-teal)') : SP_COLORS.white
   return (
     <AtlasTextButton
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={selected}
       className="px-3 py-1.5 text-[12px] font-medium"
       style={
         {
-          ['--button-border-color' as const]: selected ? color : '#ffffff25',
-          color,
-          backgroundColor: selected ? 'rgba(255,255,255,0.06)' : 'transparent'
+          ['--button-border-color' as const]: selected ? (tone === 'exception' ? SP_COLORS.yellow : SP_COLORS.white) : '#ffffff25',
+          backgroundColor: selected ? SP_COLORS.white : 'transparent'
         } as React.CSSProperties
       }
     >
@@ -86,10 +85,8 @@ function ChoiceButton({
 }
 
 function SourcePill({ isOverride, fromRole }: { isOverride: boolean; fromRole: boolean }) {
-  if (fromRole) {
-    return <AtlasStatusPill color={isOverride ? SP_COLORS.yellow : 'var(--atlas-signal-lucid-teal)'}>{isOverride ? 'exception' : 'from role'}</AtlasStatusPill>
-  }
-  return <AtlasStatusPill color={isOverride ? SP_COLORS.yellow : 'var(--atlas-signal-lucid-teal)'}>{isOverride ? 'changed on role' : 'system default'}</AtlasStatusPill>
+  const label = fromRole ? (isOverride ? 'exception' : 'from role') : (isOverride ? 'changed on role' : 'system default')
+  return <AtlasStatusPill color={isOverride ? SP_COLORS.yellow : undefined}>{label}</AtlasStatusPill>
 }
 
 function OutcomePill({ allowed }: { allowed: boolean }) {

@@ -10,7 +10,7 @@ import {
   AUTHORIZED_COVERAGE_PLANS,
   coverageNeedsInsuranceNumber
 } from '@/features/atlas2026/singlepane/domain/authorizedCoverage'
-import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
+import atlasLogoSrc from '@/features/atlas2026/assets/branding/atlas-green-white.png'
 
 interface PartnerReferralWorkflowPanelProps {
   defaultReferrerName: string
