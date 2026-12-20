@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AtlasPanel, AtlasInsetCard, AtlasTextButton, AtlasTextLink } from '@/features/atlas2026/components/AtlasPrimitives'
+import { calendarDestinations } from '@/features/atlas2026/shared/calendarDestinations'
 import {
   CalendarTestConflict, googleCalendarTestSummary, publicGoogleTestAddress, requestGoogleCalendarTest,
   type GoogleCalendarTestStatus, type GoogleCalendarTestWrite
@@ -103,7 +104,7 @@ export default function AdminCalendarTestSettings() {
           ) : <p>A secure public project address is not configured.</p>}
           <div className="flex flex-wrap gap-2">
             {address && <AtlasTextButton disabled={busy} onClick={() => void copyAddress()}>Copy public test address</AtlasTextButton>}
-            <AtlasTextLink href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener noreferrer">
+            <AtlasTextLink href={calendarDestinations.googleSubscribe} target="_blank" rel="noopener noreferrer">
               Open Google Calendar
             </AtlasTextLink>
           </div>

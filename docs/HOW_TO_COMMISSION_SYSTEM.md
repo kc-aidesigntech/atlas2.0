@@ -333,3 +333,5 @@ Use the [local database rehearsal](../verification/calendar-local.md) for migrat
 A missing `fn_calendar_planner_load` paired with a failing open-shift count has been observed when the browser was already updated but the database still had only `fn_shift_planner_load`. Use the [live catalog check](./it/calendar-subscriptions.md#planner-fails-to-load) to distinguish a missing migration from an out-of-date schema cache.
 
 If the hosted project rejects `request.jwt.claims` during the personal-calendar migration, retry the rolled-back step with the corrected migration from this repository. It checks the feed owner directly; it does not set request identity variables.
+
+A functioning planner and file download do not prove that the private subscription service is deployed. If the gateway returns `Requested function was not found`, deploy `personal-calendar` to the same project. See the [production route checks](./it/calendar-subscriptions.md#endpoint-and-deployment) for the expected responses without using a staff link.

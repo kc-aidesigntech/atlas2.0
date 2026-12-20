@@ -1,9 +1,10 @@
 import React from 'react'
-import { AtlasInsetCard, AtlasTextButton, AtlasTextLink } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import {
   downloadCalendarSnapshot, getCalendarLink, getCalendarSnapshot, issueCalendarLink, revokeCalendarLink
 } from '@/features/atlas2026/singlepane/data-access/calendarFeedRepository'
 import { supabase } from '@/lib/supabaseClient'
+import { CalendarAppGuide, SnapshotImportHelp } from './CalendarAppGuide'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 
 export default function CalendarConnections() {
@@ -29,6 +30,8 @@ function ConnectionSettings() {
   const [url, setUrl] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(true)
   const [message, setMessage] = React.useState('')
+  const [messageArea, setMessageArea] = React.useState<'link' | 'file'>('link')
+  const addressField = React.useRef<HTMLInputElement>(null)
   const mounted = React.useRef(false)
 
   React.useEffect(() => {
@@ -40,8 +43,9 @@ function ConnectionSettings() {
     return () => { active = false; mounted.current = false }
   }, [])
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, area: 'link' | 'file' = 'link') {
     setBusy(true)
+    setMessageArea(area)
     setMessage('')
     try { await action() }
     catch (error) {
@@ -53,18 +57,18 @@ function ConnectionSettings() {
 
   async function changeLink(remove: boolean) {
     if (id === undefined) return
-    // Unknown write outcomes require rereading the active generation before the next change.
+    // The address and generation clear before the write; an uncertain result shows Reload link status.
     setId(undefined)
     setUrl(null)
     if (remove && id) {
       await revokeCalendarLink(id)
-      if (mounted.current) { setId(null); setMessage('Link revoked. It can no longer fetch shifts.') }
+      if (mounted.current) { setId(null); setMessage('Link stopped. Your calendar app can no longer get updates from it.') }
     } else {
       const link = await issueCalendarLink(id)
       if (mounted.current) {
         setId(link.id)
         setUrl(link.url)
-        setMessage('Private link ready. Copy it before closing this section.')
+        setMessage('Your link is ready. Copy it before leaving this tab.')
       }
     }
   }
@@ -73,64 +77,57 @@ function ConnectionSettings() {
     if (!url) return
     try {
       await navigator.clipboard.writeText(url)
-      if (mounted.current) setMessage('Private calendar address copied.')
+      if (mounted.current) setMessage('Link copied. Choose your calendar app in step 2.')
     } catch {
-      if (mounted.current) setMessage('Select and copy the private address from the subscription address field.')
+      if (mounted.current) {
+        addressField.current?.focus()
+        addressField.current?.select()
+        setMessage('The copy button didn’t work. The link is selected. Press Ctrl+C (Command+C on Mac), or touch and hold the link and choose Copy.')
+      }
     }
   }
 
   return (
-    <div className="mt-3 space-y-3 text-sm text-white/85">
-      <p>Only your published shifts appear. An offered shift stays until someone takes it. Change coverage in Atlas.</p>
-      <p>Anyone with your private link can read your shifts. Replacing or revoking it stops future fetches;
-        it cannot erase downloaded or cached copies. Providers refresh on their own schedule, not instantly.</p>
-      {id && !url && <p>You have an active link. Atlas cannot show it again. Replace it for a new address, then update your subscriptions.</p>}
-      <div className="flex flex-wrap gap-2">
+    <div className="mt-3 min-w-0 space-y-5 text-sm text-white/85">
+      <p>See your published Atlas shifts in the calendar you already use. Make shift changes in Atlas. An offered shift stays on your calendar until someone takes it.</p>
+      <section aria-label="Private calendar link" className="space-y-2">
+        <h4 className="font-semibold">1. Get your private link</h4>
+        <p>Anyone with this link can see your shifts. Paste it only into your calendar app. Keep this Atlas tab open while you set it up.</p>
         {id === undefined ? (
           <AtlasTextButton disabled={busy} onClick={() => void run(async () => {
             const current = await getCalendarLink()
             if (mounted.current) setId(current)
           })}>{busy ? 'Please wait…' : 'Reload link status'}</AtlasTextButton>
-        ) : (
-          <AtlasTextButton disabled={busy} onClick={() => void run(() => changeLink(false))}>
-            {id ? 'Replace private link' : 'Create private link'}
-          </AtlasTextButton>
-        )}
-        {id && <AtlasTextButton disabled={busy} onClick={() => void run(() => changeLink(true))}>Revoke private link</AtlasTextButton>}
-      </div>
-      {url && (
-        <PlannerField label="Private subscription address (HTTPS)">
-          <input className={plannerInputClass} readOnly value={url} spellCheck={false} autoComplete="off"
-            onFocus={(event) => event.currentTarget.select()} />
-        </PlannerField>
-      )}
-      <div>
-        <h4 className="font-semibold">Google Calendar</h4>
-        <p>On a computer, copy the private address, then choose Other calendars → + → From URL → Add calendar.</p>
-        <AtlasTextLink href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener noreferrer">
-          Open Google Calendar
-        </AtlasTextLink>
-      </div>
-      <div>
-        <h4 className="font-semibold">Subscribe in a calendar app</h4>
-        <p>Use Apple Calendar or a compatible app, or paste the private address into Outlook’s “Subscribe from web”.</p>
-        {url && (
+        ) : !id ? <AtlasTextButton disabled={busy} onClick={() => void run(() => changeLink(false))}>Create private link</AtlasTextButton>
+          : !url && <p>You already have a link. If your calendar is working, you’re done. If you saved the link, use it in step 2. Lost it? Open <strong>Replace or stop my link</strong> below.</p>}
+        {url && <>
+          <PlannerField label="Private calendar link">
+            <input ref={addressField} className={`${plannerInputClass} normal-case`} readOnly value={url} spellCheck={false} autoComplete="off"
+              onFocus={(event) => event.currentTarget.select()} />
+          </PlannerField>
+          <AtlasTextButton disabled={busy} onClick={() => void run(copyLink)}>Copy private link</AtlasTextButton>
+        </>}
+        <p role="status">{messageArea === 'link' && message}</p>
+        {id && <details>
+          <summary className="cursor-pointer py-2">Replace or stop my link</summary>
+          <p>Replacing makes a new link. Stopping turns this one off. Either way, every calendar using the old link stops getting updates. Old copies may still be visible. If you replace it, remove the old calendar in each app and add the new link.</p>
           <div className="flex flex-wrap gap-2">
-            <AtlasTextLink href={url.replace(/^https:/, 'webcal:')} rel="noreferrer">Subscribe in a calendar app</AtlasTextLink>
-            <AtlasTextButton disabled={busy} onClick={() => void run(copyLink)}>Copy HTTPS address</AtlasTextButton>
+            <AtlasTextButton disabled={busy} onClick={() => void run(() => changeLink(false))}>Replace private link</AtlasTextButton>
+            <AtlasTextButton disabled={busy} onClick={() => void run(() => changeLink(true))}>Stop private link</AtlasTextButton>
           </div>
-        )}
-      </div>
-      <div>
-        <h4 className="font-semibold">Import a snapshot</h4>
-        <p>Import this file into your calendar app. It includes all your held shifts, not just this month.
-          A snapshot does not refresh and does not need a private link.</p>
+        </details>}
+      </section>
+      <CalendarAppGuide address={url} />
+      <section aria-label="One-time download" className="space-y-2 border-t border-white/15 pt-3">
+        <h4 className="font-semibold">Just want a one-time copy?</h4>
+        <p>Download all the published shifts you hold, not just this month. You don’t need a link. This file won’t update when your schedule changes.</p>
         <AtlasTextButton disabled={busy} onClick={() => void run(async () => {
           const contents = await getCalendarSnapshot()
-          if (mounted.current) { downloadCalendarSnapshot(contents); setMessage('Calendar snapshot downloaded.') }
-        })}>Download .ics</AtlasTextButton>
-      </div>
-      <p role="status" aria-live="polite">{message}</p>
+          if (mounted.current) { downloadCalendarSnapshot(contents); setMessage('Look for atlas-shifts.ics in your downloads.') }
+        }, 'file')}>Download .ics</AtlasTextButton>
+        <p role="status">{messageArea === 'file' && message}</p>
+        <SnapshotImportHelp />
+      </section>
     </div>
   )
 }

@@ -70,7 +70,7 @@ def snapshot(page, dialog):
     return re.findall(r"^UID:(.*?)@shifts\.atlas$", text, flags=re.M)
 
 
-def connections(page, _):
+def connections(page, out):
     day = goto_calendar(page)
     agenda = page.get_by_role("region", name="Published agenda")
     expect(agenda.get_by_role("button")).to_have_count(1)
@@ -86,21 +86,86 @@ def connections(page, _):
     expect(target).to_be_focused()
     page.keyboard.press("Enter")
     expect(target).to_have_attribute("aria-selected", "true")
+    guide = dialog.get_by_role("region", name="Calendar app setup")
+    chooser = guide.get_by_role("combobox", name="Which calendar do you use?")
+    expect(chooser).to_have_value("")
+    expect(button(dialog, "Copy private link")).to_have_count(0)
+    if page.viewport_size["width"] >= 600:
+        chooser.select_option(label="Google Calendar")
+        dialog.screenshot(path=out / "calendar-connection-guide.png", animations="disabled")
+    assert sorted(snapshot(page, dialog)) == sorted(ids(page))
+    file_help = dialog.get_by_role("region", name="One-time download")
+    file_help.locator("summary").click()
+    expect(file_help).to_contain_text("atlas-shifts.ics")
+    expect(file_help.get_by_role("link", name="Open Google’s file import page")).to_have_attribute(
+        "href", "https://calendar.google.com/calendar/u/0/r/settings/export")
+    expect(file_help).to_contain_text("Upload from file")
+    file_help.locator("summary").click()
     button(dialog, "Create private link").click()
-    address = dialog.get_by_role("textbox", name=re.compile("Private subscription address"))
+    address = dialog.get_by_role("textbox", name="Private calendar link")
     expect(address).to_have_value(re.compile("^https://fixture\\.invalid/"))
-    expect(dialog.get_by_role("link", name="Open Google Calendar")).to_have_attribute(
-        "href", "https://calendar.google.com/calendar/u/0/r/settings/addbyurl")
     old = address.input_value()
+    copy = button(dialog, "Copy private link")
+    page.evaluate("""Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+      writeText: async text => { window.fixtureClipboard = text }
+    }})""")
+    copy.click()
+    expect(dialog.get_by_role("status").filter(has_text="Link copied")).to_be_visible()
+    assert page.evaluate("window.fixtureClipboard") == old
+    page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('No clipboard permission') } }")
+    copy.click()
+    expect(address).to_be_focused()
+    assert address.evaluate("el => el.selectionStart === 0 && el.selectionEnd === el.value.length")
+    expect(dialog.get_by_role("status").filter(has_text="Command+C")).to_be_visible()
+
+    def link(label, destination):
+        item = guide.get_by_role("link", name=label, exact=True)
+        expect(item).to_be_visible()
+        expect(item).to_have_attribute("href", destination)
+        if destination.startswith("https:"):
+            expect(item).to_have_attribute("target", "_blank")
+            expect(item).to_have_attribute("rel", re.compile("noreferrer"))
+
+    chooser.select_option(label="Google Calendar")
+    link("Open Google’s “From URL” page", "https://calendar.google.com/calendar/u/0/r/settings/addbyurl")
+    expect(guide).to_contain_text("Other calendars")
+    expect(guide).to_contain_text("3. Check one shift")
+    paste_help = guide.locator("summary").filter(has_text="How do I paste the link?")
+    paste_help.click()
+    expect(guide.get_by_text("Command+V", exact=True)).to_be_visible()
+    paste_help.click()
+    chooser.select_option(label="Outlook")
+    link("Open Outlook.com (personal)", "https://outlook.live.com/calendar/0/addcalendar")
+    link("Open Outlook (work or school)", "https://outlook.office.com/calendar/addcalendar")
+    expect(guide).to_contain_text("Subscribe from web")
+    for app, manual in (("Apple Calendar on iPhone or iPad", "Add Subscription Calendar"),
+                        ("Apple Calendar on Mac", "New Calendar Subscription"),
+                        ("Another calendar app", "From URL")):
+        chooser.select_option(label=app)
+        link("Open in my calendar app", old.replace("https:", "webcal:", 1))
+        expect(guide).to_contain_text(manual)
+        for item in dialog.locator('a[href^="https:"]').all():
+            assert old.split("key=")[-1] not in item.get_attribute("href")
+        assert guide.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    manage = dialog.locator("summary").filter(has_text="Replace or stop my link")
     tab(dialog, "My unavailability").click()
     target.click()
     expect(address).to_have_count(0)
+    expect(dialog.get_by_text("If your calendar is working", exact=False)).to_be_visible()
+    chooser.select_option(label="Apple Calendar on Mac")
+    expect(guide.get_by_role("link", name="Open in my calendar app")).to_have_count(0)
+    manage.click()
     button(dialog, "Replace private link").click()
     expect(address).not_to_have_value(old)
     expect(address).to_have_value(re.compile("^https://fixture\\.invalid/"))
+    link("Open in my calendar app", address.input_value().replace("https:", "webcal:", 1))
     assert sorted(snapshot(page, dialog)) == sorted(ids(page)), "Snapshot is not exactly personal published holdings"
-    button(dialog, "Revoke private link").click()
+    if not button(dialog, "Stop private link").is_visible():
+        manage.click()
+    button(dialog, "Stop private link").click()
     expect(button(dialog, "Create private link")).to_be_enabled()
+    expect(address).to_have_count(0)
+    expect(guide.get_by_role("link", name="Open in my calendar app")).to_have_count(0)
     close_settings(page, dialog, opener)
     expect(day).to_have_attribute("aria-pressed", "true")
     button(page, "day").click()
@@ -495,6 +560,7 @@ CASES = {
     "single-publish": (1440, 980, "scheduler", publish_single),
     "availability-touch": (320, 740, "employee", mobile_editor),
     "connections": (1440, 980, "employee", connections),
+    "connections-touch": (320, 740, "employee", connections),
     "time-off-touch": (375, 812, "employee", time_off),
     "batch-touch": (375, 812, "scheduler", batch),
     "ineligible": (320, 740, "ineligible", excluded),
