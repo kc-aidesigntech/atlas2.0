@@ -27,16 +27,6 @@ function measure(name: string, startMark: string, endMark: string) {
   }
 }
 
-/**
- * Workspace-open timing markers for optimization work. This is intentionally tiny:
- * marks are always cheap, while console output is opt-in via
- * `window.__ATLAS_DEBUG_WORKSPACE_LOAD__ = true`.
- *
- * Practical baseline method:
- * - Cold: open a new private window, load `/app`, record these marks once auth is complete.
- * - Warm: refresh the same `/app` tab after the first open, then compare the same marks.
- * - Repeat 3 times each and compare medians, not single runs.
- */
 export const workspaceLoadMetrics = {
   markRouteOpen(pathname: string) {
     mark(START_KEY)

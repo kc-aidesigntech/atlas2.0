@@ -1,28 +1,9 @@
 import type { EnrolleeIntakeRecord, EnrolleeProfile, RouteAssignmentRecord } from '@/features/atlas2026/shared/contracts'
-import {
-  loadConfigPayloadMapByPrefix,
-  loadLatestConfigPayload,
-  loadLocalStorageState,
-  persistLocalStorageState,
-  upsertConfigPayload
-} from '@/features/atlas2026/singlepane/data-access/configDocumentPersistence'
-import { isOptionalSupabaseDataError } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
+import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
-const ENROLLEE_INTAKE_CONFIG_KEY_PREFIX = 'enrollee_intake:'
-const ROUTE_ASSIGNMENT_CONFIG_KEY_PREFIX = 'route_assignment:'
-const LOCAL_ENROLLEE_INTAKES_KEY = 'atlas2026.singlepane.enrollee-intakes.v2'
-const LOCAL_ROUTE_ASSIGNMENTS_KEY = 'atlas2026.singlepane.route-assignments.v2'
-const ALLOW_SENSITIVE_LOCAL_CACHE = import.meta.env.VITE_ALLOW_SENSITIVE_LOCAL_CACHE === 'true'
-
-function loadSensitiveRecordMap<T>(storageKey: string): Record<string, T> {
-  if (!ALLOW_SENSITIVE_LOCAL_CACHE) return {}
-  return loadLocalStorageState(storageKey, {}, (parsed) => parsed && typeof parsed === 'object' ? parsed as Record<string, T> : {})
-}
-
-function persistSensitiveRecordMap<T>(storageKey: string, state: Record<string, T>) {
-  if (!ALLOW_SENSITIVE_LOCAL_CACHE) return
-  // Sensitive records remain local only when the deployment explicitly enables this cache.
-  persistLocalStorageState(storageKey, state)
+function records() {
+  if (!hasSupabaseConfig || !supabase) throw new Error('Sign in to load enrollee case records.')
+  return (supabase as any).schema('atlas')
 }
 
 export function applyIntakeOverrides(enrollees: EnrolleeProfile[], intakeOverrides: Record<string, EnrolleeIntakeRecord>) {
@@ -42,64 +23,52 @@ export function applyIntakeOverrides(enrollees: EnrolleeProfile[], intakeOverrid
 }
 
 export async function loadEnrolleeIntakes(): Promise<Record<string, EnrolleeIntakeRecord>> {
-  const { rows, error } = await loadConfigPayloadMapByPrefix<EnrolleeIntakeRecord>(ENROLLEE_INTAKE_CONFIG_KEY_PREFIX)
-  if (error) {
-    if (isOptionalSupabaseDataError(error)) return loadSensitiveRecordMap(LOCAL_ENROLLEE_INTAKES_KEY)
-    throw error
-  }
-  const normalized = Object.fromEntries((rows || []).map((row) => {
-    const key = row.config_key?.replace(ENROLLEE_INTAKE_CONFIG_KEY_PREFIX, '')
-    const payload = row.payload as EnrolleeIntakeRecord | null
-    return key && payload ? [key, payload] : null
-  }).filter((entry): entry is [string, EnrolleeIntakeRecord] => Boolean(entry)))
-  persistSensitiveRecordMap(LOCAL_ENROLLEE_INTAKES_KEY, normalized)
-  return normalized
+  if (!hasSupabaseConfig || !supabase) return {}
+  const { data, error } = await records().from('enrollee_case_intakes').select('enrollee_id,payload')
+  if (error) throw error
+  return Object.fromEntries((data || []).flatMap((row: { enrollee_id?: string; payload?: EnrolleeIntakeRecord }) => {
+    const payload = row.payload
+    return row.enrollee_id && payload ? [[row.enrollee_id, { ...payload, enrolleeId: row.enrollee_id }]] : []
+  }))
 }
 
 export async function saveEnrolleeIntake(intake: EnrolleeIntakeRecord): Promise<EnrolleeIntakeRecord> {
-  persistSensitiveRecordMap(LOCAL_ENROLLEE_INTAKES_KEY, {
-    ...loadSensitiveRecordMap<EnrolleeIntakeRecord>(LOCAL_ENROLLEE_INTAKES_KEY),
-    [intake.enrolleeId]: intake
-  })
-  const error = await upsertConfigPayload(`${ENROLLEE_INTAKE_CONFIG_KEY_PREFIX}${intake.enrolleeId}`, intake)
-  if (error && !isOptionalSupabaseDataError(error)) throw error
-  return intake
+  const payload = { ...intake, enrolleeId: intake.enrolleeId }
+  const { error } = await records().from('enrollee_case_intakes').upsert(
+    { enrollee_id: intake.enrolleeId, payload },
+    { onConflict: 'enrollee_id' }
+  )
+  if (error) throw error
+  const verify = await records().from('enrollee_case_intakes').select('payload').eq('enrollee_id', intake.enrolleeId).maybeSingle()
+  if (verify.error) throw verify.error
+  if (!verify.data?.payload || verify.data.payload.caseId !== intake.caseId) {
+    throw new Error(`Intake verification failed for enrollee ${intake.enrolleeId}.`)
+  }
+  return payload
 }
 
 export async function loadRouteAssignments(): Promise<Record<string, RouteAssignmentRecord>> {
-  const { rows, error } = await loadConfigPayloadMapByPrefix<RouteAssignmentRecord>(ROUTE_ASSIGNMENT_CONFIG_KEY_PREFIX)
-  if (error) {
-    if (isOptionalSupabaseDataError(error)) return loadSensitiveRecordMap(LOCAL_ROUTE_ASSIGNMENTS_KEY)
-    throw error
-  }
-  const normalized = Object.fromEntries((rows || []).map((row) => {
-    const key = row.config_key?.replace(ROUTE_ASSIGNMENT_CONFIG_KEY_PREFIX, '')
-    const payload = row.payload as RouteAssignmentRecord | null
-    return key && payload ? [key, payload] : null
-  }).filter((entry): entry is [string, RouteAssignmentRecord] => Boolean(entry)))
-  persistSensitiveRecordMap(LOCAL_ROUTE_ASSIGNMENTS_KEY, normalized)
-  return normalized
+  if (!hasSupabaseConfig || !supabase) return {}
+  const { data, error } = await records().from('enrollee_route_assignments').select('enrollee_id,payload')
+  if (error) throw error
+  return Object.fromEntries((data || []).flatMap((row: { enrollee_id?: string; payload?: RouteAssignmentRecord }) => {
+    const payload = row.payload
+    return row.enrollee_id && payload ? [[row.enrollee_id, { ...payload, enrolleeId: row.enrollee_id }]] : []
+  }))
 }
 
 export async function saveRouteAssignment(assignment: RouteAssignmentRecord): Promise<RouteAssignmentRecord> {
-  const configKey = `${ROUTE_ASSIGNMENT_CONFIG_KEY_PREFIX}${assignment.enrolleeId}`
-  persistSensitiveRecordMap(LOCAL_ROUTE_ASSIGNMENTS_KEY, {
-    ...loadSensitiveRecordMap<RouteAssignmentRecord>(LOCAL_ROUTE_ASSIGNMENTS_KEY),
-    [assignment.enrolleeId]: assignment
-  })
-  const error = await upsertConfigPayload(configKey, assignment)
-  if (error) {
-    if (isOptionalSupabaseDataError(error)) return assignment
-    throw error
-  }
+  const payload = { ...assignment, enrolleeId: assignment.enrolleeId }
+  const { error } = await records().from('enrollee_route_assignments').upsert(
+    { enrollee_id: assignment.enrolleeId, payload },
+    { onConflict: 'enrollee_id' }
+  )
+  if (error) throw error
   // Read-after-write verification keeps route assignment deterministic across tabs.
-  const { payload, error: verifyError } = await loadLatestConfigPayload<RouteAssignmentRecord>(configKey)
-  if (verifyError) {
-    if (!isOptionalSupabaseDataError(verifyError)) throw verifyError
-    return assignment
-  }
-  if (!payload || payload.stationId !== assignment.stationId) {
+  const verify = await records().from('enrollee_route_assignments').select('payload').eq('enrollee_id', assignment.enrolleeId).maybeSingle()
+  if (verify.error) throw verify.error
+  if (!verify.data?.payload || verify.data.payload.stationId !== assignment.stationId) {
     throw new Error(`Route assignment verification failed for enrollee ${assignment.enrolleeId}.`)
   }
-  return assignment
+  return payload
 }

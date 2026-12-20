@@ -1,4 +1,4 @@
-# Demo Partner Station: Five Phenotype Enrollees
+# Demo partner station: five phenotype enrollees
 
 The [Harborview seed](../supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql) gives a partner station five fictional enrollees at different journey stages. Use this guide to match the partner's **My Station** display to the seeded records in a non-production walkthrough.
 
@@ -10,21 +10,7 @@ The [Harborview seed](../supabase/migrations/20260715180000_demo_partner_phenoty
 | PHX-004 | Young Person, First-Episode Psychosis (YP-FEP) | Early readiness (gates passed, route just begun) |
 | PHX-005 | Restorative Risk (RR) | Regulation, entry (neither gate passed) |
 
-## Acronym Glossary
-
-- Stressful Life Event (SLE)
-- Stress Vulnerability Scale (SVS)
-- Mental Health Self-Care Agency (MH-SCA) scale
-- Inventory of Psychosocial Functioning (IPF)
-- Brief Inventory of Psychosocial Functioning (B-IPF)
-- Psychosocial Rehabilitation (PSR)
-- Coordinated Specialty Care (CSC)
-- Level of Service / Case Management Inventory (LS/CMI)
-- Crime Prevention Through Environmental Design (CPTED)
-- Row-Level Security (RLS)
-- Remote Procedure Call (RPC)
-
-## Demo Partner Identity
+## Demo partner identity
 
 | Field | Value |
 | --- | --- |
@@ -40,60 +26,42 @@ The [Harborview seed](../supabase/migrations/20260715180000_demo_partner_phenoty
 
 - The [demo partner setup](../verification/demo_partner_setup.sql) provisions the non-production sign-in separately from the station seed. The authentication user and contact person have the same identifier; the identity-bridge trigger updates the seeded `atlas.people` row.
 - `auth.users.raw_user_meta_data.organization_name` is `Harborview Family Advocacy Center`, the name used to look up the station in `atlas.v_partner_station_directory`.
-- RLS visibility: `atlas.fn_can_access_enrollment_as_staff` only admits navigators assigned to an enrollment or supervisors of those navigators. So Harper Voss carries one `atlas.supervisor_navigator_assignments` edge over Devon Marsh. This is the documented mechanism (not a workaround) by which the partner login can read the five demo enrollments through the invoker views; the side effect is that Harper appears as Devon's overseer in supervisor rollups, which is acceptable for the demo and removed by teardown.
+- Row-Level Security (RLS) visibility: `atlas.fn_can_access_enrollment_as_staff` only admits navigators assigned to an enrollment or supervisors of those navigators. So Harper Voss carries one `atlas.supervisor_navigator_assignments` edge over Devon Marsh. This is the documented mechanism by which the partner login can read the five demo enrollments through the invoker views; the side effect is that Harper appears as Devon's overseer in supervisor rollups, which is acceptable for the non-production walkthrough. Retiring that environment removes the edge with the fixture. The seed tags fixture rows for later enumeration; this repository does not ship a Harborview teardown script.
 - Partner scoping in the app: the partner role scopes its strip to enrollments tagged `atlas_demo` in `atlas.demo_record_tags` (`record_type = 'enrollments'`), which is exactly how these five are tagged.
 
 ### Station capability profile
 
 Harborview submits DV-focused service capacity: `atlas.partner_z_code_capabilities` (relation `specialize`, source `survey`) and `atlas.partner_z_code_burden_scores` are seeded for Z65.4 (9), Z59.0 (8), Z59.1 (8), Z63.0 (8), Z60.4 (7), Z59.6 (7), Z59.7 (7), Z56.0 (7), Z56.6 (6), Z55.2 (6), Z60.2 (6), Z60.0 (6). Strength is `burden_score / 9.0`. This makes the station rank as a real route candidate and gives the partner radial load real signal.
 
-## Modeling Conventions
+## Modeling conventions
 
 - **Journey phase** is persisted on `atlas.enrollees.current_phase` (`regulation` / `readiness` / `renewal`) and corroborated by route-log phases, so the partner strip and the enrollee profile agree.
 - **Regulation gates** are persisted as completed `atlas.navigator_regulation_test_submissions` rows (types `mh_sca`, threshold 126, and `svs`, threshold 60) with three answer rows each matching the placeholder catalog prompts (`mhsca-1..3`, `svs-1..3`). Readiness visibility in the app is derived from the latest completed pair both having `passed = true`.
-- **Z-code burden (radial load)** is persisted in `atlas.enrollee_z_codes` with the readiness criteria columns: `code_review_status` (`not_resolved` / `partially_resolved` / `resolved`), `confidence_level` (`low` / `medium` / `high`), and resolution attribution (`resolution_partner_id` / `resolution_partner_name` / `resolution_note`) pointing at Harborview when resolved. `is_resolved` is kept in lockstep with `code_review_status = 'resolved'`.
+- **Z-code burden** is persisted in `atlas.enrollee_z_codes` with the readiness criteria columns: `code_review_status` (`not_resolved` / `partially_resolved` / `resolved`), `confidence_level` (`low` / `medium` / `high`), and resolution attribution (`resolution_partner_id` / `resolution_partner_name` / `resolution_note`) pointing at Harborview when resolved. `is_resolved` is kept in lockstep with `code_review_status = 'resolved'`.
 - **Route plans and station markers**: `atlas.route_plans` + `atlas.route_plan_stops` at the Harborview station. Completed stops surface through `atlas.v_enrollment_station_markers` as history markers.
-- **Timeline entries** are written to both planes the app reads: canonical `atlas.journey_logs` rows, and the runtime route-log document (`atlas.app_config_documents`, surface `singlepane`, key `route_logs`, version `runtime-v1`). Runtime entries use deterministic ids prefixed `demo-phenotype-` so re-seeding replaces rather than duplicates them.
-- **Route assignments** (the "active" dots on the partner strip) are runtime config documents `route_assignment:{enrolleeId}` referencing the Harborview station.
-- **Timeline configuration** is seeded in `atlas.timeline_settings` (9-month plan, regulation cutoff month 3, readiness cutoff month 6) and mirrored to `timeline_config:enrollment:{id}` / `timeline_config:enrollee:{id}` config documents with the standard gate set (regulation at month 0, readiness at month 3, renewal at month 6).
-- **Referral provenance** ("how they refer" → "what comes back"): each participant has one `atlas.public_referral_intake_events` row (source `public_landing`, event type `referral`, status `claimed`, referrer organization Harborview, claimed by Devon Marsh) and one canonical `atlas.referrals` row attributing the Harborview station.
-- **Instruments without schema homes** — the Danger Assessment, IPF narrative results, LS/CMI dynamic risk factors, allostatic load observations, and the Pocket Guide — are recorded as dated timeline entries (journey logs / route logs). The regulation-test table only persists `mh_sca` and `svs` (live check constraint), so IPF improvement is evidenced in renewal-phase log labels, matching the narratives ("IPF marked improvement…").
+- **Timeline entries** are stored as canonical `atlas.journey_logs` rows. The [Harborview seed](../supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql) also writes the shared `route_logs` configuration document. After the [case-record privacy migration](../supabase/migrations/20261220200834_privacy_case_records.sql), mapped entries are copied into `atlas.enrollee_route_log_events` and the leftover document stays stored and unread. The workspace reads the scoped table. Runtime entries use deterministic ids prefixed `demo-phenotype-`. A re-seed after that migration must write the scoped rows, because the copy runs with the migration.
+- **Route assignments** (the "active" dots on the partner strip) reference the Harborview station. The seed writes `route_assignment:{enrolleeId}` configuration documents; the case-record migration copies mapped rows into `atlas.enrollee_route_assignments`, which is what the workspace reads.
+- **Timeline configuration** is seeded in `atlas.timeline_settings` (9-month plan, regulation cutoff month 3, readiness cutoff month 6). The seed also writes `timeline_config:enrollment:{id}` / `timeline_config:enrollee:{id}` documents with the standard gate set (regulation at month 0, readiness at month 3, renewal at month 6). After the case-record migration, the workspace reads `atlas.enrollee_timeline_configs`.
+- **Referral provenance**: each participant has one `atlas.public_referral_intake_events` row (source `public_landing`, event type `referral`, status `claimed`, referrer organization Harborview, claimed by Devon Marsh) and one canonical `atlas.referrals` row attributing the Harborview station.
+- Instruments without schema homes — the Danger Assessment, Inventory of Psychosocial Functioning (IPF) narrative results, Level of Service / Case Management Inventory (LS/CMI) dynamic risk factors, allostatic load observations, and the Pocket Guide — are recorded as dated timeline entries. The regulation-test table only persists `mh_sca` and `svs`.
 
-Deterministic identifiers: every seeded row uses a fixed Universally Unique Identifier (UUID) in the `de300000-…` range (tabulated per phenotype below) and people use `external_ref` values `demo-phenotype-{sv|sp|sa|yp|rr}` so the seed is idempotent and traceable.
+Deterministic identifiers: every seeded row uses a fixed Universally Unique Identifier (UUID) in the `de300000-…` range and people use `external_ref` values `demo-phenotype-{sv|sp|sa|yp|rr}` so the seed is idempotent and traceable.
+
+Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS) scores below are the seeded placeholder-instrument results.
 
 ---
 
 ## 1. SV — Stress-Vulnerable (DV Survivor)
-
-### Phenotype 1 Narrative — SV: Stress-Vulnerable (DV Survivor)
-
-Following an escalation of intimate partner violence compounded by housing instability and financial strain, the participant entered stabilization through a short respite stay focused on immediate safety and nervous system regulation. Removal from the threat environment, restoration of sleep and daily rhythm, and DV-informed peer containment allowed stress vulnerability and self-care agency to stabilize under protected conditions. As regulation held, precision psychosocial rehabilitation targeted unburdening across life-production domains, including relocation to DV-informed housing, severing coercive relational ties, re-establishing voluntary social supports, and stabilizing work routines. Over time, measurable reductions in Z-code burden signaled alleviation of threat, housing insecurity, and social isolation. Renewal was evidenced by marked improvement in psychosocial functioning, reflected in restored independent living, sustained work participation, and safe relational engagement. The participant re-entered valued roles, contributed to survivor peer mentoring and community safety efforts, and demonstrated durable stabilization, with declining allostatic load confirming that protected regulation and unburdening were biologically holding.
-
-**Triggering SLE:** Escalation of intimate partner violence following financial stress and housing instability.
-
-**(strip map)**
-
-*Regulation — Pillars of Stability.* Entry point: Respite visit / stay. SVS: elevated → stabilizing. MH-SCA: low–moderate → stabilizing. Danger Assessment: concerning. Immediate removal from the threat environment. Restoration of sleep, meals, predictability, and low sensory load. Peer containment and DV-informed staff presence. Pocket Guide completed once safety and regulation hold. System state: Regulation is achieved when SVS and MH-SCA stabilize under protected conditions, indicating the nervous system is no longer operating under sustained threat.
-
-*Readiness — Life Production Domains.* Unburdening begins. Habitat: relocation support, DV-informed housing placement, CPTED-aligned safety modifications. Social Networks: severing coercive or unsafe ties, re-establishing non-threatening, voluntary supports. Work: schedule stabilization, graduated return to productivity. Proof of radial load alleviation: measurable reduction in Z-code burden related to victimization, housing instability, social isolation. System interpretation: Readiness is confirmed through observable unburdening across life-production domains, not through insight or symptom report.
-
-*Renewal — Civic Yield.* Proof of reciprocity: marked improvement on the IPF, reflecting stable independent living, restored work participation, safe voluntary relational engagement. Returns to valued roles (employment and caregiving). Participates in survivor peer mentoring and mutual aid. Contributes to community safety dialogues and DV-prevention efforts. Indirect contribution to crime reduction through sustained absence of revictimization and strengthened collective safety. System interpretation: IPF improvement signals the transition from extraction and survival to reciprocal participation and civic integration.
-
-*Honorable Mention (Confirmatory, Not Driving).* As safety and stabilization hold over time, allostatic load declines, confirming that protected regulation and sustained unburdening are biologically holding.
-
-**z-burden (radial load):** Primary Social Risk Signal: Z65.4 – Victim of crime and terrorism (DV anchor). Habitat / Economic Stability: Z59.0 – Homelessness (if displacement occurred), Z59.1 – Inadequate housing, Z59.6 – Low income, Z59.7 – Insufficient social insurance and welfare support. Social Environment / Support: Z60.4 – Social exclusion and rejection, Z63.0 – Problems in relationship with spouse or partner, Z63.7 – Other stressful life events affecting family and household. Education / Work Impact: Z56.0 – Unemployment (if work disruption occurred), Z56.2 – Threat of job loss. Why these matter: these codes encode threat exposure, housing instability, and relational harm — the exact pressure sources PSR is designed to unburden.
-
-### Modeled records — SV
 
 | Field | Value |
 | --- | --- |
 | Person | Selena Vargas, `external_ref` `demo-phenotype-sv`, person id `de300000-0000-0000-0000-000000000011` |
 | Enrollee | id `de300000-0000-0000-0000-000000000012`, case `PHX-001`, date of birth 1989-03-14, `current_phase = 'renewal'` |
 | Enrollment | id `de300000-0000-0000-0000-000000000013`, start 2026-01-12, 9 months, active |
-| Referral | queue record `demo-phenotype-sv-referral`, referred 2026-01-05, claimed by Devon Marsh 2026-01-12; background notes carry the triggering SLE verbatim |
+| Referral | queue record `demo-phenotype-sv-referral`, referred 2026-01-05, claimed by Devon Marsh 2026-01-12 |
 | Regulation gates | MH-SCA completed 2026-02-09, score 132 / threshold 126, passed (submission `…0018`); SVS completed 2026-02-16, score 70 / threshold 60, passed (submission `…0019`) |
 | Route plan | id `…0014`, status `completed`; stops all `completed` at Harborview Main Station: stop 1 Z59.1 (assigned 2026-03-09), stop 2 Z60.4 (assigned 2026-04-13), stop 3 Z56.0 (assigned 2026-05-11) |
-| Route assignment doc | phase `renewal`, assigned 2026-05-11, matched codes Z59.1 / Z60.4 / Z56.0 |
+| Route assignment | phase `renewal`, assigned 2026-05-11, matched codes Z59.1 / Z60.4 / Z56.0 |
 
 Z-codes (all `resolved`, `is_resolved = true`, confidence `high`, resolution partner Harborview Family Advocacy Center):
 
@@ -101,7 +69,7 @@ Z-codes (all `resolved`, `is_resolved = true`, confidence `high`, resolution par
 | --- | --- | --- |
 | Z65.4 | 2026-06-08 | Sustained absence of revictimization; safety plan holding |
 | Z59.0 | 2026-03-30 | Displacement ended at respite entry; no return to homelessness |
-| Z59.1 | 2026-04-06 | Relocated to DV-informed housing with CPTED-aligned modifications |
+| Z59.1 | 2026-04-06 | Relocated to DV-informed housing with Crime Prevention Through Environmental Design (CPTED) modifications |
 | Z59.6 | 2026-05-25 | Income stabilized through sustained work participation |
 | Z59.7 | 2026-05-25 | Benefits and social insurance supports secured |
 | Z60.4 | 2026-05-04 | Voluntary, non-threatening supports re-established |
@@ -110,7 +78,7 @@ Z-codes (all `resolved`, `is_resolved = true`, confidence `high`, resolution par
 | Z56.0 | 2026-06-01 | Graduated return to productivity completed |
 | Z56.2 | 2026-06-01 | Work schedule stabilized; job threat removed |
 
-Timeline entries (journey logs + runtime route logs, ids `demo-phenotype-sv-log-1..9`):
+Timeline entries (journey logs and route-log events, ids `demo-phenotype-sv-log-1..9`):
 
 | # | Phase | Type | Status | Date | Label |
 | --- | --- | --- | --- | --- | --- |
@@ -124,31 +92,9 @@ Timeline entries (journey logs + runtime route logs, ids `demo-phenotype-sv-log-
 | 8 | renewal | sustainedChange | completed | 2026-06-29 | survivor peer mentoring and community safety contribution begun |
 | 9 | renewal | sustainedChange | completed | 2026-07-06 | allostatic load declining — protected regulation biologically holding |
 
-Domains relieved: housing (logs 4), social (logs 5, 8), work (log 6).
-
 ---
 
-## 2. SP — Subthreshold Psychosis (Pre-Conversion)
-
-### Phenotype 2 Narrative — SP: Subthreshold Psychosis (Pre-Conversion)
-
-Following a violent assault and subsequent academic disruption, the participant entered stabilization during a period of heightened stress sensitivity marked by attenuated perceptual disturbances without loss of insight. A brief respite stay emphasizing sleep restoration, sensory regulation, and non-interpretive containment allowed stress amplification to subside and self-care agency to stabilize without pathologizing experience. As regulation held, precision psychosocial rehabilitation focused on unburdening contextual stressors by re-establishing predictable living conditions, anchoring peer connections, and recalibrating academic load. Reduction in stress-linked Z-code burden and diminished environmental amplification of perceptual experiences signaled readiness. Renewal was evidenced by preserved academic enrollment, improved psychosocial functioning, and sustained peer engagement, preventing conversion and supporting continuity of developmental trajectory. Stabilization reduced downstream healthcare utilization risk, with physiologic measures confirming that regulated environments and unburdened routines were holding over time.
-
-**Triggering SLE:** Violent assault followed by academic disruption during college.
-
-**(strip map)**
-
-*Regulation — Pillars of Stability.* Entry point: Short respite stay with monitoring. SVS: elevated → stabilizing. MH-SCA: moderate → stabilizing. Restoration of sleep and circadian rhythm. Sensory regulation and reduced cognitive load. No interpretation, reframing, or pathologizing of experiences. Pocket Guide completed once arousal and vigilance downshift. System state: Regulation is achieved when stress amplification subsides and the individual can maintain self-care and daily rhythm without escalation.
-
-*Readiness — Life Production Domains.* Unburdening begins. Habitat: predictable and low-volatility living conditions. Social Networks: anchored peer connections, reduction of isolation without over-stimulation. Work / School: academic load recalibration, restored routine and expectations. Proof of radial load alleviation: measurable reduction in stress-linked Z-code burden; perceptual disturbances no longer amplified by environmental pressure. System interpretation: Readiness is confirmed when contextual stress no longer escalates attenuated experiences, reducing risk of conversion without suppressing subjectivity.
-
-*Renewal — Civic Yield.* Proof of reciprocity: marked improvement on the IPF, reflecting sustained academic role functioning, peer engagement and relational continuity, balanced leisure and daily structure. Maintains student identity and enrollment. Participates in campus peer-support or mutual aid initiatives. Prevention of conversion contributes to reduced downstream healthcare utilization and improved institutional retention and continuity. System interpretation: IPF improvement reflects preserved developmental trajectory, not symptom absence.
-
-*Honorable Mention (Confirmatory, Not Driving).* As stress amplification resolves and regulation holds, allostatic load stabilizes, confirming that environmental buffering and sustained unburdening are biologically holding.
-
-**z-burden (radial load):** Primary Social Risk Signals: Z65.4 – Victim of crime and terrorism (violent assault), Z60.0 – Problems of adjustment to life-cycle transitions. Education Disruption: Z55.2 – Failed school examinations, Z55.8 – Other problems related to education and literacy, Z55.9 – Problems related to education and literacy, unspecified. Social Environment: Z60.2 – Problems related to living alone, Z60.4 – Social exclusion and rejection. Economic / Role Strain: Z56.6 – Other physical and mental strain related to work (academic workload stress). Why these matter: these codes map stress amplification pathways that elevate conversion risk without asserting disease.
-
-### Modeled records — SP
+## 2. SP — Subthreshold Psychosis
 
 | Field | Value |
 | --- | --- |
@@ -158,7 +104,7 @@ Following a violent assault and subsequent academic disruption, the participant 
 | Referral | queue record `demo-phenotype-sp-referral`, referred 2026-02-23, claimed 2026-03-02 |
 | Regulation gates | MH-SCA completed 2026-04-06, score 129 / 126, passed (`…0028`); SVS completed 2026-04-13, score 68 / 60, passed (`…0029`) |
 | Route plan | id `…0024`, status `active`; stop 1 Z55.2 `completed` (assigned 2026-04-20), stop 2 Z60.2 `completed` (assigned 2026-05-04), stop 3 Z56.6 `active` (assigned 2026-06-01) — all at Harborview Main Station |
-| Route assignment doc | phase `readiness`, assigned 2026-06-01, matched codes Z55.2 / Z60.2 / Z56.6 |
+| Route assignment | phase `readiness`, assigned 2026-06-01, matched codes Z55.2 / Z60.2 / Z56.6 |
 
 Z-codes (readiness late — majority resolved or partially resolved):
 
@@ -184,31 +130,9 @@ Timeline entries (ids `demo-phenotype-sp-log-1..6`):
 | 5 | readiness | intervention | completed | 2026-05-04 | anchored peer connections — isolation reduced without over-stimulation |
 | 6 | readiness | verifiedMilestone | completed | 2026-06-08 | predictable living conditions confirmed — perceptual experiences no longer environmentally amplified |
 
-Domains relieved: education (log 4), social (log 5), housing (log 6).
-
 ---
 
-## 3. SA — Spiritually Active (Spiritual Emergency → Emergence)
-
-### Phenotype 3 Narrative — SA: Spiritually Active (Spiritual Emergency → Emergence)
-
-After a moral rupture followed by intensive contemplative practice without adequate integration support, the participant experienced destabilization driven by uncontained meaning rather than psychopathology. Stabilization began with respite-based grounding focused on restoring sleep, nutrition, daily rhythm, and relational containment without theological interpretation or suppression of experience. As regulation stabilized, precision psychosocial rehabilitation supported unburdening across life-production domains by reintroducing routine, connecting the participant with culturally congruent spiritual mentorship, and re-engaging daily responsibilities. Decreased Z-code burden related to existential distress and social dislocation reflected readiness. Renewal emerged as the participant integrated meaning into reciprocal social roles, demonstrated marked improvement in psychosocial functioning, and contributed to faith-community wellbeing and interfaith educational efforts. Physiologic regulation stabilized as meaning became structurally held within routine and relationship, confirming successful integration rather than suppression.
-
-**Triggering SLE:** Moral rupture followed by intensive contemplative practice without adequate integration or communal grounding.
-
-**(strip map)**
-
-*Regulation — Pillars of Stability.* Entry point: Respite-based grounding. SVS: elevated → stabilizing. MH-SCA: moderate → stabilizing. Restoration of sleep, nutrition, and circadian rhythm. Relational containment without theological interpretation. Reduction of sensory and cognitive overload. Pocket Guide completed with emphasis on grounding and continuity, not suppression or reinterpretation. System state: Regulation is achieved when arousal and fragmentation subside, allowing experience to be held without escalation or loss of functional coherence.
-
-*Readiness — Life Production Domains.* Unburdening begins. Habitat: routine and circadian restoration, predictable daily rhythm. Social Networks: culturally congruent spiritual mentorship, non-extractive, non-institutional support. Work: re-engagement with daily structure and responsibility. Proof of radial load alleviation: measurable reduction in Z-code burden related to existential distress and social dislocation; emotional intensity no longer destabilizes daily functioning. System interpretation: Readiness is confirmed when meaning-rich experiences no longer overwhelm life-production domains, allowing agency to be exercised without fragmentation.
-
-*Renewal — Civic Yield.* Proof of reciprocity: marked improvement on the IPF, reflecting stable daily routine, relational engagement, participation in purposeful work or service. Integrates experience into service-oriented or teaching roles. Contributes to faith-community wellbeing and mutual support. Participates in interfaith or cultural education efforts. Enhances social cohesion, functioning as a protective civic asset rather than a destabilizing influence. System interpretation: IPF improvement signals successful integration of meaning into reciprocal social life, transforming inward intensity into outward contribution.
-
-*Honorable Mention (Confirmatory, Not Driving).* As meaning becomes structurally held within routine and relationship, physiological regulation stabilizes, confirming that integration—not suppression—supports biological coherence.
-
-**z-burden (radial load):** Primary Social Risk Signals: Z65.8 – Other specified problems related to psychosocial circumstances (spiritual emergency / existential rupture). Social Environment: Z60.0 – Problems of adjustment to life-cycle transitions, Z60.3 – Acculturation difficulty (esp. non-normative spiritual frameworks), Z60.4 – Social exclusion and rejection. Support Group Disruption: Z63.7 – Other stressful life events affecting family and household. Work / Role Disruption: Z56.6 – Other physical and mental strain related to work. Why these matter: these codes allow non-pathologizing capture of meaning-related destabilization while keeping the case squarely in PSR territory.
-
-### Modeled records — SA
+## 3. SA — Spiritually Active
 
 | Field | Value |
 | --- | --- |
@@ -216,9 +140,9 @@ After a moral rupture followed by intensive contemplative practice without adequ
 | Enrollee | id `de300000-0000-0000-0000-000000000032`, case `PHX-003`, date of birth 1996-11-27, `current_phase = 'regulation'` |
 | Enrollment | id `de300000-0000-0000-0000-000000000033`, start 2026-06-08, 9 months, active |
 | Referral | queue record `demo-phenotype-sa-referral`, referred 2026-06-01, claimed 2026-06-08 |
-| Regulation gates | SVS completed 2026-06-29, score 66 / 60, passed (`…0039`); MH-SCA completed 2026-06-29, score 112 / 126, **not passed** (`…0038`) — moderate → stabilizing, so readiness is not yet open |
-| Route plan | none yet (regulation phase; deliberate) |
-| Route assignment doc | none |
+| Regulation gates | SVS completed 2026-06-29, score 66 / 60, passed (`…0039`); MH-SCA completed 2026-06-29, score 112 / 126, **not passed** (`…0038`) — readiness is not yet open |
+| Route plan | none yet (regulation phase) |
+| Route assignment | none |
 
 Z-codes (all active, none resolved):
 
@@ -241,27 +165,7 @@ Timeline entries (ids `demo-phenotype-sa-log-1..3`):
 
 ---
 
-## 4. YP-FEP — Young Person, First-Episode Psychosis (Post-Conversion)
-
-### Phenotype 4 Narrative — YP-FEP: Young Person, First-Episode Psychosis (Post-Conversion)
-
-Following academic failure and social isolation during a critical developmental period, the participant experienced a first episode of psychosis that disrupted identity formation and role continuity. Stabilization was achieved through a structured stay combining medication optimization with restoration of daily rhythm, relational safety, and predictable interpersonal contact. Once arousal and fragmentation were sufficiently contained to allow engagement, precision psychosocial rehabilitation focused on unburdening developmental stressors by providing supported living, rebuilding low-demand social connections, and reintroducing education or employment aligned with cognitive and motivational capacity. Reduction in Z-code burden related to isolation and educational disruption confirmed readiness. Renewal was marked by significant improvement in psychosocial functioning, re-establishment of student or worker identity, and participation in peer-led CSC activities, reducing long-term disability risk. Declining allostatic load confirmed that developmental re-integration and sustained role functioning were biologically holding.
-
-**Triggering SLE:** Academic failure combined with social isolation preceding a first psychotic episode during a critical developmental window.
-
-**(strip map)**
-
-*Regulation — Pillars of Stability.* Entry point: Stabilization stay with medication optimization. SVS: elevated → stabilizing. MH-SCA: low → stabilizing. Restoration of daily rhythm and sleep–wake cycle. Relational safety and predictable interpersonal contact. Symptom containment sufficient to restore continuity and engagement. Pocket Guide completed after stabilization holds, not during acute crisis. System state: Regulation is achieved when biological arousal, cognitive fragmentation, and environmental volatility are sufficiently contained to allow sustained engagement in daily life.
-
-*Readiness — Life Production Domains.* Unburdening begins. Habitat: supported living with predictable structure. Social Networks: rebuilding trust and belonging through low-demand, consistent relationships. Work / Education: supported education or employment aligned with cognitive and motivational capacity. Proof of radial load alleviation: measurable reduction in Z-code burden related to social isolation, educational disruption, financial and developmental instability. System interpretation: Readiness is confirmed when stress no longer perpetuates withdrawal or disengagement, allowing functional capacity to re-emerge without escalation.
-
-*Renewal — Civic Yield.* Proof of reciprocity: marked improvement on the IPF, reflecting restored student or worker role functioning, improved social participation, increased independence in daily living. Re-establishes age-appropriate identity as a student or worker. Participates in peer-led CSC or recovery-oriented activities. Reduces long-term disability risk by restoring valued roles early. Contributes to workforce and educational retention, reducing downstream institutional dependence. System interpretation: IPF improvement signals repair of disrupted developmental trajectory, not mere symptom stabilization.
-
-*Honorable Mention (Confirmatory, Not Driving).* As role functioning and social participation stabilize, allostatic load declines, confirming that sustained unburdening and developmental re-integration are biologically holding.
-
-**z-burden (radial load):** Primary Social Risk Signals: Z60.0 – Problems of adjustment to life-cycle transitions (developmental disruption). Education Disruption: Z55.1 – Schooling unavailable and unattainable, Z55.2 – Failed school examinations, Z55.9 – Problems related to education and literacy, unspecified. Social Isolation: Z60.2 – Problems related to living alone, Z60.4 – Social exclusion and rejection. Economic / Functional Impact: Z56.0 – Unemployment, Z56.6 – Other physical and mental strain related to work. Housing: Z59.1 – Inadequate housing (supported living context). Why these matter: these codes encode trajectory rupture, not diagnosis — aligning with CSC and renewal-focused PSR.
-
-### Modeled records — YP-FEP
+## 4. YP-FEP — Young Person, First-Episode Psychosis
 
 | Field | Value |
 | --- | --- |
@@ -271,7 +175,7 @@ Following academic failure and social isolation during a critical developmental 
 | Referral | queue record `demo-phenotype-yp-referral`, referred 2026-04-27, claimed 2026-05-04 |
 | Regulation gates | MH-SCA completed 2026-06-08, score 127 / 126, passed (`…0048`); SVS completed 2026-06-15, score 63 / 60, passed (`…0049`) — readiness newly opened |
 | Route plan | id `…0044`, status `active`; stop 1 Z59.1 `completed` (assigned 2026-06-22), stop 2 Z55.1 `active` (assigned 2026-06-29), stop 3 Z56.0 `planned` (assigned 2026-07-06) — all at Harborview Main Station |
-| Route assignment doc | phase `readiness`, assigned 2026-06-22, matched codes Z59.1 / Z55.1 / Z56.0 |
+| Route assignment | phase `readiness`, assigned 2026-06-22, matched codes Z59.1 / Z55.1 / Z56.0 |
 
 Z-codes (readiness early — unburdening just begun):
 
@@ -297,43 +201,21 @@ Timeline entries (ids `demo-phenotype-yp-log-1..5`):
 | 4 | readiness | intervention | completed | 2026-06-22 | supported living placement with predictable structure |
 | 5 | readiness | intervention | active | 2026-07-06 | supported education re-entry aligned with cognitive and motivational capacity |
 
-Domains relieved: housing (log 4), education (log 5).
-
 ---
 
-## 5. RR — Restorative Risk (DV Offender / Gang-Involved)
-
-### Phenotype 5 Narrative — RR: Restorative Risk (DV Offender / Gang-Involved)
-
-Following an untreated manic episode compounded by structural stress and criminogenic exposure, the participant was involved in a violent incident resulting in court-mandated stabilization. Initial regulation focused on medication adherence, enforced housing separation, removal from criminogenic peers, and establishment of predictable structure alongside clear accountability and safety planning. As impulsivity and environmental triggers were contained, precision psychosocial rehabilitation targeted unburdening across life-production domains through supervised housing, replacement of antisocial networks with pro-social mentors, and structured workforce engagement. Declines in criminogenic Z-code burden and dynamic risk factors confirmed readiness. Renewal was demonstrated by marked improvement in psychosocial functioning, sustained work participation, adherence to community norms, and supervised engagement in restorative justice and violence-interruption roles. Physiologic stabilization accompanied moral repair and governed behavior, supporting durable reductions in risk and measurable gains in community safety and civic trust.
-
-**Triggering SLE:** Untreated manic episode combined with structural stress and criminogenic exposure, resulting in a violent incident.
-
-**(strip map)**
-
-*Regulation — Pillars of Stability.* Entry point: Court-mandated stabilization with enforced housing separation. SVS: high → stabilizing. MH-SCA: low → stabilizing. Medication initiation and adherence monitoring. Physical separation from victim and criminogenic peers. Predictable routine and supervised environment. Pocket Guide completed alongside accountability and safety planning. System state: Regulation is achieved when impulsivity, affective volatility, and environmental triggers are sufficiently contained to prevent recurrence and enable responsibility-bearing participation.
-
-*Readiness — Life Production Domains.* Unburdening begins. Habitat: stable, supervised housing with enforced boundaries. Social Networks: replacement of antisocial peer exposure with mentors and pro-social accountability figures. Work: workforce training and structured daily responsibility. Proof of radial load alleviation: measurable decline in criminogenic Z-code burden; reduction in dynamic LS/CMI risk factors (peer association, impulsivity, instability). System interpretation: Readiness is confirmed when risk is actively governed, not merely suppressed, and the individual can sustain structure without escalation.
-
-*Renewal — Civic Yield.* Proof of reciprocity: marked improvement on the IPF, reflecting sustained work participation, pro-social role engagement, adherence to boundaries and community norms. Participates in restorative justice processes (with survivor consent). Serves in supervised violence-interruption or de-escalation roles. Contributes directly to crime reduction in target zones. Advances community safety and civic trust through visible accountability. System interpretation: IPF improvement signals moral repair expressed through function, not erasure of risk or harm.
-
-*Honorable Mention (Confirmatory, Not Driving).* As accountability, structure, and role-based contribution hold over time, physiological regulation stabilizes, confirming that governed behavior and moral repair are biologically holding.
-
-**z-burden (radial load):** Primary Social Risk Signals: Z65.0 – Conviction in civil and criminal proceedings without imprisonment, Z65.1 – Imprisonment and other incarceration (if applicable). Social Environment / Criminogenic Exposure: Z60.4 – Social exclusion and rejection, Z63.0 – Problems in relationship with spouse or partner. Upbringing / Developmental Risk (if present): Z62.810 – Personal history of physical and sexual abuse in childhood, Z62.811 – Personal history of psychological abuse in childhood, Z62.812 – Personal history of neglect in childhood. Economic / Work Instability: Z56.0 – Unemployment, Z56.6 – Other physical and mental strain related to work. Housing / Structural Stress: Z59.1 – Inadequate housing, Z59.7 – Insufficient social insurance and welfare support. Why these matter: these codes allow risk to remain visible while still supporting a restorative, accountability-centered PSR pathway.
-
-### Modeled records — RR
+## 5. RR — Restorative Risk
 
 | Field | Value |
 | --- | --- |
 | Person | Ray Rivera, `external_ref` `demo-phenotype-rr`, person id `de300000-0000-0000-0000-000000000051` |
 | Enrollee | id `de300000-0000-0000-0000-000000000052`, case `PHX-005`, date of birth 1993-07-08, `current_phase = 'regulation'` |
 | Enrollment | id `de300000-0000-0000-0000-000000000053`, start 2026-06-29, 9 months, active |
-| Referral | queue record `demo-phenotype-rr-referral`, referred 2026-06-22 (court-mandated context in background notes), claimed 2026-06-29 |
+| Referral | queue record `demo-phenotype-rr-referral`, referred 2026-06-22, claimed 2026-06-29 |
 | Regulation gates | MH-SCA completed 2026-07-06, score 96 / 126, **not passed** (`…0058`); SVS completed 2026-07-06, score 42 / 60, **not passed** (`…0059`) — entry state, both gates open |
-| Route plan | none yet (deliberate — regulation entry) |
-| Route assignment doc | none |
+| Route plan | none yet (regulation entry) |
+| Route assignment | none |
 
-Z-codes (all active, none resolved — full criminogenic radial load visible):
+Z-codes (all active, none resolved):
 
 | Z-code | Review status | Confidence |
 | --- | --- | --- |
@@ -359,22 +241,22 @@ Timeline entries (ids `demo-phenotype-rr-log-1..3`):
 
 ---
 
-## Station Return Signal Summary
+## Station return signal summary
 
 Use these expectations when the demo identity can read all five seeded enrollments. A fixture check run as the database owner does not establish what a partner can see.
 
 - **Referred dots** for the visible participants at their respective phases. The [strip](../src/features/atlas2026/singlepane/domain/partnerStripJourney.ts) shows distinct unresolved codes first. If all codes are resolved, it shows the resolved set.
 - **Active dots** for SV, SP, and YP-FEP (the three with route assignments to the Harborview station).
-- **Success history**: one record — SV reached renewal (the return signal proving the loop closes).
+- **Success history**: one record — SV reached renewal.
 - **Station markers**: completed Harborview stops for SV (3), SP (2), and YP-FEP (1) via `atlas.v_enrollment_station_markers`.
 - **Radial load**: partner capability network signal from the seeded Harborview specialization rows; enrollee radial loads from the per-phenotype Z-code sets above.
 - One `atlas.station_metric_snapshots` row (5 active enrollments, 12 Z-codes resolved) backing the station metrics view.
 
-## Provisioning Order
+## Provisioning order
 
 1. Use a non-production project with the [migration chain](../supabase/migrations/) installed. The Harborview migration creates station and enrollment records, not sign-in accounts.
 2. Run the [demo partner setup](../verification/demo_partner_setup.sql) there to provision `demo.partner@atlas.test`.
-3. Run the [read-only fixture checks](../verification/demo_phenotypes_verify.sql). Every assertion should report `pass`.
+3. Run the [read-only fixture checks](../verification/demo_phenotypes_verify.sql). Every assertion should report `pass`. Those checks still assert the seed's configuration documents, tags and sign-in account. They do not replace a signed-in partner read of `enrollee_route_log_events` and `enrollee_route_assignments`.
 4. Sign in as the demo partner. If **My Station** is hidden, complete the [partner service-capacity requirements](./users/partner-guide.md); the seed's capability scores are not a completed survey submission. Open **My Station**, check the five phases above, then open strip history for the renewal case.
 
 The `atlas_demo` tag identifies fixture people, enrollees, enrollments, partner and station records, not every dependent row. The verification script checks those tags separately from route logs, assignments and the sign-in account. For production, follow the [go-live gates](./production-go-live-hard-gates.md), not the demo setup.

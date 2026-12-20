@@ -17,7 +17,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for your project. To
 npm run dev
 ```
 
-The public referral page is at `/`, the workspace at `/app`, and standalone partner surveys at `/z-code-surveys`. The older `/service-capacity-survey` address redirects to the service-capacity tab. [Scribe](./docs/it/scribe.md) and [Fleet](./docs/it/fleet.md) also have dedicated routes. The [warm line](./docs/it/prayphone.md) opens the agent console on prayphone-server.
+The public referral page is at `/`, the workspace at `/app`, and standalone partner surveys at `/z-code-surveys`. The older `/service-capacity-survey` address redirects to the service-capacity tab. `/demo` is a passcode-gated sample for partner narrative review. [Scribe](./docs/it/scribe.md) and [Fleet](./docs/it/fleet.md) also have dedicated routes. The [warm line](./docs/it/prayphone.md) opens the agent console on prayphone-server.
 
 Use `npm run build` and `npm run preview` for a production build. If the ringtone prebuild reports a pointer instead of audio, run `git lfs pull` with Git Large File Storage (LFS) installed.
 

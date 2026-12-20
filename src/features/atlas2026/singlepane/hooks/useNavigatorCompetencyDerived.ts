@@ -38,10 +38,9 @@ export function useNavigatorCompetencyDerived({
   const navigatorSelfAssessments = useMemo(
     () =>
       mergedNavigatorProgramState.selfAssessments
-        .filter((record) => record.navigatorName === currentNavigatorName)
         .slice()
         .sort((left, right) => new Date(right.submittedAtIso).getTime() - new Date(left.submittedAtIso).getTime()),
-    [currentNavigatorName, mergedNavigatorProgramState.selfAssessments]
+    [mergedNavigatorProgramState.selfAssessments]
   )
   const navigatorSelfAssessmentSummary = useMemo(
     () => buildNavigatorSelfAssessmentSummary(navigatorSelfAssessments),
@@ -125,10 +124,9 @@ export function useNavigatorCompetencyDerived({
   const navigatorSupervisionSessions = useMemo(
     () =>
       mergedNavigatorProgramState.supervisionSessions
-        .filter((record) => record.navigatorName === currentNavigatorName)
         .slice()
         .sort((left, right) => new Date(right.sessionAtIso).getTime() - new Date(left.sessionAtIso).getTime()),
-    [currentNavigatorName, mergedNavigatorProgramState.supervisionSessions]
+    [mergedNavigatorProgramState.supervisionSessions]
   )
   const navigatorIntervalRules = useMemo(
     () =>

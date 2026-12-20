@@ -23,7 +23,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['administrator', 'supervisor', 'navigator', 'partner', 'enrollee']
+              values: ['t1', 't2', 't2b', 't3', 't3a', 't4', 't4plus', 'partner', 'enrollee']
 
   - name: fact_enrollment_snapshot_daily
     columns:

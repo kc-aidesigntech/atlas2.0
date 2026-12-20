@@ -1,13 +1,5 @@
 import type { RegulationTestType } from '@/features/atlas2026/shared/contracts'
 
-/**
- * Assessment catalog + scoring engine.
- *
- * Purpose:
- * - defines instrument metadata/prompt contracts for regulation and renewal stages.
- * - computes both app-gate and official scoring summaries from response payloads.
- */
-
 export type AssessmentStage = 'regulation' | 'renewal'
 export type AssessmentPromptKind = 'number' | 'applicability'
 export type AssessmentScoringDirection = 'functioning' | 'impairment' | 'none'
@@ -165,10 +157,8 @@ function bipfPrompt(id: string, label: string, description: string, sectionId: s
 }
 
 export const ASSESSMENT_DEFINITIONS: AssessmentDefinition[] = [
-  // Regulation instruments are currently placeholder-compatible and intentionally
-  // minimal, while renewal instruments preserve richer official scoring semantics.
-  // Production go-live requires either approved MH-SCA/SVS content or an explicit
-  // client placeholder waiver — see docs/production-go-live-hard-gates.md (gate 4).
+  // Regulation instruments stay placeholder-minimal; renewal instruments keep official scoring.
+  // Production go-live requires approved MH-SCA/SVS content or an explicit placeholder waiver.
   {
     type: 'mh_sca',
     stage: 'regulation',

@@ -1,7 +1,3 @@
-/**
- * Standalone authenticated route for the z-code survey suite, allowing users to
- * switch between service-capacity and domain-spectrum tabs in one place.
- */
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'

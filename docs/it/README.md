@@ -5,7 +5,7 @@
 1. [Commission the project](./commissioning.md). Use the [environment template](../../env.template) for build settings and the [commissioning appendix](../HOW_TO_COMMISSION_SYSTEM.md) for troubleshooting.
 2. [Configure sign-in and identity](./auth-and-identity.md). The [tier reference](../tiers.md) lists staff permission keys; changing a menu does not grant data access.
 3. Check the [database and migration contracts](./database.md) and [security model](./security-model.md). The [Row-Level Security (RLS) inventory](./rls-inventory.md) covers database policies.
-4. For a pilot, follow the [facilitator guide](../users/pilot-guide.md). For production, use the [go-live gates](../production-go-live-hard-gates.md) and [partner checklist](../partner-go-live-checklist.md). [Security and compliance](./security.md) links to the policies and control owners.
+4. For a pilot, follow the [facilitator walkthrough](../../PILOT.md). Participants use the [pilot session guide](../users/pilot-guide.md). For production, use the [go-live gates](../production-go-live-hard-gates.md) and [partner checklist](../partner-go-live-checklist.md). [Security and compliance](./security.md) links to the policies and control owners.
 
 ## Operate a feature
 

@@ -89,13 +89,34 @@ def main():
             sql("-f", VERIFY / "privacy_navigator_records.sql")
             sql("-f", "-", source="""
 -- Confirm the installed grants after the role scenarios.
-select case when exists (
-  select 1 from information_schema.role_table_grants
+do $$
+declare
+  detail text;
+begin
+  select string_agg(format('%s %s %s', table_name, grantee, privilege_type), ', ')
+    into detail
+  from information_schema.role_table_grants
   where table_schema='atlas' and table_name in (
     'navigator_ipscc_encounter_submissions','navigator_ips_self_assessments',
     'supervisor_ips_assessments','navigator_create_sessions','navigator_create_reflections'
-  ) and grantee in ('anon','PUBLIC')
-) then 1/0 else 1 end;
+  ) and (
+    grantee in ('anon','PUBLIC')
+    or (table_name='navigator_ipscc_encounter_submissions' and grantee='authenticated')
+  );
+  if detail is not null then
+    raise exception 'Unexpected table grant: %', detail;
+  end if;
+  if exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='atlas' and c.relname in (
+      'navigator_ipscc_encounter_submissions','navigator_ips_self_assessments',
+      'supervisor_ips_assessments','navigator_create_sessions','navigator_create_reflections',
+      'navigator_interval_schedule','navigator_personal_program_state'
+    ) and not c.relrowsecurity
+  ) then
+    raise exception 'Navigator record tables must keep row security enabled';
+  end if;
+end $$;
 """)
         finally:
             run(binary("pg_ctl"), "-D", db, "-m", "immediate", "-w", "stop", stdout=subprocess.DEVNULL)

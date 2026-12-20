@@ -64,7 +64,7 @@ def verify(script):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=[
             "--disable-background-networking", "--disable-component-update", "--host-resolver-rules=MAP * ~NOTFOUND"])
-        for mode in ["off", "missing", "denied", "approved", "revoked"]:
+        for mode in ["off", "missing", "denied", "approved", "revoked", "switched"]:
             ctx = browser.new_context(offline=True, service_workers="block")
             page = ctx.new_page()
             page.set_default_timeout(5000)
@@ -102,11 +102,13 @@ def verify(script):
                 assert page.evaluate("mic") == 1
                 if mode == "revoked":
                     page.evaluate("window.mode='denied'")
+                if mode == "switched":
+                    page.evaluate("window.session={access_token:'other.session.token',user:{id:'other-user'}}")
                 stop.click()
                 transcript = page.get_by_role("textbox", name="conversation transcript")
                 expect(transcript).to_be_visible()
                 posts = [c for c in page.evaluate("calls") if c["method"] == "POST"]
-                if mode == "revoked":
+                if mode in ["revoked", "switched"]:
                     assert not posts
                     expect(transcript).to_have_value("")
                 else:
@@ -122,4 +124,4 @@ def verify(script):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         verify(build(Path(work)))
-    print("Scribe: manual/off, missing, denied, approved recording and revoked access passed offline.")
+    print("Scribe: manual/off, missing, denied, approved recording, revoked access and switched account passed offline.")

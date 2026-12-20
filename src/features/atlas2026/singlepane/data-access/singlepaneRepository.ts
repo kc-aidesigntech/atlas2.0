@@ -16,12 +16,10 @@ export {
   loadEnrolleeClaimCards,
   loadNavigatorEnrollmentAssignments,
   loadSupervisorNavigatorClaimCards,
-  materializeClaimedReferralIntoEnrollment,
   releaseSupervisorNavigator,
   unassignNavigatorEnrollmentFromSelf,
   upsertEnrollmentInferredZCodes
 } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
-export type { ReferralClaimMaterializationResult } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 
 export {
   invalidateJourneyStationMarkersCache,
@@ -90,11 +88,7 @@ export {
 } from '@/features/atlas2026/singlepane/data-access/navigatorProfileRepository'
 
 export {
-  deleteEnrolleeBurdenSurveyDraftRecord,
-  loadEnrolleeBurdenSurvey,
-  loadEnrolleeBurdenSurveyHistory,
-  loadLatestEnrolleeBurdenSurveySubmissions,
-  saveEnrolleeBurdenSurvey
+  loadLatestEnrolleeBurdenSurveySubmissions
 } from '@/features/atlas2026/singlepane/data-access/enrolleeBurdenSurveyRepository'
 
 export {

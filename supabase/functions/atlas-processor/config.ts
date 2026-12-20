@@ -21,13 +21,26 @@ function headerValue(value: string | undefined): string {
   return /^[\x21-\x7e]+$/.test(trimmed) ? trimmed : ''
 }
 
+// Platform checks may send only a publishable key or a legacy anonymous token.
+function publicProjectKey(value: string): string {
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(value)) return value
+  const parts = value.split('.')
+  if (parts.length !== 3 || !parts.every((part) => /^[A-Za-z0-9_-]+$/.test(part))) return ''
+  try {
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return payload.role === 'anon' ? value : ''
+  } catch {
+    return ''
+  }
+}
+
 export function projectConfig(env: ReadSetting) {
   const origin = httpsOrigin(env('SUPABASE_URL'))
   let key = ''
   try {
-    key = headerValue(JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS') || '{}').default)
+    key = publicProjectKey(headerValue(JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS') || '{}').default))
   } catch { /* An invalid key map leaves only the legacy anonymous key available. */ }
-  if (!key.startsWith('sb_publishable_')) key = headerValue(env('SUPABASE_ANON_KEY'))
+  if (!key) key = publicProjectKey(headerValue(env('SUPABASE_ANON_KEY')))
   return origin && key ? { origin, key } : null
 }
 

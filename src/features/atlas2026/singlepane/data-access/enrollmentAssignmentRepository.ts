@@ -1,8 +1,7 @@
 import type {
   AtlasRole,
   EnrollmentRequestRecord,
-  NavigatorEnrollmentAssignmentRecord,
-  UnassignedEnrolleePickupRecord
+  NavigatorEnrollmentAssignmentRecord
 } from '@/features/atlas2026/shared/contracts'
 import {
   fetchEnrollmentAssignmentBoard,
@@ -14,15 +13,7 @@ import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } fro
 import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 import { isNavigatorTier } from '@/features/atlas2026/singlepane/domain/roles'
 
-const DEMO_NAVIGATOR_NAME = 'atlas demo navigator'
 let demoTagsTableUnavailable = false
-
-export interface ReferralClaimMaterializationResult {
-  enrollmentId: string
-  enrolleeId: string
-  enrolleeName: string
-  createdAtIso: string
-}
 
 interface NavigatorAssignmentProfileInput {
   enrollmentId: string
@@ -234,35 +225,6 @@ export async function loadEnrolleeClaimCards(): Promise<EnrolleeClaimCard[]> {
     displayName: String(row.display_name || 'enrollee').trim() || 'enrollee',
     isMine: Boolean(row.is_mine)
   }))
-}
-
-export async function materializeClaimedReferralIntoEnrollment(record: UnassignedEnrolleePickupRecord) {
-  if (!record.id || !hasSupabaseConfig || !supabase) return null
-  const payload = {
-    queue_record_id: record.id,
-    full_name: record.fullName,
-    email: record.email || null,
-    phone: record.phone || null,
-    case_id: record.caseId || null,
-    referrer_name: record.referrerName || null,
-    referrer_organization: record.referrerOrganization || null,
-    background_notes: record.backgroundNotes || null,
-    metadata: { demo_tag: 'atlas_demo', demo_record: true, demo_navigator_name: DEMO_NAVIGATOR_NAME }
-  }
-  const { data, error } = await (supabase as any).schema('atlas').rpc('fn_claim_referral_queue_to_enrollment', payload)
-  if (error) throw error
-  const row = Array.isArray(data) ? data[0] : data
-  if (!row || typeof row !== 'object') return null
-  const typed = row as Record<string, unknown>
-  const enrollmentId = String(typed.enrollment_id || typed.enrollmentId || '').trim()
-  const enrolleeId = String(typed.enrollee_id || typed.enrolleeId || '').trim()
-  if (!enrollmentId || !enrolleeId) return null
-  return {
-    enrollmentId,
-    enrolleeId,
-    enrolleeName: String(typed.enrollee_name || typed.enrolleeName || record.fullName || ''),
-    createdAtIso: String(typed.created_at || typed.createdAt || new Date().toISOString())
-  } satisfies ReferralClaimMaterializationResult
 }
 
 export async function upsertEnrollmentInferredZCodes(

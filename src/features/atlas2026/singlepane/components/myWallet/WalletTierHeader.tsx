@@ -69,7 +69,7 @@ export default function WalletTierHeader({
     <div className="atlas-surface-panel relative flex h-full min-h-0 w-full flex-col px-5 py-4">
       <div className="flex flex-wrap items-start gap-3 pt-0.5 sm:flex-nowrap">
         <PrivateProfileImageTile
-          subject={showAccountLines && onReplaceAvatar ? 'account' : null}
+          subject={showAccountLines ? 'account' : null}
           fallbackSrc={fallbackAvatar}
           alt={`${displayName} profile`}
           onSelectFile={onReplaceAvatar}

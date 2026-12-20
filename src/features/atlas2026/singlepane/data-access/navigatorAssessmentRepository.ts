@@ -2,14 +2,6 @@ import type { NavigatorCompetencyAssessmentRecord } from '@/features/atlas2026/s
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 
-/**
- * Navigator competency assessment repository.
- *
- * Purpose:
- * - resolves person/role identities required by assessment tables.
- * - maps normalized persistence rows to User Interface (UI) contract records.
- */
-
 export async function loadNavigatorCompetencyAssessments(): Promise<NavigatorCompetencyAssessmentRecord[]> {
   if (!hasSupabaseConfig || !supabase || !isSinglePaneSupabaseBootstrapEnabled) return []
 

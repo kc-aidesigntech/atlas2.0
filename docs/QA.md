@@ -18,6 +18,7 @@ The [route-ranking fixture](../scripts/test-route-ranking.js) checks the three-s
 - **Assignments and identity:** use the [integration scenarios](./assignment-identity-continuity-integration-scenarios.md) with separate signed-in identities. A change of menu or role view is not a test of another user's database permissions.
 - **Saved records and account settings:** use the [persistence checks](./SINGLEPANE_PERSISTENCE_MATRIX.md) to compare a save with what the same account reads in a fresh session.
 - **Partner and staff workflows:** use the [pilot walkthrough](../PILOT.md) in a non-production environment. For a real site, follow the [production gates](./production-go-live-hard-gates.md) and [partner checklist](./partner-go-live-checklist.md).
+- **Privacy suites:** the [privacy evidence packet](./it/privacy-evidence-and-recovery.md#reproducible-local-rehearsal) lists the navigator, referral, profile-media, case-record and processor checks. Those runners use disposable clusters or simulated services.
 
 ## Measure workspace startup
 

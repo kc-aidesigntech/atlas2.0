@@ -41,20 +41,13 @@ export function buildPendingReferralAssignmentRows(
       .map((row) => row.caseId.trim().toLowerCase())
       .filter(Boolean)
   )
-  const existingNameKeys = new Set(
-    enrollmentRows
-      .map((row) => row.enrolleeName.trim().toLowerCase())
-      .filter(Boolean)
-  )
 
   return pickupQueue
     .filter((record) => record.status !== 'archived')
     .filter((record) => {
       const caseKey = record.caseId.trim().toLowerCase()
-      if (caseKey && existingCaseIds.has(caseKey)) return false
-      const nameKey = record.fullName.trim().toLowerCase()
-      if (!caseKey && nameKey && existingNameKeys.has(nameKey)) return false
-      return true
+      // A matching case id hides the pickup row. Display name is not used.
+      return !caseKey || !existingCaseIds.has(caseKey)
     })
     .map<NavigatorEnrollmentAssignmentRecord>((record) => ({
       enrollmentId: `pickup:${record.id}`,

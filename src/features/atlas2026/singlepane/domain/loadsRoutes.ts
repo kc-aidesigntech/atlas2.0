@@ -1,7 +1,6 @@
 import type {
   DomainLoad,
   DomainLoadBreakdown,
-  EnrolleeBurdenSurveySubmissionRecord,
   EnrolleeProfile,
   IntervalAssessmentDueItem,
   IntervalAssessmentRule,
@@ -262,18 +261,4 @@ export function buildNavigatorRouteBoardLoadBreakdown(
     socialNetworksTotal: socialRows.length ? socialRows.reduce((sum, row) => sum + row.rawCount, 0) / socialRows.length : 0,
     rows
   }
-}
-
-export function getEnrolleeSurveySortTime(record: EnrolleeBurdenSurveySubmissionRecord) {
-  return new Date(record.updatedAtIso || record.submittedAtIso).getTime()
-}
-
-export function upsertEnrolleeBurdenSurveyHistory(
-  history: EnrolleeBurdenSurveySubmissionRecord[],
-  saved: EnrolleeBurdenSurveySubmissionRecord
-) {
-  return history
-    .filter((record) => record.id !== saved.id && record.draftKey !== saved.draftKey)
-    .concat(saved)
-    .sort((left, right) => getEnrolleeSurveySortTime(right) - getEnrolleeSurveySortTime(left))
 }

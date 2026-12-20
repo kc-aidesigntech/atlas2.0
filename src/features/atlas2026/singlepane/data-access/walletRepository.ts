@@ -182,9 +182,8 @@ export interface WalletPickupCounts {
 }
 
 /**
- * Counts rows with two head requests, one per flag that is true. Row-Level
- * Security (RLS) on `atlas.leads` and `atlas.shift_slots` decides which
- * rows the caller's count includes.
+ * Counts pickup cards with `fn_lead_pickup_cards` and open respite slots
+ * with a head request. Each count is skipped when its flag is false.
  */
 export async function loadWalletPickupCounts(input: { leads: boolean; respiteShifts: boolean }): Promise<WalletPickupCounts> {
   const empty: WalletPickupCounts = { availableLeadCount: null, openRespiteShiftCount: null }

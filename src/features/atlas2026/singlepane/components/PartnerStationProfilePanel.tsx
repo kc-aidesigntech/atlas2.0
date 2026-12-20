@@ -37,7 +37,7 @@ export default function PartnerStationProfilePanel({
         <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap">
           <div className="shrink-0">
           <PrivateProfileImageTile
-            subject={onReplaceAvatar ? 'account' : null}
+            subject="account"
             fallbackSrc={fallbackAvatarSrc}
             alt={`${stationName} profile`}
             onSelectFile={onReplaceAvatar}

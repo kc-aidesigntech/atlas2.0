@@ -22,12 +22,12 @@ Record the organization, station, county, primary and backup contacts, target da
 ## 3. My Station
 
 - [ ] The account organization resolves to a station profile with an organization name and partner identifier; a local placeholder is not evidence that the site exists in the database.
-- [ ] The debut checklist shows ready, **my station** opens, and the station context and specialty markers match the site. County Commons stays hidden; the role switcher cannot give a partner staff access or satisfy an unfinished survey.
+- [ ] After the latest completed burden survey qualifies, **my station** opens, and the station context and specialty markers match the site. County Commons stays hidden; the role switcher cannot give a partner staff access or satisfy an unfinished survey.
 - [ ] For an engineering check of the menu rules, run `node scripts/test-partner-my-station-debut.mjs` from the repository root. This is separate from verifying this site's data.
 
 ## 4. First referral and pickup
 
-- [ ] Submit a synthetic referral on `/` in the approved test environment, or verify the site's authorized first live referral. The submitter receives confirmation, not a browsable intake record. Making a referral does not require unlocking My Station.
+- [ ] Submit a synthetic referral on `/` in the approved test environment, or verify the site's authorized first live referral. The submitter receives confirmation, not a browsable intake record. Making a referral does not require unlocking My Station. If a workstation still holds an older referral queue, a coordinator uses **Check legacy device referrals**; an incomplete match leaves that copy in place and does not resubmit it.
 - [ ] Eligible staff see the pickup card and can claim the unowned lead. Confirm the ownership change; record the time and a restricted evidence reference. A partner inquiry is outreach and does not create an enrollee lead.
 - [ ] Do not expect an enrollment identifier **at pickup**. Admission is separate: the owner or system administrator verifies coverage and any required insurance number/cleared single case agreement, then admits the lead. A `t2b` owner does not become the enrollee's assigned navigator.
 

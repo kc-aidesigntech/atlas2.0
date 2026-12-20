@@ -1,75 +1,41 @@
 import type { TimelineConfig } from '@/features/atlas2026/shared/contracts'
-import {
-  loadConfigPayloadMapByPrefix,
-  loadLatestConfigPayload,
-  loadLocalStorageState,
-  persistLocalStorageState,
-  upsertConfigPayload
-} from '@/features/atlas2026/singlepane/data-access/configDocumentPersistence'
-import { isOptionalSupabaseDataError } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
+import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
-const TIMELINE_CONFIG_KEY_PREFIX = 'timeline_config:'
-const LOCAL_TIMELINE_CONFIGS_KEY = 'atlas2026.singlepane.timeline-configs.v1'
-const ALLOW_SENSITIVE_LOCAL_CACHE = import.meta.env.VITE_ALLOW_SENSITIVE_LOCAL_CACHE === 'true'
-
-function loadLocalTimelineConfigState(): Record<string, TimelineConfig> {
-  if (!ALLOW_SENSITIVE_LOCAL_CACHE) return {}
-  return loadLocalStorageState(LOCAL_TIMELINE_CONFIGS_KEY, {}, (parsed) =>
-    parsed && typeof parsed === 'object' ? parsed as Record<string, TimelineConfig> : {}
-  )
-}
-
-function persistLocalTimelineConfigState(state: Record<string, TimelineConfig>) {
-  if (!ALLOW_SENSITIVE_LOCAL_CACHE) return
-  persistLocalStorageState(LOCAL_TIMELINE_CONFIGS_KEY, state)
+function records() {
+  if (!hasSupabaseConfig || !supabase) throw new Error('Sign in to load timeline settings.')
+  return (supabase as any).schema('atlas')
 }
 
 export async function loadTimelineConfigs(): Promise<Record<string, TimelineConfig>> {
-  const { rows, error } = await loadConfigPayloadMapByPrefix<TimelineConfig>(TIMELINE_CONFIG_KEY_PREFIX)
-  if (error) {
-    if (isOptionalSupabaseDataError(error)) return loadLocalTimelineConfigState()
-    throw error
-  }
-  const normalized = Object.fromEntries((rows || []).map((row) => {
-    const key = row.config_key?.replace(TIMELINE_CONFIG_KEY_PREFIX, '')
+  if (!hasSupabaseConfig || !supabase) return {}
+  const { data, error } = await records().from('enrollee_timeline_configs').select('enrollee_id,enrollment_id,payload')
+  if (error) throw error
+  const normalized: Record<string, TimelineConfig> = {}
+  for (const row of data || []) {
     const payload = row.payload as TimelineConfig | null
-    return key && payload ? [key, payload] : null
-  }).filter((entry): entry is [string, TimelineConfig] => Boolean(entry)))
-  persistLocalTimelineConfigState(normalized)
+    if (!row.enrollee_id || !payload) continue
+    // Bootstrap still looks up enrollment and enrollee aliases from the same row.
+    normalized[`enrollee:${row.enrollee_id}`] = payload
+    normalized[row.enrollee_id] = payload
+    if (row.enrollment_id) normalized[`enrollment:${row.enrollment_id}`] = payload
+  }
   return normalized
-}
-
-function buildTimelineConfigKeys(enrolleeId: string, enrollmentId?: string | null) {
-  const keys = [`enrollee:${enrolleeId}`]
-  if (enrollmentId?.trim()) keys.unshift(`enrollment:${enrollmentId.trim()}`)
-  return keys
 }
 
 export async function saveTimelineConfig(
   ids: { enrolleeId: string; enrollmentId?: string | null },
   config: TimelineConfig
 ): Promise<TimelineConfig> {
-  const keys = buildTimelineConfigKeys(ids.enrolleeId, ids.enrollmentId)
-  const nextLocalState = { ...loadLocalTimelineConfigState() }
-  for (const key of keys) nextLocalState[key] = config
-  persistLocalTimelineConfigState(nextLocalState)
-
-  // Verify each identity alias so enrollment and enrollee lookups cannot diverge.
-  for (const key of keys) {
-    const configKey = `${TIMELINE_CONFIG_KEY_PREFIX}${key}`
-    const error = await upsertConfigPayload(configKey, config)
-    if (error) {
-      if (isOptionalSupabaseDataError(error)) return config
-      throw error
-    }
-    const { payload, error: verifyError } = await loadLatestConfigPayload<TimelineConfig>(configKey)
-    if (verifyError) {
-      if (!isOptionalSupabaseDataError(verifyError)) throw verifyError
-      continue
-    }
-    if (!payload || payload.planStartIso !== config.planStartIso) {
-      throw new Error(`Timeline config verification failed for key ${configKey}.`)
-    }
+  const enrollmentId = ids.enrollmentId?.trim() || null
+  const { error } = await records().from('enrollee_timeline_configs').upsert(
+    { enrollee_id: ids.enrolleeId, enrollment_id: enrollmentId, payload: config },
+    { onConflict: 'enrollee_id' }
+  )
+  if (error) throw error
+  const verify = await records().from('enrollee_timeline_configs').select('payload').eq('enrollee_id', ids.enrolleeId).maybeSingle()
+  if (verify.error) throw verify.error
+  if (!verify.data?.payload || verify.data.payload.planStartIso !== config.planStartIso) {
+    throw new Error(`Timeline config verification failed for enrollee ${ids.enrolleeId}.`)
   }
   return config
 }

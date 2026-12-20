@@ -39,8 +39,7 @@ export function getJourneySteps(
   journey: JourneyAssignment | null,
 ): RoutingStep[] {
   if (!journey) return [];
-  // stepIds can drift from routingSteps when datasets are partially synced across
-  // environments; we intentionally drop unresolved IDs to keep timeline rendering stable.
+  // Unresolved stepIds are dropped so a partial dataset still renders the known steps.
   return journey.stepIds
     .map((stepId) => dataset.routingSteps.find((step) => step.id === stepId))
     .filter((step): step is RoutingStep => Boolean(step));

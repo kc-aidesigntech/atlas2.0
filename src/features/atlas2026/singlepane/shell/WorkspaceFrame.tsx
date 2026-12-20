@@ -6,8 +6,6 @@ interface WorkspaceFrameProps {
   children: ReactNode
 }
 
-// The frame owns only global workspace chrome. Feature panels stay independent
-// so changing overlay or role-routing behavior cannot accidentally alter the shell.
 export default function WorkspaceFrame({ navigation, children }: WorkspaceFrameProps) {
   return (
     <div

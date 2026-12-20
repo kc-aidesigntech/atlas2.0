@@ -76,8 +76,6 @@ export default function AdminOverviewSection({
     })
   }
 
-  // Keep high-signal operational cards together so status scanning remains
-  // predictable while the parent file manages data orchestration only.
   return (
     <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">

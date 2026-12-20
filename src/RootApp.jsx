@@ -1,7 +1,3 @@
-/**
- * Web root shell that decides whether to render auth, standalone survey, or
- * the authenticated single-pane application based on route + session state.
- */
 import React from 'react'
 import { SupabaseAuthProvider, useSupabaseAuth } from '@/auth/SupabaseAuthProvider'
 import { workspaceLoadMetrics } from '@/features/atlas2026/singlepane/workspaceLoadMetrics'

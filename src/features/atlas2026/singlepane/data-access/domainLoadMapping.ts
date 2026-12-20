@@ -364,13 +364,6 @@ export function buildPartnerBurdenBreakdownFromHistory(
   }
 }
 
-/**
- * Domain load mapping helpers shared by repositories/hooks.
- *
- * Purpose:
- * - centralize raw domain aggregation from breakdown totals.
- * - keep radial-chart values aligned to the same mapped-domain rows used in overlays.
- */
 export function toNormalizedRadialDomainLoad(breakdown: DomainLoadBreakdown | null): DomainLoad | null {
   if (!breakdown) return null
   return {

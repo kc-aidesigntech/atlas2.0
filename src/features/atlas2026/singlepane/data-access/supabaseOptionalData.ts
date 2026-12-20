@@ -1,14 +1,6 @@
 const optionalSupabaseFallbackCache = new Map<string, unknown>()
 
 /**
- * Optional-Supabase fallback utilities.
- *
- * Purpose:
- * - classifies permission/schema errors that should degrade gracefully.
- * - memoizes fallback payloads to avoid repeated failing network calls.
- */
-
-/**
  * Classifies an error as a *genuinely optional* data dependency: a feature whose
  * backing relation is simply not deployed in this environment (missing table /
  * undefined view). Only those degrade to a fallback.

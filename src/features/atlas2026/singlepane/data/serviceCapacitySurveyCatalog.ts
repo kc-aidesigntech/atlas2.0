@@ -5,14 +5,6 @@ import type {
   ZCodeSurveySection
 } from '@/features/atlas2026/shared/contracts'
 
-/**
- * Service-capacity survey catalog.
- *
- * Purpose:
- * - defines the default Z-code prompt corpus and burden scoring scale.
- * - provides deterministic helpers for constructing answer payload skeletons.
- */
-
 export const SERVICE_CAPACITY_FORM_VERSION = '2026-z-burden-v2'
 export const ZCODE_DOMAIN_SURVEY_FORM_VERSION = '2026-z-domain-spectrum-v1'
 export const ZCODE_DOMAIN_SCORE_RANGE = { min: 1, max: 99, step: 1 } as const

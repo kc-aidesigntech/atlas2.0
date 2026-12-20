@@ -5,10 +5,6 @@ import { AtlasCloseButton, AtlasTextButton } from '../../components/AtlasPrimiti
 import AccountSettingsPanel from '../components/AccountSettingsPanel'
 import ContextPanels from '../components/ContextPanels'
 import MobileRouteBoardPanel from '../components/MobileRouteBoardPanel'
-// The in-depth enrollee burden survey (EnrolleeBurdenSurveyPanel and its data
-// plumbing in useSinglePaneData / enrolleeBurdenSurveyRepository) is preserved
-// in the repo for future reincorporation, but is un-wired from this entry
-// point in favor of the streamlined Z-code override panel below.
 import EnrolleeZCodeOverridePanel from '../components/EnrolleeZCodeOverridePanel'
 import RoleMenus from '../components/RoleMenus'
 import TopNav from '../components/TopNav'
@@ -140,7 +136,6 @@ export default function SinglePaneWorkspace() {
     regulationReviewError,
     saveRegulationReviewSettings,
     navigatorProgramState,
-    enrolleeBurdenSurveyHistoryByEnrollmentId,
     selectedRouteAssignment,
     appendRouteLog,
     deleteRouteLog,
@@ -158,7 +153,6 @@ export default function SinglePaneWorkspace() {
     isSavingAdminPortalRegistry,
     isSavingAccessMatrix,
     viewerCanWrite,
-    isSavingEnrolleeBurdenSurvey,
     supervisorNavigatorCompetency,
     regulationTestHistory,
     regulationTestStripMarkers,
@@ -170,7 +164,6 @@ export default function SinglePaneWorkspace() {
     profileImageUploadError,
     isUploadingAccountProfileImage,
     accountProfileImageUploadError,
-    enrolleeBurdenSurveyError,
     saveAccountSettings,
     saveAdminPortalRegistry,
     saveAccessMatrixPersonRoles,
@@ -201,15 +194,12 @@ export default function SinglePaneWorkspace() {
     setEnrolleeZCodeResolution,
     overrideEnrolleeZCodes,
     saveRouteAssignment,
-    saveEnrolleeBurdenSurvey,
     setZCodeDomainSurveyAnswerNullification,
     deleteAdminServiceCapacitySubmission,
     saveNavigatorCompetencyAssessment,
     saveNavigatorRegulationTest,
     deleteNavigatorRegulationTestDraft,
-    deleteEnrolleeBurdenSurveyDraft,
     partnerStationSpecialties,
-    reloadEnrolleeBurdenSurveyHistoryForEnrollment,
     applyScribeMenuVisibility,
     refreshAssignmentParityViews
   } = useSinglePaneData()
@@ -279,16 +269,6 @@ export default function SinglePaneWorkspace() {
   const activeEnrolleeSurveyTarget = React.useMemo(
     () => enrollees.find((item) => item.id === enrolleeSurveyTargetId) || null,
     [enrollees, enrolleeSurveyTargetId]
-  )
-  // Preserved burden-survey plumbing: the in-depth survey UI is currently
-  // un-wired (replaced by the streamlined Z-code override), but its history
-  // selector stays intact for future reincorporation.
-  const activeEnrolleeSurveyHistory = React.useMemo(
-    () =>
-      activeEnrolleeSurveyTarget?.enrollmentId
-        ? enrolleeBurdenSurveyHistoryByEnrollmentId[activeEnrolleeSurveyTarget.enrollmentId] || []
-        : [],
-    [activeEnrolleeSurveyTarget, enrolleeBurdenSurveyHistoryByEnrollmentId]
   )
   const standaloneSurveyUrl = React.useMemo(() => {
     if (typeof window === 'undefined') return '/z-code-surveys'
@@ -377,10 +357,6 @@ export default function SinglePaneWorkspace() {
     hashSyncBootstrappedRef.current = true
   }, [selectedRoleConfig.topMenus, setActiveMenu])
 
-  // Opens the streamlined Z-code override overlay (the slot previously used to
-  // launch the in-depth enrollee burden survey, which is preserved for future
-  // reincorporation). The override panel reads the enrollee's live active
-  // z-code details, so no history prefetch is needed here.
   const openEnrolleeZCodeOverride = React.useCallback(
     (enrolleeId: string) => {
       const target = enrollees.find((item) => item.id === enrolleeId) || null
@@ -851,8 +827,7 @@ export default function SinglePaneWorkspace() {
                   style={{ ['--button-border-color' as const]: '#ffffff30', color: '#ffffff' } as React.CSSProperties}
                 />
               </div>
-              {/* Assignment-board quick add intentionally reuses the same referral intake contract so
-                  navigator-created rows land in the pickup queue through one canonical write path. */}
+              {/* Assignment-board quick add uses the same referral intake write path. */}
               <PartnerReferralWorkflowPanel
                 defaultReferrerName={currentNavigatorName || accountSettings.fullName}
                 defaultPartnerOrganizationName={accountSettings.organization.trim()}
@@ -1037,8 +1012,6 @@ export default function SinglePaneWorkspace() {
                     style={{ ['--button-border-color' as const]: '#ffffff30', color: '#ffffff' } as React.CSSProperties}
                   />
                 </div>
-                {/* Streamlined binary override replaces the in-depth burden survey
-                    (EnrolleeBurdenSurveyPanel is preserved for reincorporation). */}
                 <EnrolleeZCodeOverridePanel
                   enrollee={activeEnrolleeSurveyTarget}
                   canEdit={(isNavigatorUi || isAdministratorUi) && viewerCanWrite && canResolveZBurden}

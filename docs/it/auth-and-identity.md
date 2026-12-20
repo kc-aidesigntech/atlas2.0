@@ -13,6 +13,8 @@ A Supabase Auth account identifies the caller. Atlas uses a person row, role ass
 
 Web and mobile accept only a configured project origin, without embedded credentials, a path, query or fragment. Production requires Hypertext Transfer Protocol Secure (HTTPS); development alone accepts unencrypted loopback (`localhost`, `127.0.0.1`, `[::1]`, optional port). The shared client rejects secret/service-role keys, restricts requests to the configured project and does not follow redirects. Ordinary public keys use the `sb_publishable_` form or a legacy anonymous token. A device on the local network is not a loopback host; use a trusted encrypted endpoint for it.
 
+On the web, a sign-in, account switch or sign-out clears the previous account's in-memory workspace records and the known sensitive browser copies before the next account is shown. Session navigation hints stay only for the same signed-in tab until that boundary. An older referral queue that has no account owner is not replayed under the next login.
+
 On native mobile, update/rebuild the app with `expo-secure-store`. On first access the [session adapter](../../apps/mobile/src/lib/sessionStorage.ts) commits each old `AsyncStorage` session value to device secure storage before deleting that plaintext copy. Sign-out clears both stores. Expo web holds the migrated value in memory only. Verify a synthetic sign-in, upgrade from the previous release, restart, refresh and sign-out on each supported native platform. Record only outcomes, not keys or session contents; legacy backups and devices that never upgrade require separate handling.
 
 ## From an Auth user to a working account

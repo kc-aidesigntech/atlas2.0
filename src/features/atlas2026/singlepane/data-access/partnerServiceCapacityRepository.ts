@@ -23,14 +23,6 @@ import type {
 } from '@/features/atlas2026/shared/contracts'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
-/**
- * Partner service-capacity repository adapter.
- *
- * Purpose:
- * - delegates persistence/search operations to shared contracts.
- * - enforces single-pane runtime preconditions for Supabase-backed workflows.
- */
-
 export async function loadPartnerServiceCapacitySurvey(
   organizationName: string,
   draftKey?: string
@@ -40,8 +32,7 @@ export async function loadPartnerServiceCapacitySurvey(
   if (!organizationNameNormalized && !trimmedDraftKey) return null
 
   if (!hasSupabaseConfig || !supabase) {
-    // Survey history is intentionally unavailable in pure local mode because
-    // records are keyed to shared Supabase submissions.
+    // Without Supabase there is no shared submission history to load.
     return null
   }
 

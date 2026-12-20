@@ -161,7 +161,9 @@ def catalog(cluster):
 
     roles = ("anon", "authenticated")
     tables = ("navigator_ipscc_encounter_submissions", "navigator_ips_self_assessments", "supervisor_ips_assessments",
-              "navigator_create_sessions", "navigator_create_reflections", "profile_images", "account_profile_images")
+              "navigator_create_sessions", "navigator_create_reflections", "profile_images", "account_profile_images",
+              "enrollee_case_intakes", "enrollee_route_assignments", "enrollee_timeline_configs",
+              "enrollee_route_log_events", "enrollee_regulation_review_settings")
     for role in roles:
         for schema, table in [("atlas", table) for table in tables] + [("storage", "objects")]:
             require("\tok: no known broad direct path" in line(baseline, schema, table, role), f"False positive: {table}")

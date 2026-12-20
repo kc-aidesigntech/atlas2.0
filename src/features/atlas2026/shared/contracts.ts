@@ -1,8 +1,6 @@
 /**
  * Single-pane and domain User Interface (UI) contracts shared across feature
- * views, hooks, and data-access boundaries. These interaction-facing contracts
- * are distinct from journey, Bill of Materials (BOM), and routing dataset
- * contracts re-exported by `data/contracts.ts`.
+ * views, hooks, and data-access boundaries.
  */
 import type {
   AdminDeletableServiceCapacitySubmissionRecord,
@@ -866,8 +864,8 @@ export interface IntervalAssessmentDueItem {
 }
 
 // Forced regulation review scheduling.
-// Administrator-level cadence policy with per-enrollee enable/disable overrides, persisted
-// as a single JSON config document in atlas.app_config_documents (no dedicated table).
+// Shared cadence defaults stay in atlas.app_config_documents. Per-enrollee enable
+// and cadence overrides live in atlas.enrollee_regulation_review_settings.
 export interface RegulationReviewEnrolleeSetting {
   enrolleeId: string
   enrolleeName: string

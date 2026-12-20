@@ -45,8 +45,8 @@ interface UsePickupQueueActionsInput {
 }
 
 /**
- * Coordinates referral queue claims with enrollment materialization and the
- * navigator program records that share the same persistence boundary.
+ * Coordinates referral queue claims and the navigator program records that
+ * share the same persistence boundary. Claiming a queue row does not admit it.
  */
 export function usePickupQueueActions({
   role,

@@ -17,7 +17,7 @@ Use these gates when putting a real partner site live. Record the target, releas
 | 2 | Migration + Row-Level Security (RLS) commissioning | Correct target versions; catalog flags and synthetic allowed/denied operations checked |
 | 3 | Security and privacy evidence | No unresolved broad access to Protected Health Information (PHI); control owners record external evidence separately |
 | 4 | Regulation instruments | Approved instruments **or** explicit placeholder waiver |
-| 5 | Role end-to-end (E2E) smoke | Admin / navigator / supervisor / partner / public on production-like data |
+| 5 | Role end-to-end (E2E) smoke | Coordinator, Peer Navigator, Supervisor, Peer Resident, partner and public on production-like data |
 | 6 | Partner go-live checklist signed | [partner-go-live-checklist.md](./partner-go-live-checklist.md) complete for first site |
 
 ---
@@ -53,7 +53,7 @@ Roster people marked `atlas.people.is_pilot` are not Auth logins. `atlas.fn_disa
 
 ### Verify
 
-1. On the target, [production preflight](../verification/prod_commission_verify.sql) A–F reports pilot/bridge counts, settings, table flags, required Remote Procedure Call (RPC) signatures and view modes. I–L screen effective navigator/configuration/media access, the bucket's public flag, Transport Layer Security (TLS) and log settings. The queries do not download media. Review every `FAIL` and `REVIEW`; there is no aggregate go-live boolean.
+1. On the target, [production preflight](../verification/prod_commission_verify.sql) A–F reports pilot/bridge counts, settings, table flags, required Remote Procedure Call (RPC) signatures and view modes. I–L screen effective navigator, case-record, configuration and media access, the bucket's public flag, Transport Layer Security (TLS) and log settings. The queries do not download media. Review every `FAIL` and `REVIEW`; there is no aggregate go-live boolean.
 2. The detailed [identity checks](./launch-db-integrity-verification.sql) can return identifiers. Keep any necessary investigation restricted; the sign-off packet needs counts, not email or contact lists.
 3. Run [synthetic access and recovery evidence](./it/privacy-evidence-and-recovery.md) against the release. Staging-only `verification/pilot_verify.sql` and the final transaction in `verification/continuity_phase1_verify.sql` simulate identities. The latter attempts a legacy direct referral update and is not a positive test of the current submission/claim commands. Run neither against the production project.
 

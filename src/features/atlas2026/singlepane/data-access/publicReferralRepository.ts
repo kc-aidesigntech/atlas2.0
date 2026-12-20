@@ -9,12 +9,17 @@ export async function loadPublicReferralQueueRecords(): Promise<UnassignedEnroll
   if (error) throw new Error('Unable to load the referral queue.')
   return (data ?? []).map((row: {
     record_id: string; display_name: string; organization: string | null; submitted_at: string; status: ReferralQueueStatus
-  }) => ({
-    id: row.record_id, fullName: row.display_name, referrerOrganization: row.organization ?? '',
-    referredAtIso: row.submitted_at, status: row.status,
-    dob: '', caseId: '', email: '', phone: '', demographicsSummary: '', referrerName: '',
-    backgroundNotes: '', referrerMessage: '', zCodeTags: [], claimedByNavigatorName: null, claimedAtIso: null
-  }))
+  }) => {
+    // The receipt suffix is the submission attempt, not a clinical field.
+    const attemptId = row.record_id.replace(/^pickup-(?:referral|inquiry)-/, '')
+    return {
+      id: row.record_id, fullName: row.display_name, referrerOrganization: row.organization ?? '',
+      referredAtIso: row.submitted_at, status: row.status,
+      dob: '', caseId: attemptId && attemptId !== row.record_id ? `atlas-intake-${attemptId}` : '',
+      email: '', phone: '', demographicsSummary: '', referrerName: '',
+      backgroundNotes: '', referrerMessage: '', zCodeTags: [], claimedByNavigatorName: null, claimedAtIso: null
+    }
+  })
 }
 
 export async function enqueuePublicReferralQueueRecord(

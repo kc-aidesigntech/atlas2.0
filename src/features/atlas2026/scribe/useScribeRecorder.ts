@@ -5,8 +5,7 @@
  * the first lack container headers and cannot be decoded standalone), we
  * rotate the MediaRecorder every ~45 seconds on the same live stream. Each
  * segment is a complete WebM/MP4 file that is transcribed immediately, so the
- * transcript builds while the conversation continues and no single upload is
- * large enough to hit the Heroku 30-second router timeout.
+ * transcript builds while the conversation continues.
  *
  * The recorder holds audio in memory and passes complete segments to the relay.
  */

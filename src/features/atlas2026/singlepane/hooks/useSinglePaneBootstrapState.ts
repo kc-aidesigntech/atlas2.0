@@ -78,14 +78,6 @@ function toBootstrapErrorMessage(role: AtlasRole, error: unknown): string {
   return `Unable to load ${role} workspace data from the database${detail}. Nothing is shown because the records could not be read.`
 }
 
-/**
- * Bootstraps role-scoped single-pane state.
- *
- * Purpose:
- * - coordinates primary bootstrap payload with auxiliary datasets.
- * - exposes one cohesive state object for screen-level consumers.
- */
-
 export interface SinglePaneBootstrapState {
   isLoading: boolean
   // Loud surface for a failed bootstrap. Non-null whenever the role-scoped domain

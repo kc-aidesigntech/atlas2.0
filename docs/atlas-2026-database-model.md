@@ -4,9 +4,9 @@ Atlas keeps operational records in the PostgreSQL `atlas` schema. This map ident
 
 ## Identity, permission and scope
 
-- Supabase Auth identifies the account. The signup trigger creates its `people` row and, when there is no open role assignment, a Candidate (`t1`) assignment. `people_role_assignments` links people to `roles`; `people_tiers` records Residency standing. `partner` and `enrollee` are non-tier roles. See [auth and identity](./it/auth-and-identity.md) and [tiers](./tiers.md).
+- Supabase authentication (Auth) identifies the account. The signup trigger creates its `people` row and, when there is no open role assignment, a Candidate (`t1`) assignment. `people_role_assignments` links people to `roles`; `people_tiers` records Residency standing. `partner` and `enrollee` are non-tier roles. See [auth and identity](./it/auth-and-identity.md) and [tiers](./tiers.md).
 - `permissions`, `role_permissions` and `user_permission_exceptions` determine permission keys. Relational scope is separate: `navigator_assignments` connects a person to an enrollment; `supervisor_navigator_assignments` connects a supervisor to a navigator; `partner_contact_assignments` connects a person to an organization. Tier changes and changes to these relationships use different [command functions](./sql-rpc-contracts.md).
-- User Interface (UI) menus are not grants. `app_role_navigation` supplies menu settings; `app_config_documents` stores configuration and selected workspace state. Row-Level Security (RLS), database privileges and function bodies govern the actual request. See the [security model](./it/security-model.md).
+- User Interface (UI) menus are not grants. `app_role_navigation` supplies menu settings. `app_config_documents` stores shared configuration, including account settings and survey defaults. Enrollee intakes, route assignments, timelines, route logs and per-enrollee regulation settings live on the [case-record tables](../supabase/migrations/20261220200834_privacy_case_records.sql). Row-Level Security (RLS), database privileges and function bodies govern the actual request. See the [security model](./it/security-model.md).
 
 ## Operational joins
 
@@ -19,6 +19,7 @@ Atlas keeps operational records in the PostgreSQL `atlas` schema. This map ident
 | A lead | Public referrals open unowned `leads`; `fn_claim_lead` sets the owner. `fn_admit_lead` is a separate operation: it checks coverage and any required single case agreement, then creates or reuses the person's enrollee record and active enrollment. It assigns the owner only if their active tier can hold an enrollee. |
 | A competency trend | `navigator_competency_assessments` → `navigator_competency_assessment_answers`. Per supervisor/navigator pair, `v_supervisor_navigator_competency_rollup` averages answers per assessment, then weights the three newest averages 3, 2 and 1, dividing by the sum of the weights present. |
 | A shift | `shift_slots` holds published shifts. A scheduler edits a separate private draft before publication. `respite_shifts` preserves the old read shape; it is not the write target. See [scheduling and subscriptions](./it/calendar-subscriptions.md). |
+| An enrollee case record | `enrollee_case_intakes`, `enrollee_route_assignments`, `enrollee_timeline_configs`, `enrollee_route_log_events` and `enrollee_regulation_review_settings` are keyed by enrollee identifier. Mixed-person configuration keys from older builds stay stored and unread. The [persistence reference](./SINGLEPANE_PERSISTENCE_MATRIX.md) names the live write path. |
 
 Core table definitions and indexes: [care and routing](../supabase/migrations/20260413030025_make_app_alive.sql), [partner survey](../supabase/migrations/20260413030249_partner_service_capacity_surveys.sql), [supervision](../supabase/migrations/20260413030309_supervisor_navigator_competency.sql), and [unified assessments](../supabase/migrations/20260503235500_phase4_unified_assessment_model.sql).
 

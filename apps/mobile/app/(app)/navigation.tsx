@@ -1,7 +1,3 @@
-/**
- * Mobile navigator route shell that hydrates shared Atlas (ATLAS) journey data and
- * gracefully falls back when live Supabase reads are unavailable.
- */
 import {
   type AtlasJsonDataset,
   type EnrollmentStationMarker,

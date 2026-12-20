@@ -87,8 +87,7 @@ export default function PartnerReferralWorkflowPanel({
     partnerContactPhone: ''
   })
 
-  // Recent list intentionally excludes archived rows and caps to a small slice
-  // so this panel remains scannable in constrained single-pane layouts.
+  // Recent list drops archived rows and keeps the newest MAX_RECENT_ROWS.
   const recentRows = useMemo(
     () =>
       recentReferrals

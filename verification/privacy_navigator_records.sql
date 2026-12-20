@@ -70,7 +70,7 @@ select pg_temp.deny('delete from atlas.navigator_ipscc_encounter_submissions');
 select pg_temp.deny('select pg_temp.submit(201,32,42)');
 select pg_temp.deny('select pg_temp.submit(201,32,41)');
 select pg_temp.deny('select pg_temp.submit(201,31,42)');
-select pg_temp.submit(n,31) from generate_series(201,209) n;
+select pg_temp.ok((select count(*)=9 from (select pg_temp.submit(n,31) from generate_series(201,209) n) submitted),'nine assigned encounter writes');
 select pg_temp.ok((select count(*)=9 and bool_and(item_scores='[]' and instrument_item_means is null
   and note='synthetic navigator note' and navigator_person_id=pg_temp.k(1)) from atlas.fn_my_navigator_encounters()),'nine receipts, no individual or aggregate scores');
 select pg_temp.submit(210,31,41);

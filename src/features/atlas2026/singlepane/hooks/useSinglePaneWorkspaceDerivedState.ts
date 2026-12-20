@@ -90,7 +90,14 @@ export function useSinglePaneWorkspaceDerivedState({
   const profileImages = useProfileImageUploads({
     remoteSessionActive: Boolean(remoteSession),
     selectedEnrollee,
-    ensureEnrolleeImageWriteAllowed: () => ensureWriteAllowed('intake.write', 'replace enrollee profile images'),
+    ensureEnrolleeImageWriteAllowed: () => {
+      if (remoteSession?.targetRole === 'partner' && !remoteSession.partnerGrant?.allowWrite) {
+        throw new Error('This partner troubleshooting session is read-only until the partner grants write access.')
+      }
+      if (!viewer.hasPermission('enrollee_profile.write')) {
+        throw new Error('You do not have permission to replace enrollee profile images.')
+      }
+    },
   })
   const navigatorRouteBoardLoadBreakdown = useMemo(() => (isNavigatorTier(viewerRole) ? buildNavigatorRouteBoardLoadBreakdown(selectedEnrollee, routeCandidates) : null), [routeCandidates, selectedEnrollee, viewerRole])
   const effectiveSelectedLoadBreakdown = useMemo(() => navigatorRouteBoardLoadBreakdown || selectedLoadBreakdown, [navigatorRouteBoardLoadBreakdown, selectedLoadBreakdown])
@@ -223,7 +230,6 @@ export function useSinglePaneWorkspaceDerivedState({
     setPartnerServiceCapacitySurveyError: partnerHistory.setPartnerServiceCapacitySurveyError,
     setBootstrapState,
     ensurePartnerSurveyWriteAllowed: () => ensureWriteAllowed('partnerReferral.submit', 'save partner service-capacity surveys'),
-    ensureEnrolleeSurveyWriteAllowed: (label) => ensureWriteAllowed('intake.write', label),
   })
   const partnerMyStationDebut = useMemo(() => evaluatePartnerMyStationDebut({
     stationProfile: effectivePartnerStationProfile,

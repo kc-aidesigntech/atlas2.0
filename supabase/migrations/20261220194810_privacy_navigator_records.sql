@@ -154,12 +154,20 @@ begin
   if me = new.navigator_person_id then
     if new.status <> 'open' or new.closed_at is not null or new.closed_by_name <> '' or
        (new.supervisor_submission, new.supervisor_signature, new.supervisor_signed_at)
-       is distinct from (coalesce(old.supervisor_submission,''), coalesce(old.supervisor_signature,''), old.supervisor_signed_at) then
+       is distinct from (
+         case when tg_op = 'INSERT' then '' else coalesce(old.supervisor_submission,'') end,
+         case when tg_op = 'INSERT' then '' else coalesce(old.supervisor_signature,'') end,
+         case when tg_op = 'INSERT' then null else old.supervisor_signed_at end
+       ) then
       raise exception 'Only the assigned supervisor can submit their side or close a session' using errcode = '42501';
     end if;
   elsif me = new.supervisor_person_id then
     if (new.supervisee_submission, new.peer_specialist_signature, new.peer_specialist_signed_at)
-       is distinct from (coalesce(old.supervisee_submission,''), coalesce(old.peer_specialist_signature,''), old.peer_specialist_signed_at) then
+       is distinct from (
+         case when tg_op = 'INSERT' then '' else coalesce(old.supervisee_submission,'') end,
+         case when tg_op = 'INSERT' then '' else coalesce(old.peer_specialist_signature,'') end,
+         case when tg_op = 'INSERT' then null else old.peer_specialist_signed_at end
+       ) then
       raise exception 'Only the assigned navigator can submit their side' using errcode = '42501';
     end if;
     new.closed_by_name := case when new.status = 'closed' then new.supervisor_name else '' end;

@@ -1,13 +1,5 @@
 import type { StabilizationPhase, TimelineConfig, TimelineGate } from './types'
 
-/**
- * Timeline configuration normalization and mutation helpers.
- *
- * Purpose:
- * - enforces valid gate/duration invariants for all timeline editors.
- * - exposes deterministic transforms used by User Interface (UI) + persistence layers.
- */
-
 export const DEFAULT_TIMELINE_DURATION_MONTHS = 6
 export const DEFAULT_TIMELINE_MAX_DURATION_MONTHS = 12
 

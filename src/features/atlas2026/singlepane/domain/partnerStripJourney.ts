@@ -40,11 +40,6 @@ export interface PartnerStripJourneyModel {
   successHistory: PartnerStripHistoryRecord[]
 }
 
-/**
- * Builds the partner strip-map projection without owning React state. The projection
- * intentionally anonymizes participant labels while retaining enrollee identifiers for
- * authorized drill-down behavior in the existing partner workspace.
- */
 export function buildPartnerStripJourneyModel({
   isPartnerStationView,
   partnerOrganizationName,

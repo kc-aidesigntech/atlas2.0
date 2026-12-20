@@ -77,7 +77,7 @@ export function useAdminAccessMatrixState({
   }, [])
 
   useEffect(() => {
-    if (!adminPortalRegistry || remoteSessionActive) return
+    if (!adminPortalRegistry || remoteSessionActive || !isSystemAdmin(viewerRole)) return
     const normalizedEmail = (sessionEmail || accountSettings.email || '').trim().toLowerCase()
     if (!normalizedEmail) return
     const existingPerson =
@@ -131,7 +131,7 @@ export function useAdminAccessMatrixState({
     void persistAdminPortalRegistry(registryToSave)
       .then((saved) => setAdminPortalRegistry(saved))
       .catch((error) => console.warn('Unable to persist signup/person continuity update.', error))
-  }, [accountSettings.email, accountSettings.fullName, adminPortalRegistry, remoteSessionActive, role, sessionEmail])
+  }, [accountSettings.email, accountSettings.fullName, adminPortalRegistry, remoteSessionActive, role, sessionEmail, viewerRole])
 
   useEffect(() => {
     if (!isSystemAdmin(viewerRole)) {

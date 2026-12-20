@@ -1,12 +1,6 @@
 import type { AdminPortalFeaturePolicy, AdminPortalRegistry, AdminRoleCapabilityPolicies, AtlasRole } from '@/features/atlas2026/shared/contracts'
-import {
-  loadLatestConfigPayload,
-  upsertConfigPayload
-} from '@/features/atlas2026/singlepane/data-access/configDocumentPersistence'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 import { ATLAS_ROLE_KEYS, normalizeAtlasRoleKey, normalizePersonRoleKeys } from '@/features/atlas2026/singlepane/domain/roles'
-
-const ADMIN_PORTAL_REGISTRY_CONFIG_KEY = 'admin_portal_registry'
 
 function booleanCapabilityMap(value: unknown): Record<string, boolean> {
   if (!value || typeof value !== 'object') return {}
@@ -70,15 +64,25 @@ function normalizeAdminPortalRegistry(payload: Partial<AdminPortalRegistry> | nu
 }
 
 export async function loadAdminPortalRegistry(): Promise<AdminPortalRegistry> {
-  const { payload, error } = await loadLatestConfigPayload<Partial<AdminPortalRegistry>>(ADMIN_PORTAL_REGISTRY_CONFIG_KEY)
-  if (error) throw error
-  return normalizeAdminPortalRegistry(payload)
+  if (!hasSupabaseConfig || !supabase) return normalizeAdminPortalRegistry(null)
+  const atlas = (supabase as any).schema('atlas')
+  const admin = await atlas.rpc('fn_is_system_admin')
+  if (admin.error) throw admin.error
+  if (admin.data === true) {
+    const registry = await atlas.rpc('fn_admin_portal_registry')
+    if (registry.error) throw registry.error
+    return normalizeAdminPortalRegistry(registry.data as Partial<AdminPortalRegistry> | null)
+  }
+  // Non-administrators receive role overlays only. People emails stay unread.
+  const policies = await atlas.rpc('fn_workspace_role_policies')
+  if (policies.error) throw policies.error
+  return normalizeAdminPortalRegistry({ rolePolicies: policies.data || {} })
 }
 
 export async function saveAdminPortalRegistry(registry: AdminPortalRegistry): Promise<AdminPortalRegistry> {
   const normalized = normalizeAdminPortalRegistry({ ...registry, updatedAtIso: new Date().toISOString() })
   if (!hasSupabaseConfig || !supabase) throw new Error('A database connection is required to save the registry.')
-  const error = await upsertConfigPayload(ADMIN_PORTAL_REGISTRY_CONFIG_KEY, normalized)
+  const { data, error } = await (supabase as any).schema('atlas').rpc('fn_save_admin_portal_registry', { p_payload: normalized })
   if (error) throw error
-  return normalized
+  return normalizeAdminPortalRegistry(data as Partial<AdminPortalRegistry>)
 }

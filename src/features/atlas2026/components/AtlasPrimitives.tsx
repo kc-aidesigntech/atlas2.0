@@ -238,8 +238,6 @@ export function AtlasStatusPill({
   )
 }
 
-// Button primitives below intentionally share sign-button treatment so hover,
-// focus, and disabled behavior stay uniform across all shell actions.
 export function AtlasIconBadge({
   children,
   color,

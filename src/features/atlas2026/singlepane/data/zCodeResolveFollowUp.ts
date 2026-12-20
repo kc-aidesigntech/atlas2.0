@@ -1,16 +1,6 @@
 import type { RouteCandidateRecord } from '@/features/atlas2026/shared/contracts'
 import { DEFAULT_SERVICE_CAPACITY_SECTIONS } from './serviceCapacitySurveyCatalog'
 
-/**
- * Contextual follow-up copy for Z-code resolution after a route-board handoff.
- *
- * Purpose:
- * - Keep resolve-note prompts tied to the matched service-line domains instead
- *   of a generic free-text note.
- * - Reuse the canonical service-capacity catalog themes so navigator language
- *   stays aligned with partner capacity surveys.
- */
-
 export interface RouteResolveFollowUpContext {
   stationName: string
   matchedParentCodes: string[]

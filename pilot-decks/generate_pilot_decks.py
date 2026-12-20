@@ -6,10 +6,12 @@ The filenames stay unchanged so existing links continue to open each handout.
 """
 from pathlib import Path
 
+from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import PP_ALIGN
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 
@@ -68,7 +70,7 @@ DECKS = (
                 "Reload and verify the affected person",
                 "Fresh session / affected test account",
                 "Reload after each change. Then sign in as the affected person and repeat the relevant walkthrough action.",
-                "A saved administrator record is a setup check. The affected person's session establishes that person's working access.",
+                "A saved Coordinator record is a setup check. The affected person's session establishes that person's working access.",
                 "pilot",
             ),
             (
@@ -161,7 +163,7 @@ DECKS = (
             ),
             (
                 "Submit your side of a session",
-                "My Wallet / supervision task / C.R.E.A.T.E. desk",
+                "My Wallet / supervision task / session desk",
                 "Open the Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) session for the active pairing. Record and submit your own side.",
                 "The session identifies both participants. The navigator submits their own side; check the generated reflection against the saved notes.",
                 "navigator",
@@ -326,14 +328,21 @@ def closing_slide(prs, deck):
          0.8, 5.65, 11.5, 0.75, 18, WHITE)
 
 
+def set_link_colors(prs):
+    # Theme hyperlink colors paint blue on black unless the scheme uses the Atlas green.
+    theme = prs.slide_masters[0].part.part_related_by(RT.THEME)
+    root = etree.fromstring(theme.blob)
+    scheme = root.find(qn("a:themeElements")).find(qn("a:clrScheme"))
+    scheme.find(qn("a:hlink")).find(qn("a:srgbClr")).set("val", "81BC36")
+    scheme.find(qn("a:folHlink")).find(qn("a:srgbClr")).set("val", "81BC36")
+    theme._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
 def build():
-    root = Path(__file__).resolve().parent.parent
-    for label, target in GUIDES.values():
-        if not (root / target.split("#", 1)[0]).is_file():
-            raise FileNotFoundError(f"{label}: {target}")
     for deck in DECKS:
         prs = Presentation()
         prs.slide_width, prs.slide_height = SLIDE_WIDTH, SLIDE_HEIGHT
+        set_link_colors(prs)
         title_slide(prs, deck)
         for index, step in enumerate(deck["steps"], 1):
             step_slide(prs, deck, index, step)

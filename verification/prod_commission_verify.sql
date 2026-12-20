@@ -96,7 +96,12 @@ with required(table_name) as (select unnest(array[
     'partner_service_capacity_submissions',
     'public_referral_intake_events',
     'people_role_assignments',
-    'app_config_documents'
+    'app_config_documents',
+    'enrollee_case_intakes',
+    'enrollee_route_assignments',
+    'enrollee_timeline_configs',
+    'enrollee_route_log_events',
+    'enrollee_regulation_review_settings'
 ]))
 select table_name, c.relrowsecurity as rls_enabled, c.relforcerowsecurity as rls_forced,
        case when c.oid is null then 'FAIL: missing table'
@@ -122,7 +127,11 @@ from (
     ('fn_save_partner_service_capacity', 'atlas.fn_save_partner_service_capacity(jsonb)'),
     ('fn_save_regulation_test_submission', 'atlas.fn_save_regulation_test_submission(jsonb)'),
     ('fn_navigator_assign_enrollment_to_self', 'atlas.fn_navigator_assign_enrollment_to_self(uuid)'),
-    ('fn_access_matrix_save_partner_contacts', 'atlas.fn_access_matrix_save_partner_contacts(uuid,uuid[])')
+    ('fn_access_matrix_save_partner_contacts', 'atlas.fn_access_matrix_save_partner_contacts(uuid,uuid[])'),
+    ('fn_submit_navigator_encounter', 'atlas.fn_submit_navigator_encounter(uuid,uuid,uuid,jsonb,text,text)'),
+    ('fn_submit_public_referral', 'atlas.fn_submit_public_referral(text,jsonb)'),
+    ('fn_admin_portal_registry', 'atlas.fn_admin_portal_registry()'),
+    ('fn_workspace_role_policies', 'atlas.fn_workspace_role_policies()')
 ) as required(function_name, signature);
 
 -- ---------------------------------------------------------------------------
@@ -194,7 +203,7 @@ where n.nspname = 'atlas'
 --    identities. The remaining probes are independent; none supersedes another.
 -- ---------------------------------------------------------------------------
 
--- I) Direct access to navigator records, mixed-person configuration and media.
+-- I) Direct access to navigator records, case records, mixed-person configuration and media.
 -- The grant functions include PUBLIC, inherited privileges and column grants.
 -- ALL applies to each command; PostgreSQL inherits USING for an omitted WITH
 -- CHECK. For mixed configuration, restrictive and permissive policies are
@@ -211,6 +220,11 @@ with targets(schema_name, table_name, family) as (values
   ('atlas','app_config_documents','config'),
   ('atlas','profile_images','image metadata'),
   ('atlas','account_profile_images','image metadata'),
+  ('atlas','enrollee_case_intakes','case record'),
+  ('atlas','enrollee_route_assignments','case record'),
+  ('atlas','enrollee_timeline_configs','case record'),
+  ('atlas','enrollee_route_log_events','case record'),
+  ('atlas','enrollee_regulation_review_settings','case record'),
   ('storage','objects','object')
 ), clients(role_name) as (values ('anon'),('authenticated')),
 commands(command, code, privilege) as (values

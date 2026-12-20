@@ -1,6 +1,11 @@
-"""Verify the processor permission migration in a disposable, socket-only PostgreSQL database."""
+"""Verify the processor permission migration in a disposable PostgreSQL database."""
+import os
 import runpy
+import shutil
+import subprocess
 import tempfile
+import time
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,7 +105,53 @@ def verify(db):
     assert as_caller(source) == ""
 
 
+class DockerCluster:
+    def __init__(self):
+        self.name = f"atlas-processor-db-{uuid.uuid4().hex[:12]}"
+
+    def sql(self, source, db="postgres"):
+        result = subprocess.run(
+            ["docker", "exec", "-i", self.name, "psql", "-U", "postgres", "-d", db, "-XqAt", "-F", "\t",
+             "-v", "ON_ERROR_STOP=1", "-f", "-"],
+            input=source, text=True, capture_output=True, check=False,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+        return result.stdout.strip()
+
+    def __enter__(self):
+        subprocess.run(["docker", "rm", "-f", self.name], capture_output=True, check=False)
+        started = subprocess.run(
+            ["docker", "run", "-d", "--name", self.name, "--network", "none",
+             "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-bookworm"],
+            capture_output=True, text=True, check=False,
+        )
+        if started.returncode:
+            raise RuntimeError(started.stderr.strip() or "Could not start disposable Docker PostgreSQL.")
+        for _ in range(40):
+            ready = subprocess.run(["docker", "exec", self.name, "pg_isready", "-U", "postgres"],
+                                   capture_output=True, check=False)
+            if ready.returncode == 0:
+                return self
+            time.sleep(0.5)
+        logs = subprocess.run(["docker", "logs", self.name], capture_output=True, text=True, check=False)
+        self.__exit__(None, None, None)
+        raise RuntimeError(logs.stdout + logs.stderr)
+
+    def __exit__(self, *exc):
+        subprocess.run(["docker", "rm", "-f", self.name], capture_output=True, check=False)
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="atlas-processors-") as work, PrivateCluster(Path(work)) as cluster:
-        verify(cluster)
+    bindir = os.environ.get("PG_BINDIR")
+    host_postgres = (Path(bindir) / "postgres").is_file() if bindir else bool(shutil.which("postgres"))
+    if host_postgres:
+        with tempfile.TemporaryDirectory(prefix="atlas-processors-") as work, PrivateCluster(Path(work)) as cluster:
+            verify(cluster)
+    elif shutil.which("docker"):
+        # Host postgres is absent, so the same checks run in a network-isolated container.
+        with DockerCluster() as cluster:
+            verify(cluster)
+    else:
+        raise SystemExit("Install the PostgreSQL server, or Docker with a local postgres image, to run these checks.")
     print("Processor database checks passed: migration replay, bound identity, grants, deny, ownership, assignment, legacy input and retry.")

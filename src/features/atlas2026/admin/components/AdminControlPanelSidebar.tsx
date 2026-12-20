@@ -13,7 +13,6 @@ interface AdminControlPanelSidebarProps {
   registryError: string | null
 }
 
-// The sidebar owns navigation presentation while the parent retains route state.
 export default function AdminControlPanelSidebar({
   accountSettings,
   canManageSystemSettings,

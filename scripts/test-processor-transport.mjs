@@ -152,6 +152,7 @@ for (const [label, opts] of [
   ['invalid approved destination', { settings: { ATLAS_MCP_APPROVED_ORIGIN: 'https://user@processor.invalid/path' } }],
   ['not an allowed site', { settings: { ATLAS_PROCESSOR_WEB_ORIGINS: 'https://other.invalid' } }],
   ['no platform key', { settings: { SUPABASE_PUBLISHABLE_KEYS: '' } }],
+  ['service platform key', { settings: { SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: 'sb_secret_no' }), SUPABASE_ANON_KEY: `header.${Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url')}.signature` } }],
   ['individual permission denied', { permitted: false }],
   ['anonymous identity', { userReply: json({ id: userId, role: 'authenticated', is_anonymous: true }) }],
   ['unverified individual status', { userReply: json({ id: userId, role: 'authenticated' }) }],
@@ -167,6 +168,19 @@ for (const [label, opts] of [
     assert.equal(upstream.length, 0)
   })
 }
+
+test('a different signed-in account cannot send audio or a transcript under the prior editor', async t => {
+  const { browser, upstream } = harness(t)
+  const blob = new Blob(['fixture'])
+  const read = t.mock.method(blob, 'arrayBuffer')
+  const other = 'c0000000-0000-4000-8000-000000000099'
+  await assert.rejects(api.transcribeAudioChunk(blob, undefined, other))
+  const result = await api.generateSoapNote(note, undefined, other)
+  assert.equal(result.usedFallback, true)
+  assert.equal(read.mock.callCount(), 0)
+  assert.equal(browser.length, 0)
+  assert.equal(upstream.length, 0)
+})
 
 test('approved browser to relay to fixed service; each payload rechecks its individual permission', async t => {
   const { browser, permissions, upstream } = harness(t)

@@ -1,9 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AtlasDatabase,
-  EnrolleeBurdenSurveySubmissionInput,
   EnrolleeBurdenSurveySubmissionRecord,
-  EnrolleeBurdenSurveySubmissionStatus,
 } from "./contracts";
 
 function mapSubmissionRow(
@@ -57,52 +55,6 @@ async function listAnswersForSubmissionIds(
   return data || [];
 }
 
-export async function getEnrolleeBurdenSubmissionByDraftKey(
-  client: SupabaseClient<AtlasDatabase>,
-  draftKey: string,
-) {
-  if (!draftKey.trim()) return null;
-  const { data, error } = await client
-    .schema("atlas")
-    .from("enrollee_burden_survey_submissions")
-    .select("*")
-    .eq("draft_key", draftKey)
-    .limit(1);
-
-  if (error) throw error;
-  const submission = data?.[0];
-  if (!submission) return null;
-  const answers = await listAnswersForSubmissionIds(client, [submission.id]);
-  return mapSubmissionRow(submission, answers);
-}
-
-export async function listEnrolleeBurdenSubmissions(
-  client: SupabaseClient<AtlasDatabase>,
-  enrollmentId: string,
-) {
-  if (!enrollmentId.trim()) return [];
-  const { data, error } = await client
-    .schema("atlas")
-    .from("enrollee_burden_survey_submissions")
-    .select("*")
-    .eq("enrollment_id", enrollmentId)
-    .order("updated_at", { ascending: false });
-
-  if (error) throw error;
-  if (!data?.length) return [];
-  const answers = await listAnswersForSubmissionIds(
-    client,
-    data.map((submission) => submission.id),
-  );
-
-  return data.map((submission) =>
-    mapSubmissionRow(
-      submission,
-      answers.filter((answer) => answer.submission_id === submission.id),
-    ),
-  );
-}
-
 export async function listLatestCompletedEnrolleeBurdenSubmissions(
   client: SupabaseClient<AtlasDatabase>,
 ) {
@@ -135,74 +87,4 @@ export async function listLatestCompletedEnrolleeBurdenSubmissions(
       answers.filter((answer) => answer.submission_id === submission.id),
     ),
   );
-}
-
-export async function saveEnrolleeBurdenSubmission(
-  client: SupabaseClient<AtlasDatabase>,
-  input: EnrolleeBurdenSurveySubmissionInput,
-) {
-  // Writes are funneled through the validated SECURITY DEFINER command RPC
-  // (fn_save_enrollee_burden_submission): the whole submission is transmitted
-  // as one JSON packet and the database scopes/validates it atomically. Direct
-  // INSERT/UPDATE on these tables is revoked from the authenticated role.
-  const draftKey = input.draftKey?.trim() || crypto.randomUUID();
-  const status: EnrolleeBurdenSurveySubmissionStatus = input.status || "draft";
-  const completedAtIso = status === "completed" ? input.completedAtIso || new Date().toISOString() : null;
-
-  const payload = {
-    ...input,
-    draftKey,
-    status,
-    completedAtIso,
-  };
-
-  const { data: submissionId, error } = await client
-    .schema("atlas")
-    .rpc("fn_save_enrollee_burden_submission", { payload });
-  if (error) throw error;
-  if (!submissionId) throw new Error("Burden submission save returned no id");
-
-  // Re-read the canonical row + answers so the caller keeps the existing record
-  // shape (the RPC intentionally returns only the submission id).
-  const { data: rows, error: readError } = await client
-    .schema("atlas")
-    .from("enrollee_burden_survey_submissions")
-    .select("*")
-    .eq("id", submissionId as string)
-    .limit(1);
-  if (readError) throw readError;
-  const submission = rows?.[0];
-  if (!submission) throw new Error("Burden submission not found after save");
-
-  const answers = await listAnswersForSubmissionIds(client, [submission.id]);
-  return mapSubmissionRow(submission, answers);
-}
-
-export async function deleteEnrolleeBurdenDraft(
-  client: SupabaseClient<AtlasDatabase>,
-  submissionId: string,
-) {
-  // Capture the record for the return contract before the row is removed.
-  const { data, error } = await client
-    .schema("atlas")
-    .from("enrollee_burden_survey_submissions")
-    .select("*")
-    .eq("id", submissionId)
-    .limit(1);
-
-  if (error) throw error;
-  const submission = data?.[0];
-  if (!submission || submission.status !== "draft") return null;
-
-  const answers = await listAnswersForSubmissionIds(client, [submission.id]);
-  const record = mapSubmissionRow(submission, answers);
-
-  // Deletion (with answer cascade) goes through the scoped command RPC.
-  const { data: deletedId, error: deleteError } = await client
-    .schema("atlas")
-    .rpc("fn_delete_enrollee_burden_draft", { target_submission_id: submission.id });
-  if (deleteError) throw deleteError;
-  if (!deletedId) return null;
-
-  return record;
 }

@@ -1,12 +1,5 @@
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
-/**
- * Shared persistence helpers for single-pane config documents.
- *
- * Purpose:
- * - remove repetitive localStorage + app_config_documents boilerplate.
- * - keep local-first behavior and Supabase fallback behavior consistent.
- */
 export const SINGLEPANE_CONFIG_SURFACE = 'singlepane'
 export const SINGLEPANE_CONFIG_VERSION = 'runtime-v1'
 
@@ -30,9 +23,9 @@ export function loadLocalStorageState<T>(
 }
 
 // Values at or above this length that embed a data Uniform Resource Locator (URL)
-// image are almost certainly legacy full-resolution avatar caches from builds that
-// predate Storage-backed uploads. They are safe to evict: current builds persist
-// only short public URLs, and every pruned key re-hydrates from Supabase or defaults.
+// image are almost certainly leftover full-resolution avatar caches. Current
+// account settings keep no picture address or bytes, so the pruned key reloads
+// without the image.
 const LEGACY_OVERSIZED_CACHE_VALUE_MIN_LENGTH = 100_000
 
 function isLocalStorageQuotaError(error: unknown) {

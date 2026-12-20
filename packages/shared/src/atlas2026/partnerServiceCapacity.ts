@@ -44,7 +44,7 @@ export function derivePartnerCapabilityRelation(score: number) {
 export function aggregatePartnerSurveyAnswersByNormalizedZCode(input: PartnerServiceCapacitySubmissionInput) {
   const grouped = new Map<string, PartnerServiceCapacitySubmissionInput["answers"][number]>();
   input.answers.forEach((answer) => {
-    // "not encountered" and unanswered prompts intentionally do not shape capability derivation.
+    // "not encountered" and unanswered prompts are skipped.
     if (answer.notEncountered || typeof answer.score !== "number") return;
     const existing = grouped.get(answer.normalizedZCode);
     const existingScore = typeof existing?.score === "number" ? existing.score : Number.NEGATIVE_INFINITY;

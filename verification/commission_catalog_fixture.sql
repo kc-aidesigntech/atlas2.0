@@ -32,7 +32,9 @@ do $$
 declare t text;
 begin
   foreach t in array array['navigator_ipscc_encounter_submissions','navigator_ips_self_assessments',
-    'supervisor_ips_assessments','navigator_create_sessions','navigator_create_reflections','profile_images','account_profile_images']
+    'supervisor_ips_assessments','navigator_create_sessions','navigator_create_reflections','profile_images','account_profile_images',
+    'enrollee_case_intakes','enrollee_route_assignments','enrollee_timeline_configs',
+    'enrollee_route_log_events','enrollee_regulation_review_settings']
   loop
     execute format('create table atlas.%I (holder name, mark text)', t);
     execute format('alter table atlas.%I enable row level security', t);

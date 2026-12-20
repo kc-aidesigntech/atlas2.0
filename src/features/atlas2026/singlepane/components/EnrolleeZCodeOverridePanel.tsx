@@ -15,14 +15,9 @@ import type {
 } from '../types'
 
 /**
- * Streamlined enrollee Z-code override panel.
- *
- * Replaces the in-depth enrollee burden survey as the navigator entry point
- * for updating an enrollee's Z-code status. The major Z-code categories render
- * as the standard Z-code coin circles; selecting one opens a card list with
- * checkbox selection of the actual codes in that category. The checked set IS
- * the enrollee's active Z-code set (binary override, not weighted scoring),
- * which keeps partner-capacity matching inputs exact.
+ * Enrollee Z-code override panel. Major categories render as Z-code coins;
+ * selecting one opens the codes in that category. The checked set is the
+ * enrollee's active Z-code set.
  *
  * Unchecking a code that is currently active prompts for a reason that the
  * backend records in the durable "unchecked z-code coin log".
