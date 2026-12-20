@@ -1,12 +1,9 @@
 /**
  * Client for Connect, Recognize, Encourage, Acknowledge, Train, and Empower
- * (C.R.E.A.T.E.) reflection generation via Heroku Model Context Protocol (MCP)
- * → RunPod Ollama `qwen2.5:3b-instruct`. Shares MCP env with Z-code inference.
+ * (C.R.E.A.T.E.) reflection generation via the authorized Model Context Protocol (MCP) relay.
  */
 import type { CreateSessionRecord } from '@/features/atlas2026/shared/contracts'
-import { getAtlasMcpBearer, getSummarizeCreateSessionUrl } from './atlasMcpEnv'
-
-const INFERENCE_BEARER = getAtlasMcpBearer()
+import { callProcessor } from './processorRelay'
 
 /** Maximum sessions sent to MCP / used for local fallback (latest + prior nine). */
 export const CREATE_REFLECTION_SESSION_LIMIT = 10
@@ -113,21 +110,8 @@ export async function generateCreateReflection(
     sessions: sessions.map(serializeSessionForMcp)
   }
 
-  const endpoint = getSummarizeCreateSessionUrl()
   try {
-    const headers: Record<string, string> = { 'content-type': 'application/json' }
-    if (INFERENCE_BEARER) {
-      headers.authorization = `Bearer ${INFERENCE_BEARER}`
-    }
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload)
-    })
-    if (!response.ok) {
-      throw new Error(`Create reflection request failed with status ${response.status}`)
-    }
-    const data = (await response.json()) as { reflectionText?: unknown; model?: unknown }
+    const data = await callProcessor('summarize-create-session', () => payload)
     const reflectionText = typeof data?.reflectionText === 'string' ? data.reflectionText.trim() : ''
     if (reflectionText) {
       return {
@@ -136,9 +120,7 @@ export async function generateCreateReflection(
         usedFallback: false
       }
     }
-  } catch (error) {
-    console.warn('C.R.E.A.T.E. reflection request failed; using local fallback.', error)
-  }
+  } catch { /* The notes below are stitched locally. */ }
 
   return buildOfflineCreateReflection({ ...input, sessions })
 }

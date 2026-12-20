@@ -153,6 +153,9 @@ export interface ZCodeDomainSurveyHistorySummary {
   scoreHistory: ZCodeDomainSurveyAnswerLogRecord[];
 }
 
+type PrayphoneCallerClass = "kiosk" | "anonymous" | "enrollee" | "prospective";
+type PrayphoneRingState = "ringing" | "answered" | "cleared";
+
 export interface AtlasDatabase {
   // Shared Database (DB) contract for typed Supabase calls across web/mobile packages.
   // When schema changes, update this file first so type errors expose cross-layer drift.
@@ -779,33 +782,33 @@ export interface AtlasDatabase {
         Row: {
           id: string;
           session_id: string;
-          state: "ringing" | "answered" | "cleared";
+          state: PrayphoneRingState;
           created_at: string;
           cleared_at: string | null;
           // The conferencer stores every class. atlas.prayphone_ring_sources decides which ones ring.
-          caller_class: "kiosk" | "anonymous" | "enrollee" | "prospective";
+          caller_class: PrayphoneCallerClass;
         };
         Insert: {
           id?: string;
           session_id: string;
-          state?: "ringing" | "answered" | "cleared";
+          state?: PrayphoneRingState;
           created_at?: string;
           cleared_at?: string | null;
-          caller_class?: "kiosk" | "anonymous" | "enrollee" | "prospective";
+          caller_class?: PrayphoneCallerClass;
         };
         Update: Partial<{
-          state: "ringing" | "answered" | "cleared";
+          state: PrayphoneRingState;
           cleared_at: string | null;
-          caller_class: "kiosk" | "anonymous" | "enrollee" | "prospective";
+          caller_class: PrayphoneCallerClass;
         }>;
       };
       prayphone_ring_sources: {
         Row: {
-          source: "kiosk" | "anonymous" | "enrollee" | "prospective";
+          source: PrayphoneCallerClass;
           enabled: boolean;
         };
         Insert: {
-          source: "kiosk" | "anonymous" | "enrollee" | "prospective";
+          source: PrayphoneCallerClass;
           enabled?: boolean;
         };
         Update: Partial<{

@@ -1,337 +1,38 @@
-# How To Commission Atlas (ATLAS)
-
-> **Start here first:** [it/commissioning.md](./it/commissioning.md) — short operating path.  
-> This file remains the **deep appendix** (migration detail and failure signatures).
-
-## Purpose
-
-This document is the detailed commissioning appendix for bringing the repo from local development into a fully functioning Supabase-backed ATLAS system.
-
-It covers:
-
-- environment configuration
-- database migration order
-- runtime cutover requirements
-- access and identity integrity
-- verification steps
-- common failure modes
-
-## Commissioning Strategy
-
-There are two valid commissioning targets.
-
-## Target A: Partner Survey First
-
-Choose this when you need the partner Z-code service-capacity workflow working quickly.
-
-This target powers:
-
-- `http://localhost:5173/service-capacity-survey`
-
-This target does **not** require the full single-pane runtime cutover.
-
-## Target B: Full Single-Pane Runtime
-
-Choose this when you need the main app shell at `/` to render real Supabase-backed operational content for:
-
-- navigator
-- partner
-- supervisor
-- administrator
-
-This target requires the runtime cutover migration and seeded runtime data.
-
-## 1. Provision Supabase
-
-Create or choose a Supabase project and make sure you have:
-
-- project Uniform Resource Locator (URL)
-- publishable key
-- service or secret key for admin-side commissioning work
-
-Set these in the root `.env`:
-
-```env
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_PUBLISHABLE_KEY=...
-SUPABASE_SECRET_KEY=...
-VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false
-```
-
-Notes:
-
-- `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false` is the safe local default.
-- Turn it on only after the full runtime cutover has been completed.
-
-## 2. Apply Database Migrations
-
-Apply migrations in this order:
-
-1. `supabase/migrations/20260114_make_app_alive.sql`
-2. `supabase/migrations/20260401_profile_images.sql`
-3. `supabase/migrations/20260402_partner_service_capacity_surveys.sql`
-4. `supabase/migrations/20260411_grant_delete_partner_service_capacity.sql`
-5. `supabase/migrations/20260411_authorization_foundation.sql`
-6. `supabase/migrations/20260411_supervisor_navigator_competency.sql`
-7. `supabase/migrations/20260412_partner_identifier_records.sql`
-8. `supabase/migrations/20260412_partner_service_capacity_drafts.sql`
-9. `supabase/migrations/20260413_atlas_app_runtime_cutover.sql`
-
-You can apply them with your normal Supabase workflow:
-
-- Supabase Studio Structured Query Language (SQL) editor
-- migration runner already used by your team
-- Supabase Command-Line Interface (CLI), if installed in your environment
-
-## 3. Apply Seeds and Derived Data
-
-Required seed/setup work:
-
-1. Run `supabase/seeds/seed_z_code_taxonomy.sql`
-2. Generate partner capability seed input:
-
-```bash
-npm run data:partner-capabilities
-```
-
-3. Import:
-
-- `sample-data/ATLASDB-excel/partner-capabilities.seed.json`
-
-## 4. Understand What Each Migration Unlocks
-
-## Survey and partner-capacity layer
-
-These migrations enable the partner survey system:
-
-- `20260402_partner_service_capacity_surveys.sql`
-- `20260411_grant_delete_partner_service_capacity.sql`
-- `20260412_partner_identifier_records.sql`
-- `20260412_partner_service_capacity_drafts.sql`
-
-These support:
-
-- survey save/load
-- draft vs completed status
-- survey history
-- partner identifier lookup
-- respondent email capture
-- partner table contact propagation
-
-## Authorization layer
-
-`20260411_authorization_foundation.sql` introduces:
-
-- `atlas.permissions`
-- `atlas.role_permissions`
-- `atlas.user_permission_exceptions`
-- `atlas.authorization_settings`
-
-It also establishes the Row-Level Security (RLS) and permission model used by the survey subsystem.
-
-## Supervisor layer
-
-`20260411_supervisor_navigator_competency.sql` introduces:
-
-- `atlas.supervisor_navigator_assignments`
-- `atlas.navigator_competency_assessments`
-- `atlas.navigator_competency_assessment_answers`
-- `atlas.v_supervisor_navigator_competency_rollup`
-
-## Full single-pane runtime layer
-
-`20260413_atlas_app_runtime_cutover.sql` adds the runtime shell data model for the root app, including:
-
-- `atlas.app_role_navigation`
-- `atlas.app_config_documents`
-- `atlas.v_singlepane_enrollee_profiles`
-- `atlas.v_singlepane_enrollee_domain_load_breakdown`
-- `atlas.v_singlepane_enrollee_domain_loads`
-
-This is the migration that turns the root shell from a sparse placeholder into a data-backed operational shell.
-
-## 5. Commission Identity Integrity
-
-For authenticated access to work correctly:
-
-1. every real app user must map to an `atlas.people` record
-2. that record must use `people.external_ref = auth.uid()::text`
-3. the person must have at least one active row in `atlas.people_role_assignments`
-4. the assigned role must resolve to permissions in `atlas.role_permissions`
-
-Without this, you may see:
-
-- empty views
-- permission-denied responses
-- partial app behavior
-- RLS failures on writes
-
-## 6. Recommended Initial Access Rollout
-
-Do **not** harden permissions immediately on day one.
-
-Keep these authorization settings enabled while commissioning:
-
-- `allow_legacy_public_partner_capacity_read`
-- `allow_legacy_public_partner_capacity_write`
-- `allow_legacy_public_partner_capacity_delete`
-
-Recommended sequence:
-
-1. Commission users and role mappings
-2. Verify survey read/write
-3. Verify history and drafts
-4. Verify partner identifier search
-5. Verify full shell reads
-6. Then disable legacy flags one at a time
-
-## 7. Commission The Root Shell
-
-Once the runtime cutover objects exist and are populated:
-
-1. set this in `.env`:
-
-```env
-VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=true
-```
-
-2. restart the dev server:
-
-```bash
-npm run dev
-```
-
-3. open:
-
-- `http://localhost:5173/`
-
-You should now expect real Supabase-backed shell content instead of the sparse placeholder state.
-
-## 8. Role-Based Verification Pass
-
-Use the app to verify each role.
-
-## Partner
-
-Verify:
-
-- `service capacity` opens the standalone survey route
-- survey history loads
-- draft save/resume works
-- completed records are read-only
-- **My Station** stays hidden until service-capacity commissioning (scored capacity entries + specialty clarity); see `docs/PARTNER_MY_STATION_DEBUT.md`
-
-## Navigator
-
-Verify:
-
-- assigned enrollees populate
-- route planning opens
-- county commons stays hidden for MVP (`SHOW_COUNTY_COMMONS = false`)
-- requests to enroll load if commissioned
-
-## Supervisor
-
-Verify:
-
-- assigned navigator context loads
-- competency records can be created
-- rollup view renders
-
-## Administrator
-
-Verify:
-
-- admin menus render
-- governance/system operations panels appear
-
-## 9. Troubleshooting
-
-## Symptom: Root app is mostly empty
-
-Likely cause:
-
-- `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false`
-- or runtime cutover migrations were not applied
-- or runtime views/tables were created but not populated
-
-## Symptom: Standalone survey loads but saves fail
-
-Likely cause:
-
-- survey migrations missing
-- RLS/policy mismatch
-- auth user not mapped to `atlas.people.external_ref`
-- legacy public write toggle disabled too early
-
-## Symptom: DevTools shows `404` for `v_singlepane_*`
-
-Likely cause:
-
-- `20260413_atlas_app_runtime_cutover.sql` not applied
-
-## Symptom: DevTools shows `401` or `permission denied`
-
-Likely cause:
-
-- grants missing
-- auth user lacks role mapping
-- permissions not resolved
-- full runtime bootstrap enabled before access was commissioned
-
-## Symptom: Partner identifier search returns nothing
-
-Likely cause:
-
-- `20260412_partner_identifier_records.sql` not applied
-- `atlas.partners` lacks primary contact columns/data
-- `atlas.v_partner_identifier_records` has no rows yet
-
-## 10. Rapid Commissioning Checklist
-
-Use this exact order for the fastest route to a truly working system:
-
-1. add env vars
-2. apply migrations through `20260412_partner_service_capacity_drafts.sql`
-3. seed taxonomy and partner capability data
-4. verify `/service-capacity-survey`
-5. commission auth user to `atlas.people.external_ref`
-6. verify survey read/write end to end
-7. apply `20260413_atlas_app_runtime_cutover.sql`
-8. populate runtime config and runtime views
-9. set `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=true`
-10. restart app
-11. verify `/`
-
-## 11. Recommended Operating Split
-
-Until the full runtime shell is fully commissioned:
-
-- use `/service-capacity-survey` for partner survey work
-- keep `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false`
-- treat the root shell as incomplete
-
-That gives you a working production-grade survey workflow sooner, without blocking on the entire operational runtime cutover.
-
-## 12. Production Go-Live Hard Gates
-
-Before first live partner traffic, complete the engineering gates in:
-
-- [production-go-live-hard-gates.md](./production-go-live-hard-gates.md) — pilot ban, migrations/RLS, security residuals, regulation instrument waiver, role smoke
-- [partner-go-live-checklist.md](./partner-go-live-checklist.md) — per-site org → capacity → specializations → My Station → first referrals
-- `verification/prod_commission_verify.sql` — non-destructive production pre-flight (do **not** run `verification/pilot_setup.sql` on production)
-
-Pilot accounts (`@atlas.test`) are for staging only; see [../PILOT.md](../PILOT.md).
-
-## 13. Work scheduling calendar
-Apply the calendar migrations in timestamp order after the shift planner and reclaim migrations. The original five (`20261218210000` through `20261218250000`) include the default-off Google Calendar test setting. Before releasing the updated web client, apply the four scheduling migrations for attention, roster filters, batch operations and unavailability set start dates, ending with `20261219020000_calendar_set_start.sql`. New feed installations need the `personal-calendar` Edge Function. The respite cutover preserves legacy rows in `atlas.respite_shifts_legacy` and exposes the published roster through the original read interface. Older clients that write directly to the respite table must reload the updated web app.
-
-If cutover reports conflicting legacy coverage, inspect the reported row identifiers and reconcile the ambiguous booking before retrying. Do not remove history to get past the check. If a batch publication reports a stale roster, check both source and destination weeks. The published schedule is unchanged by the failed operation; review the new roster before restarting the draft.
-
-Use the [local database rehearsal](../verification/calendar-local.md) for migrations, [notebook checks](../verification/calendar-browser.md) for the application, and [calendar subscription setup](./it/calendar-subscriptions.md) for deployment, access failures, provider refreshes, and real-client testing.
-
-A missing `fn_calendar_planner_load` paired with a failing open-shift count has been observed when the browser was already updated but the database still had only `fn_shift_planner_load`. Use the [live catalog check](./it/calendar-subscriptions.md#planner-fails-to-load) to distinguish a missing migration from an out-of-date schema cache.
-
-If the hosted project rejects `request.jwt.claims` during the personal-calendar migration, retry the rolled-back step with the corrected migration from this repository. It checks the feed owner directly; it does not set request identity variables.
-
-A functioning planner and file download do not prove that the private subscription service is deployed. If the gateway returns `Requested function was not found`, deploy `personal-calendar` to the same project. See the [production route checks](./it/calendar-subscriptions.md#endpoint-and-deployment) for the expected responses without using a staff link.
+# Atlas commissioning appendix
+
+Follow [Commission an Atlas environment](./it/commissioning.md) for the operating sequence. This appendix covers the data a restored database needs, how to verify it, and how to distinguish failures that look alike in the browser.
+
+## Database prerequisites
+
+- The [migration baseline](../supabase/README.md#migration-baseline) must match both the schema and the recorded versions. A chronological replay on a blank project fails before the survey tables are created. A partial selection of the oldest files is not a survey-only installation.
+- The [taxonomy seed](../supabase/seeds/seed_z_code_taxonomy.sql) populates category mappings from `atlas.z_codes.z_group`; it will not create missing Z-code rows. Check the source catalog before inferring that a successful seed populated any mappings. `npm run data:partner-capabilities` generates a sample file, not database rows. A real site's completed classic capacity survey produces its operational burden and capability scores.
+- Keep the legacy public partner-capacity read, write and delete settings **off**. The [hardening migration](../supabase/migrations/20260503175511_20260503_compliance_hardening_phase1_exec.sql) sets all three false, and its settings helper treats a missing row as disabled. Signed-in survey saves use a [command function](../supabase/migrations/20260530132000_fix_partner_capacity_completed_sync_perform.sql).
+- Applying `20261115183000_t2b_no_enrollee_access.sql` can stop if a Peer Resident still holds an open navigator assignment without a qualifying tier. Reassign that enrollment to an eligible holder before retrying; see [tiers](./tiers.md).
+- For work scheduling, the shift planner and reclaim migrations precede the calendar migrations, ending with `20261219020000_calendar_set_start.sql`. The original respite rows remain in `atlas.respite_shifts_legacy`; `atlas.respite_shifts` is the published compatibility **read** view. Clients that previously wrote the table need the updated web app. See the [local rehearsal](../verification/calendar-local.md) and [browser checks](../verification/calendar-browser.md).
+
+## What the verification scripts establish
+
+- [Identity and assignment checks](./launch-db-integrity-verification.sql): bridge coverage, open primary-role counts, relationship views and function **signatures**. These do not prove that the correct caller can execute a command. Non-login people need not have an Auth identity.
+- [Production preflight](../verification/prod_commission_verify.sql): inspect A (pilot identities), B (bridge), C (legacy settings), D (selected table flags), E (signatures) and F (view modes). I–L screen effective navigator/configuration/media access, bucket visibility, transport security and log settings. There is no aggregate go-live boolean. Use the [privacy evidence and recovery guide](./it/privacy-evidence-and-recovery.md) to interpret results and verify actual allowed and denied operations.
+- [Continuity probe](../verification/continuity_phase1_verify.sql): its first three blocks list policies and a function. The final block simulates a legacy navigator claim and attempts a direct referral update in a rolled-back transaction. It is a staging-only probe of the former table interface, not a test of today's public submission or staff pickup commands.
+- [Pilot replay](../verification/pilot_verify.sql): for a staging fixture only. It simulates claims and reports row counts and denials. Verify current tier assignments and relationships in that fixture; historical pilot claims can normalize even when an expected role assignment is missing.
+- [Disposable evidence test](../scripts/test-commission-evidence.py): `python3 scripts/test-commission-evidence.py` creates, backs up, removes and restores two synthetic database records and two separately backed-up private files. It checks allowed/denied access, file digests and modes, and exercises the production catalog queries on known-good and regressed settings. This is a local logical restore. Use the [separate provider procedure](./it/privacy-evidence-and-recovery.md#provider-restore-drill--operator-only) to verify an actual backup or Point-in-Time Recovery (PITR) window, object version, access policies and achieved recovery targets.
+- Use the [real-user site checklist](./partner-go-live-checklist.md) for the partner, navigator, supervisor and public workflows and the [production gates](./production-go-live-hard-gates.md) for instrument approval and security review.
+
+## Failure signatures
+
+| Symptom | Distinguish the causes |
+|---|---|
+| Scribe stays manual or an inference uses local rules | With no operation opt-in, no request is expected. On a synthetic test with opt-in, distinguish an absent Edge Function, denied account/origin, absent secret and upstream failure using the [processor response checks](./it/mcp-consumer.md#verify-and-diagnose). A missing or denied availability response must not be followed by a request containing audio or notes. |
+| `/` shows a referral form, not the workspace | This is the expected public route. Visit `/app`. A local shell with no sign-in prompt can also mean missing project configuration or development bootstrap disabled. |
+| Missing `v_singlepane_*` relation or `PGRST202` on a function | Confirm the browser build points at the intended project, `atlas` is exposed, and the installed object and signature match the client's request before reloading the schema cache. For `fn_get_my_navigator_station_context`, see `20260530131000_fix_navigator_station_context_contract.sql`. |
+| `42501` or a permission banner | Check for a persisted Auth session first, then the table/column or function grant, Row-Level Security (RLS) policy, person bridge and the actual assignment edge. An invoker view needs grants on its underlying objects. An empty scoped result is not proof of a missing grant. |
+| Survey draft saves, but completing the classic capacity survey fails with `query has no destination for result data` | Only completion runs the derived-score synchronization. Check for `20260530132000_fix_partner_capacity_completed_sync_perform.sql`; enabling public writes is not a fix. If history or My Station is empty after a successful save, check partner contact scope, the organization and the latest completed classic survey. |
+| Enrollee roster times out (`57014`) | `v_active_enrollment_roster` uses a set-based, staff-scoped function (`20260720034500_perf_roster_security_definer_setscope.sql`), also updated by the pilot-roster migration. Check the installed definition and the caller's scope. A remembered screen is not proof a fresh roster read succeeded. |
+| Restored record has a valid file pointer, but an authorized download is missing or has the wrong bytes | Check the independent object backup and its version at the common recovery point. Compare the synthetic manifest, lengths and digests before diagnosing it as a grant issue. Do not edit Storage metadata or expose the bucket. |
+| Preflight finds `RLS enabled` yet flags a broad policy, the photo renders at an old public address, or a signed-out device still has a copy | Check inherited grants and both policy sides (I), the private-bucket flag (J), and the [old photo address on fresh and previously primed clients](./it/profile-media.md#verification). Preserve suspected incident evidence before cache cleanup. Origin denial alone cannot recall exported or locally cached copies. |
+| A backend session reports encrypted transport while a provider setting or log review is still unverified | Section K measures only that session and the database minimum. Capture the target's connection-enforcement setting and verify external clients; L inventories possible query/parameter capture, not redaction at every sink. Follow the [target evidence procedure](./it/privacy-evidence-and-recovery.md#target-checks-without-collecting-clinical-records). |
+| An older build reports `QuotaExceededError` on a photograph, or a signed-in-looking profile gets `42501` on `navigator_ipscc_encounter_submissions` | Check for a valid session and an old image cache. Preserve unsynced work before clearing site data; see the [privacy cleanup procedure](./it/privacy-evidence-and-recovery.md#suspected-exposure-and-safe-cleanup) for sensitive copies. Under the private records contract, direct encounter-table access is denied by design: use the matching client and its scoped functions, not a new table grant. |
+| Calendar migration reports conflicting legacy coverage | Reconcile the specific conflicting bookings before retrying; the migration retains the legacy rows. If **publication** instead reports a changed roster, review both weeks and restart the stale draft; the failed batch did not publish partial changes. |
+| Planner function missing and wallet's open-shift count fails, or personal-calendar migration reports `42501` on `request.jwt.claims` | Check the [planner function and both shift columns](./it/calendar-subscriptions.md#planner-fails-to-load). For the rejected migration use the repository version, which checks the feed owner directly; it does not set request identity variables. |
+| A subscription link is issued but the gateway says `Requested function was not found` | Check `personal-calendar` deployment on the **same** project as the database. Test the [documented endpoint responses](./it/calendar-subscriptions.md#endpoint-and-deployment) without using a staff link. For delays after an update, distinguish one-time imports from subscriptions and check [provider refresh](./it/calendar-subscriptions.md#diagnosing-a-refresh). |

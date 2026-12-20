@@ -16,9 +16,6 @@ export function RecordManagementView({
   totalSurveyCardCount,
   resumeDraftRecord,
   resumeDraftPersistedAtLabel,
-  hasPersistedDraft,
-  isResolvingResumeDraft,
-  resumeDraftError,
   myStationDebutRequirements = null,
   canDebutMyStation = true,
   onBackToWorkspace,
@@ -35,9 +32,6 @@ export function RecordManagementView({
   totalSurveyCardCount: number
   resumeDraftRecord: PartnerServiceCapacitySubmissionRecord | null
   resumeDraftPersistedAtLabel: string | null
-  hasPersistedDraft: boolean
-  isResolvingResumeDraft: boolean
-  resumeDraftError: string | null
   /** When provided, shows the My Station commissioning checklist above history. */
   myStationDebutRequirements?: PartnerMyStationDebutRequirement[] | null
   canDebutMyStation?: boolean
@@ -47,10 +41,6 @@ export function RecordManagementView({
   onEditDraftRecord: (record: PartnerServiceCapacitySubmissionRecord) => void
   onDeleteDraftRecord: (record: PartnerServiceCapacitySubmissionRecord) => void
 }) {
-  // Keep resume Call to Action (CTA) visible during resolution/loading/error so users understand draft recovery status immediately.
-  const showResumeRegion = isResolvingResumeDraft || hasPersistedDraft || resumeDraftError
-  const canResumeFromBrowser = hasPersistedDraft && !resumeDraftError
-
   return (
     <AtlasPanel
       kicker={surveyKicker}
@@ -59,21 +49,18 @@ export function RecordManagementView({
       className="rounded-[21px] bg-[var(--surface-panel-soft)]"
       actions={
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-          {showResumeRegion ? (
+          {resumeDraftRecord ? (
             <AtlasTextButton
               onClick={onResumeDraft}
-              disabled={!canResumeFromBrowser || isResolvingResumeDraft}
               className="order-first inline-flex items-center justify-center px-5 py-2.5 text-[13px] font-semibold md:order-none md:text-[14px]"
               style={
                 {
                   ['--button-border-color' as const]: SP_COLORS.yellow,
-                  color: SP_COLORS.yellow,
-                  boxShadow: canResumeFromBrowser && !isResolvingResumeDraft ? '0 0 22px rgba(252,192,26,0.18)' : 'none',
-                  opacity: canResumeFromBrowser && !isResolvingResumeDraft ? 1 : 0.55
+                  color: SP_COLORS.yellow
                 } as React.CSSProperties
               }
             >
-              {isResolvingResumeDraft ? 'Checking saved draft…' : resumeDraftError ? 'Resume unavailable' : 'Resume draft'}
+              Resume draft
             </AtlasTextButton>
           ) : null}
           {onBackToWorkspace ? (
@@ -188,47 +175,32 @@ export function RecordManagementView({
           <AtlasInsetCard className="rounded-[16px] border-white/15 bg-[var(--surface-panel-raised)] px-4 py-6 text-center md:px-5">
             <div className="text-[18px] font-medium text-white md:text-[20px]">No saved surveys yet</div>
             <small className="mt-2 block text-[13px] text-[var(--foreground-secondary)] md:text-[15px]">
-              When you begin a survey, each draft appears here. Use “Start a new survey” above, or resume an in-browser draft when one is available.
+              Use “Start a new survey” above. Drafts appear here once they have been saved to Atlas.
             </small>
           </AtlasInsetCard>
         )}
-        {showResumeRegion ? (
+        {resumeDraftRecord ? (
           <AtlasInsetCard className="rounded-[16px] border-white/20 bg-[#090909] px-4 py-4 md:px-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-                  in-browser draft
+                  most recent saved draft
                 </small>
-                {resumeDraftError ? (
-                  <div className="mt-1 text-[13px]" style={{ color: SP_COLORS.red }}>
-                    {resumeDraftError}
-                  </div>
-                ) : isResolvingResumeDraft ? (
-                  <div className="mt-1 text-[14px] text-white md:text-[15px]">Looking for an unfinished survey saved in this browser…</div>
-                ) : (
-                  <>
                     <div className="mt-1 text-[16px] font-medium text-white md:text-[18px]">
-                      {resumeDraftRecord
-                        ? [resumeDraftRecord.header.firstName, resumeDraftRecord.header.lastName].filter(Boolean).join(' ') || 'Unfinished survey'
-                        : 'Unfinished survey'}
+                      {[resumeDraftRecord.header.firstName, resumeDraftRecord.header.lastName].filter(Boolean).join(' ') || 'Unfinished survey'}
                     </div>
                     <small className="mt-1 block text-[12px] text-[var(--foreground-secondary)] md:text-[13px]">
-                      {resumeDraftRecord?.header.organizationName || 'Draft stored locally in this browser'}
+                      {resumeDraftRecord.header.organizationName || 'Saved draft'}
                       {resumeDraftPersistedAtLabel ? ` · last touched ${resumeDraftPersistedAtLabel}` : ''}
                     </small>
-                  </>
-                )}
               </div>
-              {canResumeFromBrowser ? (
                 <AtlasTextButton
                   onClick={onResumeDraft}
-                  disabled={isResolvingResumeDraft}
                   className="px-4 py-2 text-[13px] font-medium md:text-[14px]"
                   style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
                 >
                   Resume draft
                 </AtlasTextButton>
-              ) : null}
             </div>
           </AtlasInsetCard>
         ) : null}

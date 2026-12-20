@@ -39,12 +39,12 @@ interface SupervisorProfileOverlayProps {
   onClose: () => void
   onToggleManagedNavigator?: (navigatorPersonId: string, isManaged: boolean) => Promise<void> | void
   onSaveSupervisorIpsAssessment: (record: SupervisorIpsAssessmentRecord) => Promise<unknown> | unknown
-  onSaveCreateReflectionOverride: (input: { navigatorName: string; reflectionText: string }) => Promise<unknown> | unknown
-  onRestoreCreateReflectionGenerated: (navigatorName: string) => Promise<unknown> | unknown
+  onSaveCreateReflectionOverride: (input: { navigatorPersonId: string; navigatorName: string; reflectionText: string }) => Promise<unknown> | unknown
+  onRestoreCreateReflectionGenerated: (navigatorPersonId: string) => Promise<unknown> | unknown
   createSessions?: CreateSessionRecord[]
   onSaveCreateSession?: (record: CreateSessionRecord) => Promise<unknown> | unknown
-  /** The navigator a pad row named. The weekly review select starts on this name. */
-  focusNavigatorName?: string
+  /** The weekly review and session selectors start on the pad row's person id. */
+  focusNavigatorId?: string
 }
 
 function formatDateLabel(value: string | null | undefined) {
@@ -70,9 +70,9 @@ export default function SupervisorProfileOverlay({
   onRestoreCreateReflectionGenerated,
   createSessions = [],
   onSaveCreateSession,
-  focusNavigatorName
+  focusNavigatorId
 }: SupervisorProfileOverlayProps) {
-  const [selectedNavigatorName, setSelectedNavigatorName] = React.useState(focusNavigatorName ?? '')
+  const [selectedNavigatorId, setSelectedNavigatorId] = React.useState('')
   const [assessmentNote, setAssessmentNote] = React.useState('')
   const [draftScores, setDraftScores] = React.useState<IpsCompetencyScoreMap>({})
   const [reflectionDrafts, setReflectionDrafts] = React.useState<Record<string, string>>({})
@@ -82,56 +82,56 @@ export default function SupervisorProfileOverlay({
     () => navigatorDirectory.filter((row) => row.isManagedByCurrentSupervisor),
     [navigatorDirectory]
   )
-  const reflectionByName = React.useMemo(
-    () => new Map(managedCreateReflections.map((row) => [row.navigatorName.trim().toLowerCase(), row])),
+  const selectedNavigator = managedNavigators.find((row) => row.navigatorPersonId === selectedNavigatorId)
+  const reflectionById = React.useMemo(
+    () => new Map(managedCreateReflections.map((row) => [row.navigatorPersonId, row])),
     [managedCreateReflections]
   )
 
   React.useEffect(() => {
-    if (focusNavigatorName && navigatorDirectory.some((row) => row.navigatorName === focusNavigatorName)) {
-      setSelectedNavigatorName(focusNavigatorName)
-      return
-    }
-    if (!selectedNavigatorName && navigatorDirectory.length) setSelectedNavigatorName(navigatorDirectory[0].navigatorName)
-  }, [focusNavigatorName, navigatorDirectory, selectedNavigatorName])
+    if (selectedNavigator) return
+    const focused = managedNavigators.find((row) => row.navigatorPersonId === focusNavigatorId)
+    setSelectedNavigatorId(focused?.navigatorPersonId || managedNavigators[0]?.navigatorPersonId || '')
+  }, [focusNavigatorId, managedNavigators, selectedNavigator])
 
   React.useEffect(() => {
     // Initialize only missing drafts so an incoming refresh cannot overwrite active supervisor edits.
     setReflectionDrafts((current) => {
       const next = { ...current }
       managedNavigators.forEach((row) => {
-        if (!Object.prototype.hasOwnProperty.call(next, row.navigatorName)) {
-          next[row.navigatorName] = reflectionByName.get(row.navigatorName.trim().toLowerCase())?.reflectionText || ''
+        if (!Object.prototype.hasOwnProperty.call(next, row.navigatorPersonId) && reflectionById.has(row.navigatorPersonId)) {
+          next[row.navigatorPersonId] = reflectionById.get(row.navigatorPersonId)?.reflectionText || ''
         }
       })
       return next
     })
-  }, [managedNavigators, reflectionByName])
+  }, [managedNavigators, reflectionById])
 
-  async function saveOverride(navigatorName: string) {
-    setSaveStates((current) => ({ ...current, [navigatorName]: 'saving' }))
-    setSaveMessages((current) => ({ ...current, [navigatorName]: null }))
+  async function saveOverride(row: SupervisorNavigatorDirectoryEntry) {
+    const id = row.navigatorPersonId
+    setSaveStates((current) => ({ ...current, [id]: 'saving' }))
+    setSaveMessages((current) => ({ ...current, [id]: null }))
     try {
-      await onSaveCreateReflectionOverride({ navigatorName, reflectionText: (reflectionDrafts[navigatorName] || '').trim() })
-      setSaveStates((current) => ({ ...current, [navigatorName]: 'saved' }))
-      setSaveMessages((current) => ({ ...current, [navigatorName]: 'Supervisor override saved. Navigator profile will show this text.' }))
+      await onSaveCreateReflectionOverride({ navigatorPersonId: id, navigatorName: row.navigatorName, reflectionText: (reflectionDrafts[id] || '').trim() })
+      setSaveStates((current) => ({ ...current, [id]: 'saved' }))
+      setSaveMessages((current) => ({ ...current, [id]: 'Supervisor override saved. Navigator profile will show this text.' }))
     } catch (error) {
-      setSaveStates((current) => ({ ...current, [navigatorName]: 'error' }))
-      setSaveMessages((current) => ({ ...current, [navigatorName]: error instanceof Error ? error.message : 'Unable to save reflection override.' }))
+      setSaveStates((current) => ({ ...current, [id]: 'error' }))
+      setSaveMessages((current) => ({ ...current, [id]: error instanceof Error ? error.message : 'Unable to save reflection override.' }))
     }
   }
 
-  async function restoreGenerated(navigatorName: string) {
-    setSaveStates((current) => ({ ...current, [navigatorName]: 'saving' }))
-    setSaveMessages((current) => ({ ...current, [navigatorName]: null }))
+  async function restoreGenerated(id: string) {
+    setSaveStates((current) => ({ ...current, [id]: 'saving' }))
+    setSaveMessages((current) => ({ ...current, [id]: null }))
     try {
-      const restored = (await onRestoreCreateReflectionGenerated(navigatorName)) as NavigatorCreateReflectionRecord | undefined
-      if (restored?.reflectionText) setReflectionDrafts((current) => ({ ...current, [navigatorName]: restored.reflectionText }))
-      setSaveStates((current) => ({ ...current, [navigatorName]: 'saved' }))
-      setSaveMessages((current) => ({ ...current, [navigatorName]: 'Restored the last auto-generated reflection.' }))
+      const restored = (await onRestoreCreateReflectionGenerated(id)) as NavigatorCreateReflectionRecord | undefined
+      if (restored?.reflectionText) setReflectionDrafts((current) => ({ ...current, [id]: restored.reflectionText }))
+      setSaveStates((current) => ({ ...current, [id]: 'saved' }))
+      setSaveMessages((current) => ({ ...current, [id]: 'Restored the last auto-generated reflection.' }))
     } catch (error) {
-      setSaveStates((current) => ({ ...current, [navigatorName]: 'error' }))
-      setSaveMessages((current) => ({ ...current, [navigatorName]: error instanceof Error ? error.message : 'Unable to restore generated reflection.' }))
+      setSaveStates((current) => ({ ...current, [id]: 'error' }))
+      setSaveMessages((current) => ({ ...current, [id]: error instanceof Error ? error.message : 'Unable to restore generated reflection.' }))
     }
   }
 
@@ -153,8 +153,10 @@ export default function SupervisorProfileOverlay({
               headerSlot={
                 <label className="block">
                   <small className="atlas-overline block text-[#9eacb9]">Navigator being assessed</small>
-                  <select className="atlas-select mt-1 h-10 w-full bg-transparent text-white" value={selectedNavigatorName} onChange={(event) => setSelectedNavigatorName(event.target.value)}>
-                    {navigatorDirectory.map((row) => <option key={row.navigatorPersonId} value={row.navigatorName} className="bg-black text-white">{row.navigatorName}</option>)}
+                  <select className="atlas-select mt-1 h-10 w-full bg-transparent text-white" value={selectedNavigatorId} onChange={(event) => setSelectedNavigatorId(event.target.value)}>
+                    {managedNavigators.map((row) => <option key={row.navigatorPersonId} value={row.navigatorPersonId} className="bg-black text-white">
+                      {row.navigatorName}{managedNavigators.some((other) => other !== row && other.navigatorName === row.navigatorName) ? ` · ${row.navigatorPersonId.slice(-6)}` : ''}
+                    </option>)}
                   </select>
                 </label>
               }
@@ -163,13 +165,14 @@ export default function SupervisorProfileOverlay({
                   <textarea className="atlas-textarea min-h-[90px] bg-transparent text-white" value={assessmentNote} onChange={(event) => setAssessmentNote(event.target.value)} placeholder="Weekly supervisor IPSCC assessment note..." />
                   <div className="flex justify-end">
                     <AtlasTextButton
-                      disabled={!selectedNavigatorName.trim() || !isIpsCompetencySurveyComplete(draftScores)}
+                      disabled={!selectedNavigator || !isIpsCompetencySurveyComplete(draftScores)}
                       onClick={async () => {
-                        if (!selectedNavigatorName.trim()) return
+                        if (!selectedNavigator) return
                         const now = new Date().toISOString()
                         await onSaveSupervisorIpsAssessment({
                           id: `supervisor-ips-${Date.now()}`, supervisorName: currentSupervisorName,
-                          navigatorName: selectedNavigatorName, weekStartIso: now, submittedAtIso: now,
+                          navigatorPersonId: selectedNavigator.navigatorPersonId, navigatorName: selectedNavigator.navigatorName,
+                          weekStartIso: now, submittedAtIso: now,
                           competencyScores: scoresMapToCompetencyRecord(draftScores), note: assessmentNote
                         })
                         setDraftScores({})
@@ -240,7 +243,7 @@ export default function SupervisorProfileOverlay({
                   .map((row) => ({ id: row.navigatorPersonId, name: row.navigatorName }))}
                 sessions={createSessions}
                 onSave={onSaveCreateSession}
-                focusCounterpartName={focusNavigatorName}
+                focusCounterpartId={focusNavigatorId}
               />
             ) : null}
             <div className="atlas-surface-raised px-3 py-3 text-[12px] text-white">
@@ -248,20 +251,20 @@ export default function SupervisorProfileOverlay({
               <div className="mt-1 text-[#9eacb9]">Review the auto-generated supervisor-to-navigator narrative for each managed navigator. Edit and save to override what appears on the navigator my wallet card.</div>
             </div>
             {managedNavigators.length ? managedNavigators.map((row) => {
-              const reflection = reflectionByName.get(row.navigatorName.trim().toLowerCase())
-              const draft = reflectionDrafts[row.navigatorName] ?? reflection?.reflectionText ?? ''
-              const saveState = saveStates[row.navigatorName] || 'idle'
+              const reflection = reflectionById.get(row.navigatorPersonId)
+              const draft = reflectionDrafts[row.navigatorPersonId] ?? reflection?.reflectionText ?? ''
+              const saveState = saveStates[row.navigatorPersonId] || 'idle'
               const canRestore = Boolean(reflection?.generatedReflectionText?.trim()) && reflection?.generatedReflectionText.trim() !== draft.trim()
               return (
                 <div key={row.navigatorPersonId} className="atlas-surface-raised space-y-2 px-3 py-3">
                   <div className="text-[14px] font-medium text-white">{row.navigatorName}</div>
                   <small className="atlas-meta block text-[#9eacb9]">{reflection ? `Updated ${formatDateLabel(reflection.generatedAtIso)}${reflection.supervisorOverriddenAtIso ? ` · overridden by ${reflection.supervisorOverriddenBy || 'supervisor'} on ${formatDateLabel(reflection.supervisorOverriddenAtIso)}` : reflection.usedFallback ? ' · offline summary' : ' · auto-generated'}` : 'No reflection generated yet for this navigator'}</small>
-                  <textarea className="atlas-textarea min-h-[120px] w-full bg-transparent text-[13px] leading-relaxed text-white" value={draft} onChange={(event) => setReflectionDrafts((current) => ({ ...current, [row.navigatorName]: event.target.value }))} placeholder="No C.R.E.A.T.E. reflection yet. After a supervision session is saved, the generated text appears here for review and override." />
+                  <textarea className="atlas-textarea min-h-[120px] w-full bg-transparent text-[13px] leading-relaxed text-white" value={draft} onChange={(event) => setReflectionDrafts((current) => ({ ...current, [row.navigatorPersonId]: event.target.value }))} placeholder="No C.R.E.A.T.E. reflection yet. After a supervision session is saved, the generated text appears here for review and override." />
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <small style={{ color: saveState === 'error' ? SP_COLORS.red : '#9eacb9' }}>{saveMessages[row.navigatorName] || (draft.trim() ? 'Edit freely, then save override to replace the navigator-facing text.' : 'Waiting for a generated reflection from a saved C.R.E.A.T.E. session.')}</small>
+                    <small style={{ color: saveState === 'error' ? SP_COLORS.red : '#9eacb9' }}>{saveMessages[row.navigatorPersonId] || (draft.trim() ? 'Edit freely, then save override to replace the navigator-facing text.' : 'Waiting for a generated reflection from a saved C.R.E.A.T.E. session.')}</small>
                     <div className="flex flex-wrap items-center gap-2">
-                      {canRestore ? <AtlasTextButton disabled={saveState === 'saving'} onClick={() => void restoreGenerated(row.navigatorName)} className="px-3 py-1 text-[12px]">restore generated</AtlasTextButton> : null}
-                      <AtlasTextButton disabled={saveState === 'saving' || !draft.trim()} onClick={() => void saveOverride(row.navigatorName)} className="px-3 py-1 text-[12px]">{saveState === 'saving' ? 'saving...' : 'save override'}</AtlasTextButton>
+                      {canRestore ? <AtlasTextButton disabled={saveState === 'saving'} onClick={() => void restoreGenerated(row.navigatorPersonId)} className="px-3 py-1 text-[12px]">restore generated</AtlasTextButton> : null}
+                      <AtlasTextButton disabled={saveState === 'saving' || !draft.trim()} onClick={() => void saveOverride(row)} className="px-3 py-1 text-[12px]">{saveState === 'saving' ? 'saving...' : 'save override'}</AtlasTextButton>
                     </div>
                   </div>
                 </div>

@@ -5,14 +5,11 @@ import type {
 } from '@/features/atlas2026/shared/contracts'
 import {
   loadLatestConfigPayload,
-  loadLocalStorageState,
-  persistLocalStorageState,
   upsertConfigPayload
 } from '@/features/atlas2026/singlepane/data-access/configDocumentPersistence'
-import { isOptionalSupabaseDataError } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
+import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 
 const REGULATION_REVIEW_SETTINGS_CONFIG_KEY = 'regulation_review_settings'
-const LOCAL_REGULATION_REVIEW_SETTINGS_KEY = 'atlas2026.singlepane.regulation-review-settings.v1'
 
 function normalizeIntervalCadence(value: unknown, fallback: IntervalCadence): IntervalCadence {
   return value === 'weekly' || value === 'monthly' || value === 'quarterly' ? value : fallback
@@ -61,30 +58,16 @@ export function normalizeRegulationReviewSettings(
   }
 }
 
-function loadLocalRegulationReviewSettingsState(): RegulationReviewSettings {
-  return loadLocalStorageState(
-    LOCAL_REGULATION_REVIEW_SETTINGS_KEY,
-    getDefaultRegulationReviewSettings(),
-    (parsed) => normalizeRegulationReviewSettings(parsed as Partial<RegulationReviewSettings>)
-  )
-}
-
 export async function loadRegulationReviewSettings(): Promise<RegulationReviewSettings> {
   const { payload, error } = await loadLatestConfigPayload<Partial<RegulationReviewSettings>>(REGULATION_REVIEW_SETTINGS_CONFIG_KEY)
-  if (error) {
-    // Only schema-optional environments fall back locally; real failures surface.
-    if (isOptionalSupabaseDataError(error)) return loadLocalRegulationReviewSettingsState()
-    throw error
-  }
-  const normalized = normalizeRegulationReviewSettings(payload)
-  persistLocalStorageState(LOCAL_REGULATION_REVIEW_SETTINGS_KEY, normalized)
-  return normalized
+  if (error) throw error
+  return normalizeRegulationReviewSettings(payload)
 }
 
 export async function saveRegulationReviewSettings(settings: RegulationReviewSettings): Promise<RegulationReviewSettings> {
   const normalized = normalizeRegulationReviewSettings({ ...settings, updatedAtIso: new Date().toISOString() })
-  persistLocalStorageState(LOCAL_REGULATION_REVIEW_SETTINGS_KEY, normalized)
+  if (!hasSupabaseConfig || !supabase) throw new Error('A database connection is required to save review settings.')
   const error = await upsertConfigPayload(REGULATION_REVIEW_SETTINGS_CONFIG_KEY, normalized)
-  if (error && !isOptionalSupabaseDataError(error)) throw error
+  if (error) throw error
   return normalized
 }

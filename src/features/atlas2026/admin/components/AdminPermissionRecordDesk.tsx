@@ -176,11 +176,7 @@ export default function AdminPermissionRecordDesk({
   async function savePersonRecord() {
     if (!selectedPerson || !personPolicy) return
     await onSavePersonPolicy(selectedPerson.id, personPolicy)
-    setPersonDrafts((current) => {
-      const next = { ...current }
-      delete next[selectedPerson.id]
-      return next
-    })
+    discardPersonRecord()
   }
 
   async function saveRoleRecord() {
@@ -200,11 +196,7 @@ export default function AdminPermissionRecordDesk({
 
   async function clearPerson() {
     if (!selectedPerson) return
-    setPersonDrafts((current) => {
-      const next = { ...current }
-      delete next[selectedPerson.id]
-      return next
-    })
+    discardPersonRecord()
     await onClearPersonExceptions(selectedPerson)
   }
 
@@ -493,39 +485,38 @@ function CapabilityGroup({
       <small className="mb-2 block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">{label}</small>
       <div className="divide-y divide-white/10 rounded-[16px] border border-white/10">
         {rows.map((row) => {
-          const personRow = 'isException' in row ? row : null
-          const roleRow = personRow ? null : (row as RoleCapabilityRow)
-          const allowed = personRow ? personRow.effectiveAllowed : roleRow?.allowed || false
-          const isOverride = personRow ? personRow.isException : Boolean(roleRow?.isRoleChange)
+          const isPersonRow = 'isException' in row
+          const allowed = isPersonRow ? row.effectiveAllowed : row.allowed
+          const isOverride = isPersonRow ? row.isException : row.isRoleChange
           return (
             <div key={`${row.scope}:${row.key}`} className="grid gap-3 px-3 py-3 md:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)] md:items-center">
               <div>
                 <div className="text-[14px] text-white">{row.label}</div>
                 <small className="block text-[12px] text-[var(--foreground-secondary)]">
-                  {personRow
-                    ? personRow.isException
-                      ? `Role would ${personRow.roleAllowed ? 'allow' : 'block'} · ${personRow.roleDetail}`
-                      : personRow.roleDetail
-                    : roleRow?.isRoleChange
+                  {isPersonRow
+                    ? row.isException
+                      ? `Role would ${row.roleAllowed ? 'allow' : 'block'} · ${row.roleDetail}`
+                      : row.roleDetail
+                    : row.isRoleChange
                       ? 'This role no longer uses the shipped default.'
                       : 'Shipped default for this role.'}
                 </small>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <SourcePill isOverride={isOverride} fromRole={Boolean(personRow)} />
+                <SourcePill isOverride={isOverride} fromRole={isPersonRow} />
                 <OutcomePill allowed={allowed} />
               </div>
-              {editing && personRow ? (
+              {editing && isPersonRow ? (
                 <div className="flex flex-wrap gap-2">
-                  <ChoiceButton label="Use role" selected={!personRow.isException} tone="role" onClick={() => onPersonChoice(personRow, 'inherit')} />
-                  <ChoiceButton label="Allow" selected={personRow.isException && personRow.effectiveAllowed} tone="exception" onClick={() => onPersonChoice(personRow, 'allow')} />
-                  <ChoiceButton label="Block" selected={personRow.isException && !personRow.effectiveAllowed} tone="exception" onClick={() => onPersonChoice(personRow, 'block')} />
+                  <ChoiceButton label="Use role" selected={!isOverride} tone="role" onClick={() => onPersonChoice(row, 'inherit')} />
+                  <ChoiceButton label="Allow" selected={isOverride && allowed} tone="exception" onClick={() => onPersonChoice(row, 'allow')} />
+                  <ChoiceButton label="Block" selected={isOverride && !allowed} tone="exception" onClick={() => onPersonChoice(row, 'block')} />
                 </div>
               ) : null}
-              {editing && roleRow ? (
+              {editing && !isPersonRow ? (
                 <div className="flex flex-wrap gap-2">
-                  <ChoiceButton label="Allow" selected={roleRow.allowed} tone={roleRow.isRoleChange && roleRow.allowed ? 'exception' : 'role'} onClick={() => onRoleSetting(roleRow, true)} />
-                  <ChoiceButton label="Block" selected={!roleRow.allowed} tone={roleRow.isRoleChange && !roleRow.allowed ? 'exception' : 'role'} onClick={() => onRoleSetting(roleRow, false)} />
+                  <ChoiceButton label="Allow" selected={allowed} tone={isOverride && allowed ? 'exception' : 'role'} onClick={() => onRoleSetting(row, true)} />
+                  <ChoiceButton label="Block" selected={!allowed} tone={isOverride && !allowed ? 'exception' : 'role'} onClick={() => onRoleSetting(row, false)} />
                 </div>
               ) : null}
             </div>

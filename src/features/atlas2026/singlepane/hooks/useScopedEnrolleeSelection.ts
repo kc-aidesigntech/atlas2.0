@@ -8,11 +8,6 @@ import type {
   TimelineConfig
 } from '@/features/atlas2026/shared/contracts'
 import { normalizeTimelineConfig } from '@/features/atlas2026/singlepane/timelineConfigUtils'
-import {
-  SESSION_SELECTED_ENROLLEE_KEY,
-  readSessionStorageValue,
-  writeSessionStorageValue
-} from '@/features/atlas2026/singlepane/domain/sessionStorage'
 
 interface ScopedEnrolleeSelectionInput {
   enrollees: EnrolleeProfile[]
@@ -46,9 +41,7 @@ export function useScopedEnrolleeSelection({
   intakeFormsByEnrolleeId,
   logs
 }: ScopedEnrolleeSelectionInput) {
-  const [selectedEnrolleeId, setSelectedEnrolleeId] = useState<string>(
-    () => readSessionStorageValue(SESSION_SELECTED_ENROLLEE_KEY) || ''
-  )
+  const [selectedEnrolleeId, setSelectedEnrolleeId] = useState('')
   const scopedEnrollees = useMemo(
     () =>
       scopedEnrollmentIds
@@ -127,10 +120,6 @@ export function useScopedEnrolleeSelection({
       setSelectedEnrolleeId(scopedEnrollees[0].id)
     }
   }, [scopedEnrollees, selectedEnrolleeId])
-
-  useEffect(() => {
-    writeSessionStorageValue(SESSION_SELECTED_ENROLLEE_KEY, selectedEnrolleeId || null)
-  }, [selectedEnrolleeId])
 
   return {
     selectedEnrolleeId,

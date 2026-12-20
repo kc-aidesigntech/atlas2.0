@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { Session, SupabaseClient, UserIdentity } from '@supabase/supabase-js'
 import type { AtlasDatabase } from '@atlas/shared'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
+import { setWorkspaceAccount } from '@/auth/workspacePrivacy'
 
 export type OAuthProviderId = 'google' | 'apple'
 export interface AuthPartnerOrganizationOption {
@@ -68,6 +69,7 @@ export function SupabaseAuthProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!supabase || !hasSupabaseConfig) {
+      setWorkspaceAccount(null)
       setSession(null)
       setIsLoading(false)
       return
@@ -75,18 +77,14 @@ export function SupabaseAuthProvider({ children }: { children: React.ReactNode }
 
     let cancelled = false
 
-    // Bootstrap from persisted browser session, then rely on live auth events.
-    void supabase.auth.getSession().then(({ data }) => {
-      if (cancelled) return
-      setSession(data.session)
-      setIsLoading(false)
-    })
-
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!cancelled) {
+        // INITIAL_SESSION and later identity changes clear the old tab before rendering the new account.
+        setWorkspaceAccount(nextSession?.user.id ?? null)
         setSession(nextSession)
+        setIsLoading(false)
       }
     })
 
@@ -166,7 +164,8 @@ export function SupabaseAuthProvider({ children }: { children: React.ReactNode }
 
   const signOut = useCallback(async () => {
     if (!supabase) return
-    await supabase.auth.signOut()
+    const { error } = await supabase.auth.signOut()
+    if (error) throw new Error('Sign-out was not confirmed. Please retry.')
   }, [])
 
   const refreshIdentities = useCallback(async () => {
@@ -214,7 +213,9 @@ export function SupabaseAuthProvider({ children }: { children: React.ReactNode }
     ]
   )
 
-  return <SupabaseAuthContext.Provider value={value}>{children}</SupabaseAuthContext.Provider>
+  return <SupabaseAuthContext.Provider value={value}>
+    <React.Fragment key={session?.user.id ?? 'public'}>{children}</React.Fragment>
+  </SupabaseAuthContext.Provider>
 }
 
 export function useSupabaseAuth(): SupabaseAuthContextValue {

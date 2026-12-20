@@ -1,16 +1,15 @@
-// Operations service aggregates cross-participant workload, risk, readiness, and county metrics.
 import { ROUTE_LIFECYCLE } from '@/core/atlas2026/data-model'
 import {
   computeReciprocityIndex,
   isCivicContributionEvent,
   isWithinRecentWindow,
-  toMillis,
   toPhaseReadinessAlert,
-  toRoundedNumber
+  toRoundedNumber,
+  type MemoryEventSnapshot,
+  type ParticipantSnapshot
 } from '@/services/atlas2026/snapshotHelpers'
-import type { MemoryEventSnapshot, ParticipantSnapshot, TimestampLike } from '@/services/atlas2026/snapshotHelpers'
-import { STEP_STATUS } from '@/services/atlas2026/stepGraph'
-import type { RouteStep } from '@/services/atlas2026/stepGraph'
+import { STEP_STATUS, type RouteStep } from '@/services/atlas2026/stepGraph'
+import { isStepOverdue, stepAgeHours } from './stepTiming'
 
 interface OperationsRoute {
   participantId?: string
@@ -18,9 +17,10 @@ interface OperationsRoute {
   [key: string]: unknown
 }
 
-interface OperationsStep extends RouteStep {
-  createdAt?: TimestampLike
-  updatedAt?: TimestampLike
+function averageReadiness(participants: ParticipantSnapshot[]): number {
+  return participants.length
+    ? participants.reduce((sum, participant) => sum + (participant.phaseReadiness || 0), 0) / participants.length
+    : 0
 }
 
 function countBy<T>(items: T[], keySelector: (item: T) => string): Record<string, number> {
@@ -34,7 +34,7 @@ function countBy<T>(items: T[], keySelector: (item: T) => string): Record<string
 interface OperationsInput {
   participants: ParticipantSnapshot[]
   routes: OperationsRoute[]
-  steps: OperationsStep[]
+  steps: RouteStep[]
   memoryEvents: MemoryEventSnapshot[]
   slaThresholdHours?: number
   phaseReadinessAlertThreshold?: number
@@ -50,8 +50,6 @@ export function buildOperationsSnapshot({
   phaseReadinessAlertThreshold = 0.45,
   reciprocityActivationThreshold = 0.6
 }: OperationsInput) {
-  // Aggregate snapshots are used for executive monitoring, so each metric intentionally
-  // composes from the same source collections instead of pre-aggregated caches.
   const participantByPhase = countBy(participants, (item) => item.currentPhase || 'Unknown')
   const routesByStatus = countBy(routes, (item) => item.status || ROUTE_LIFECYCLE.pending)
   const stepsByStatus = countBy(steps, (item) => item.status || STEP_STATUS.pending)
@@ -62,20 +60,9 @@ export function buildOperationsSnapshot({
   const now = Date.now()
   const weeklyEvents = memoryEvents.filter((event) => isWithinRecentWindow(event?.createdAt, 7, now)).length
 
-  const readinessAvg = participants.length
-    ? participants.reduce((sum, participant) => sum + (participant.phaseReadiness || 0), 0) / participants.length
-    : 0
-
-  const stepAges = steps.map((step) => {
-    const millis = toMillis(step?.updatedAt || step?.createdAt)
-    const ageHours = millis ? (now - millis) / (1000 * 60 * 60) : 0
-    return { ...step, ageHours }
-  })
-  const overdueSteps = stepAges.filter(
-    (step) =>
-      [STEP_STATUS.pending, STEP_STATUS.inProgress, STEP_STATUS.blocked].some((status) => status === step.status) &&
-      step.ageHours >= slaThresholdHours
-  )
+  const readinessAvg = averageReadiness(participants)
+  const stepAges = steps.map((step) => ({ ...step, ageHours: stepAgeHours(step, now) }))
+  const overdueSteps = stepAges.filter((step) => isStepOverdue(step.status, step.ageHours, slaThresholdHours))
   const avgStepAgeHours = stepAges.length
     ? stepAges.reduce((sum, step) => sum + step.ageHours, 0) / stepAges.length
     : 0
@@ -101,7 +88,6 @@ export function buildOperationsSnapshot({
     }))
   const readinessAlerts = participants
     .filter((participant) => (participant.phaseReadiness ?? 1) < phaseReadinessAlertThreshold)
-    // Shared alert shaper keeps dashboard modules aligned on participant risk payloads.
     .map(toPhaseReadinessAlert)
   const contributionEvents = memoryEvents.filter(isCivicContributionEvent).length
   const routeCompletionRatio = routes.length ? completedRoutes / routes.length : 0
@@ -165,19 +151,7 @@ export function buildCountyComparisonSnapshot({
     const blockedRoutes = scopedRoutes.filter((route) => route.status === ROUTE_LIFECYCLE.blocked).length
     const completedRoutes = scopedRoutes.filter((route) => route.status === ROUTE_LIFECYCLE.completed).length
     const completedSteps = scopedSteps.filter((step) => step.status === STEP_STATUS.completed).length
-    const overdueSteps = scopedSteps.filter((step) => {
-      const millis = toMillis(step?.updatedAt || step?.createdAt)
-      const ageHours = millis ? (Date.now() - millis) / (1000 * 60 * 60) : 0
-      return (
-        [STEP_STATUS.pending, STEP_STATUS.inProgress, STEP_STATUS.blocked].some((status) => status === step.status) &&
-        ageHours >= slaThresholdHours
-      )
-    }).length
-
-    const readinessAvg = scopedParticipants.length
-      ? scopedParticipants.reduce((sum, participant) => sum + (participant.phaseReadiness || 0), 0) /
-        scopedParticipants.length
-      : 0
+    const overdueSteps = scopedSteps.filter((step) => isStepOverdue(step.status, stepAgeHours(step), slaThresholdHours)).length
 
     return {
       countyId,
@@ -189,7 +163,7 @@ export function buildCountyComparisonSnapshot({
       completedRoutes,
       completedSteps,
       overdueSteps,
-      averageReadiness: toRoundedNumber(readinessAvg, 3)
+      averageReadiness: toRoundedNumber(averageReadiness(scopedParticipants), 3)
     }
   })
 }

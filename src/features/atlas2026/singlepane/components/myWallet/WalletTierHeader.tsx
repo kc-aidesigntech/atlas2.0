@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives'
-import AtlasImageUploadTile from '@/features/atlas2026/components/AtlasImageUploadTile'
+import PrivateProfileImageTile from '../PrivateProfileImageTile'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import type { AccountSettings } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS, TIER_BADGE_COLORS } from '@/features/atlas2026/shared/theme'
@@ -68,17 +68,15 @@ export default function WalletTierHeader({
   return (
     <div className="atlas-surface-panel relative flex h-full min-h-0 w-full flex-col px-5 py-4">
       <div className="flex flex-wrap items-start gap-3 pt-0.5 sm:flex-nowrap">
-        <AtlasImageUploadTile
-          imageSrc={accountSettings.avatarUrl || fallbackAvatar}
+        <PrivateProfileImageTile
+          subject={showAccountLines && onReplaceAvatar ? 'account' : null}
+          fallbackSrc={fallbackAvatar}
           alt={`${displayName} profile`}
           onSelectFile={onReplaceAvatar}
           disabled={!onReplaceAvatar}
           buttonTitle={onReplaceAvatar ? 'Replace profile image' : 'Profile image upload unavailable'}
           statusText={isUploadingAvatar ? 'uploading image...' : null}
           errorText={avatarUploadError}
-          onImageError={(event) => {
-            if (event.currentTarget.src !== fallbackAvatar) event.currentTarget.src = fallbackAvatar
-          }}
         />
         <div className="min-w-[220px] flex-1 space-y-0.5 pt-[2px] text-white" style={{ textTransform: 'none' }}>
           <div className="flex flex-wrap items-center gap-3">

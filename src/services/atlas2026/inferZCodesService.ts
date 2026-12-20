@@ -1,10 +1,8 @@
 /**
- * Z-code inference client for partner referrals via Heroku Model Context Protocol (MCP)
- * → RunPod Ollama. Falls back to deterministic category/note rules when MCP is unreachable.
+ * Z-code inference client for partner referrals via the authorized Model Context Protocol (MCP)
+ * relay. Falls back to deterministic category/note rules when processing is unavailable.
  */
-import { getAtlasMcpBearer, getInferZcodesUrl } from './atlasMcpEnv'
-
-const INFERENCE_BEARER = getAtlasMcpBearer()
+import { callProcessor } from './processorRelay'
 
 const CATEGORY_TO_ZCODE: Record<string, string> = {
   Housing: 'Z59.1',
@@ -30,9 +28,13 @@ export interface InferZCodesResult {
   fallback: boolean
 }
 
-function normalizeZCode(value: unknown): string | null {
-  const normalized = String(value || '').trim().toUpperCase()
-  return /^Z\d{2}(\.\d+)?$/.test(normalized) ? normalized : null
+function distinctZCodes(values: unknown[]): string[] {
+  const codes = new Set<string>()
+  for (const value of values) {
+    const code = String(value || '').trim().toUpperCase()
+    if (/^Z\d{2}(\.\d+)?$/.test(code)) codes.add(code)
+  }
+  return [...codes]
 }
 
 function buildFallbackCodes({
@@ -50,8 +52,7 @@ function buildFallbackCodes({
   if (notes.includes('food') || notes.includes('hunger')) seeded.push('Z59.4')
   if (notes.includes('legal') || notes.includes('court') || notes.includes('probation')) seeded.push('Z65.3')
 
-  // Keep fallback deterministic: the first two distinct valid Z-codes are returned.
-  const unique = Array.from(new Set(seeded.map(normalizeZCode).filter(Boolean))) as string[]
+  const unique = distinctZCodes(seeded)
   if (unique.length >= 2) return unique.slice(0, 2)
   if (unique.length === 1) return [unique[0], 'Z60.8']
   return ['Z59.1', 'Z56.0']
@@ -60,28 +61,13 @@ function buildFallbackCodes({
 export async function inferZCodesForReferral(
   payload: InferZCodesReferralPayload
 ): Promise<InferZCodesResult> {
-  const endpoint = getInferZcodesUrl()
   try {
-    const headers: Record<string, string> = { 'content-type': 'application/json' }
-    if (INFERENCE_BEARER) {
-      headers.authorization = `Bearer ${INFERENCE_BEARER}`
-    }
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload)
-    })
-    if (!response.ok) {
-      throw new Error(`Inference request failed with status ${response.status}`)
-    }
-    const data = (await response.json()) as {
-      zCodes?: unknown
-      rationale?: unknown
-      model?: unknown
-    }
-    const normalized = Array.from(
-      new Set((Array.isArray(data?.zCodes) ? data.zCodes : []).map(normalizeZCode).filter(Boolean))
-    ) as string[]
+    const data = await callProcessor('infer-zcodes', () => ({
+      situationCategories: payload.situationCategories,
+      backgroundNotes: payload.backgroundNotes,
+      referrerMessage: payload.referrerMessage
+    }))
+    const normalized = distinctZCodes(Array.isArray(data?.zCodes) ? data.zCodes : [])
     if (normalized.length >= 2) {
       return {
         zCodes: normalized.slice(0, 4),
@@ -90,9 +76,7 @@ export async function inferZCodesForReferral(
         fallback: false
       }
     }
-  } catch (error) {
-    console.warn('Z-code inference request failed; using local fallback.', error)
-  }
+  } catch { /* The same referral is classified by the local rules below. */ }
   return {
     zCodes: buildFallbackCodes(payload),
     rationale: 'Deterministic fallback from referral categories and notes.',

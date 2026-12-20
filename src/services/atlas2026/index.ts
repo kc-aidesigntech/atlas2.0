@@ -1,5 +1,5 @@
 // Atlas 2026 service exports provide one stable entry point for decisioning and integration consumers.
-export * from './atlasMcpEnv'
+export * from './processorRelay'
 export * from './civicBioengineeringService'
 export * from './contractGateway'
 export * from './createReflectionService'

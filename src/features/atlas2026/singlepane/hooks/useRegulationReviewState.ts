@@ -109,6 +109,7 @@ export function useRegulationReviewState({
       })
       .catch((error) => {
         if (isMounted) {
+          setLatestCompletionByEnrolleeId({})
           setRegulationReviewError(toSupabaseErrorMessage(error, 'Unable to load regulation review completion history.'))
         }
       })
@@ -124,6 +125,7 @@ export function useRegulationReviewState({
       return
     }
     let isMounted = true
+    setRegulationTestHistory([])
     Promise.all([
       loadRegulationTestHistory(selectedEnrollee.id, 'mh_sca'),
       loadRegulationTestHistory(selectedEnrollee.id, 'svs'),
@@ -137,6 +139,7 @@ export function useRegulationReviewState({
       })
       .catch((error) => {
         if (isMounted) {
+          setRegulationTestHistory([])
           setRegulationTestError(error instanceof Error ? error.message : 'Unable to load regulation test history.')
         }
       })

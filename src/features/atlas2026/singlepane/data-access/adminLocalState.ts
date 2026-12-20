@@ -1,28 +1,12 @@
 import type { AdminPortalFeaturePolicy, AdminPortalRegistry, AdminRoleCapabilityPolicies, AtlasRole } from '@/features/atlas2026/shared/contracts'
 import {
   loadLatestConfigPayload,
-  loadLocalStorageState,
-  persistLocalStorageState,
   upsertConfigPayload
 } from '@/features/atlas2026/singlepane/data-access/configDocumentPersistence'
-import { isOptionalSupabaseDataError } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
+import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
 import { ATLAS_ROLE_KEYS, normalizeAtlasRoleKey, normalizePersonRoleKeys } from '@/features/atlas2026/singlepane/domain/roles'
 
 const ADMIN_PORTAL_REGISTRY_CONFIG_KEY = 'admin_portal_registry'
-const LOCAL_ADMIN_PORTAL_REGISTRY_KEY = 'atlas2026.singlepane.admin-portal-registry.v1'
-
-function getDefaultAdminPortalRegistry(): AdminPortalRegistry {
-  return {
-    people: [],
-    organizations: [],
-    customEnrollees: [],
-    archivedPersonIds: [],
-    archivedOrganizationIds: [],
-    archivedEnrolleeIds: [],
-    rolePolicies: {},
-    updatedAtIso: new Date().toISOString()
-  }
-}
 
 function booleanCapabilityMap(value: unknown): Record<string, boolean> {
   if (!value || typeof value !== 'object') return {}
@@ -85,29 +69,16 @@ function normalizeAdminPortalRegistry(payload: Partial<AdminPortalRegistry> | nu
   }
 }
 
-function loadLocalAdminPortalRegistryState(): AdminPortalRegistry {
-  return loadLocalStorageState(
-    LOCAL_ADMIN_PORTAL_REGISTRY_KEY,
-    getDefaultAdminPortalRegistry(),
-    (parsed) => normalizeAdminPortalRegistry(parsed as Partial<AdminPortalRegistry>)
-  )
-}
-
 export async function loadAdminPortalRegistry(): Promise<AdminPortalRegistry> {
   const { payload, error } = await loadLatestConfigPayload<Partial<AdminPortalRegistry>>(ADMIN_PORTAL_REGISTRY_CONFIG_KEY)
-  if (error) {
-    if (isOptionalSupabaseDataError(error)) return loadLocalAdminPortalRegistryState()
-    throw error
-  }
-  const normalized = normalizeAdminPortalRegistry(payload)
-  persistLocalStorageState(LOCAL_ADMIN_PORTAL_REGISTRY_KEY, normalized)
-  return normalized
+  if (error) throw error
+  return normalizeAdminPortalRegistry(payload)
 }
 
 export async function saveAdminPortalRegistry(registry: AdminPortalRegistry): Promise<AdminPortalRegistry> {
   const normalized = normalizeAdminPortalRegistry({ ...registry, updatedAtIso: new Date().toISOString() })
-  persistLocalStorageState(LOCAL_ADMIN_PORTAL_REGISTRY_KEY, normalized)
+  if (!hasSupabaseConfig || !supabase) throw new Error('A database connection is required to save the registry.')
   const error = await upsertConfigPayload(ADMIN_PORTAL_REGISTRY_CONFIG_KEY, normalized)
-  if (error && !isOptionalSupabaseDataError(error)) throw error
+  if (error) throw error
   return normalized
 }

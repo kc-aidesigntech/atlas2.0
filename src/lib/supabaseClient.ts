@@ -1,4 +1,4 @@
-import { createAtlasSupabaseClient, hasSupabaseConfig as hasConfig } from '@atlas/shared'
+import { createAtlasSupabaseClient, hasSupabaseConfig as hasConfig, resolveSupabaseConfig } from '@atlas/shared'
 
 /**
  * App-level Supabase client bootstrap.
@@ -16,9 +16,11 @@ const supabasePublishableKey =
 
 const config = {
   url: supabaseUrl,
-  publishableKey: supabasePublishableKey
+  publishableKey: supabasePublishableKey,
+  allowLocalHttp: import.meta.env.DEV
 }
 
+export const supabaseProject = resolveSupabaseConfig(config)
 export const hasSupabaseConfig = hasConfig(config)
 export const isSinglePaneSupabaseBootstrapEnabled =
   // In production we require auth bootstrap by default; local development can

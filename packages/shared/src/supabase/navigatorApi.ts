@@ -24,7 +24,7 @@ export interface EnrollmentStationMarker {
 
 type NavigatorAssignedEnrolleeRow = Pick<
   AtlasDatabase["atlas"]["Views"]["v_active_navigator_assignment_edges"]["Row"],
-  "navigator_person_id" | "enrollment_id" | "enrollee_id" | "enrollee_name" | "case_id" | "current_phase" | "avatar_url"
+  "navigator_person_id" | "enrollment_id" | "enrollee_id" | "enrollee_name" | "case_id" | "current_phase"
 >;
 type EnrollmentStationMarkerRow =
   AtlasDatabase["atlas"]["Views"]["v_enrollment_station_markers"]["Row"];
@@ -41,7 +41,7 @@ function mapNavigatorAssignedEnrolleeRow(
     enrolleeName: row.enrollee_name,
     caseId: row.case_id,
     currentPhase: row.current_phase,
-    avatarUrl: row.avatar_url,
+    avatarUrl: null,
   };
 }
 
@@ -65,7 +65,7 @@ export async function fetchNavigatorAssignedEnrollees(
       .schema("atlas")
       .from("v_active_navigator_assignment_edges")
       .select(
-        "navigator_person_id,enrollment_id,enrollee_id,enrollee_name,case_id,current_phase,avatar_url",
+        "navigator_person_id,enrollment_id,enrollee_id,enrollee_name,case_id,current_phase",
       )
       .order("enrollee_name", { ascending: true });
 
@@ -84,19 +84,11 @@ export async function fetchNavigatorAssignedEnrollees(
     .schema("atlas")
     .from("v_navigator_assigned_enrollees")
     .select(
-      "navigator_person_id,enrollment_id,enrollee_id,enrollee_name,case_id,current_phase,avatar_url",
+      "navigator_person_id,enrollment_id,enrollee_id,enrollee_name,case_id,current_phase",
     )
     .order("enrollee_name", { ascending: true });
   if (legacyError) throw legacyError;
-  return (legacyData || []).map((row) => ({
-    navigatorPersonId: row.navigator_person_id,
-    enrollmentId: row.enrollment_id,
-    enrolleeId: row.enrollee_id,
-    enrolleeName: row.enrollee_name,
-    caseId: row.case_id,
-    currentPhase: row.current_phase,
-    avatarUrl: row.avatar_url,
-  }));
+  return (legacyData || []).map(mapNavigatorAssignedEnrolleeRow);
 }
 
 export async function fetchEnrollmentStationMarkers(

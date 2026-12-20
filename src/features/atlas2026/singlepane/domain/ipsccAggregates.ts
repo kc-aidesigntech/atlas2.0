@@ -58,7 +58,13 @@ export function buildNavigatorSelfAssessmentSummary(records: NavigatorSelfAssess
 export function buildIpsccCompetencyAggregates(records: IpsccEncounterSubmissionRecord[]): IpsccCompetencyAggregate[] {
   return IPSCC_COMPETENCY_DEFINITIONS.map((definition) => {
     const perEncounter = records
-      .map((record) => mapItemScoresToCompetencyScores(record.itemScores, record.instrument)[definition.key])
+      .map((record) => {
+        if (record.itemScores.length) return mapItemScoresToCompetencyScores(record.itemScores, record.instrument)[definition.key]
+        if (!record.instrumentItemMeans?.length) return null
+        const catalog = record.instrument === IPS_COMPETENCY_SCALE_INSTRUMENT ? IPSCC_POINT_OF_CARE_CROSSWALK : IPSCC_COMPETENCY_DEFINITIONS
+        const indexes = catalog.find((row) => row.key === definition.key)?.itemIndexes || []
+        return averagePointOfCareItems(record.instrumentItemMeans, indexes)
+      })
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
     const averageScore = perEncounter.length
       ? Number((perEncounter.reduce((sum, value) => sum + value, 0) / perEncounter.length).toFixed(2))
@@ -69,7 +75,7 @@ export function buildIpsccCompetencyAggregates(records: IpsccEncounterSubmission
     return {
       key: definition.key,
       label: definition.label,
-      sampleSize: perEncounter.length,
+      sampleSize: records.length,
       averageScore,
       latestSubmittedAtIso
     }
@@ -179,7 +185,7 @@ export function buildPocFacetCorrelationRows(
     const selfAverage = selfAverages[definition.key] ?? null
     return definition.facets.map((facet) => {
       const perEncounter = scaleRecords
-        .map((record) => averagePointOfCareItems(record.itemScores, facet.itemIndexes))
+        .map((record) => averagePointOfCareItems(record.itemScores.length ? record.itemScores : record.instrumentItemMeans || [], facet.itemIndexes))
         .filter((value): value is number => typeof value === 'number')
       const ipsccAverage = perEncounter.length
         ? Number((perEncounter.reduce((sum, value) => sum + value, 0) / perEncounter.length).toFixed(2))

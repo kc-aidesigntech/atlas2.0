@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { usePartnerServiceCapacityDraftResolver } from '../../hooks/usePartnerServiceCapacityDraftResolver'
 import { useServiceCapacitySurveyCatalog } from '../../hooks/useServiceCapacitySurveyCatalog'
 import type {
   PartnerServiceCapacitySubmissionInput,
@@ -7,9 +6,7 @@ import type {
 } from '../../types'
 import {
   formatDateTimeLabel,
-  getRecordSortTime,
-  persistSurveyDraft,
-  type PersistedSurveyDraft
+  getRecordSortTime
 } from './draft'
 import { getSurveyCardConfig, type ServiceCapacitySurveyPanelProps } from './config'
 import { RecordManagementView } from './RecordManagementView'
@@ -51,16 +48,8 @@ export default function ServiceCapacitySurveyPanel({
   const [activeView, setActiveView] = useState<PanelView>('history')
   const [surveySessionKey, setSurveySessionKey] = useState(0)
   const [initialSubmission, setInitialSubmission] = useState<PartnerServiceCapacitySubmissionRecord | null>(null)
-  const [persistedDraftOverride, setPersistedDraftOverride] = useState<PersistedSurveyDraft | null>(null)
   const [latestSavedSubmission, setLatestSavedSubmission] = useState<PartnerServiceCapacitySubmissionRecord | null>(null)
-  const [draftResolutionKey, setDraftResolutionKey] = useState(0)
-  const {
-    persistedDraft,
-    resumeDraftRecord,
-    isResolvingResumeDraft,
-    resumeDraftError,
-    resumeDraftUpdatedAtIso
-  } = usePartnerServiceCapacityDraftResolver(defaultHeader.organizationName, sortedSubmissionHistory, draftResolutionKey)
+  const resumeDraftRecord = sortedSubmissionHistory.find((record) => record.status === 'draft') ?? null
 
   useEffect(() => {
     setLatestSavedSubmission((current) => {
@@ -73,11 +62,9 @@ export default function ServiceCapacitySurveyPanel({
 
   function openSurvey(
     nextInitialSubmission: PartnerServiceCapacitySubmissionRecord | null,
-    nextPersistedDraft: PersistedSurveyDraft | null,
     nextLatestSavedSubmission: PartnerServiceCapacitySubmissionRecord | null
   ) {
     setInitialSubmission(nextInitialSubmission)
-    setPersistedDraftOverride(nextPersistedDraft)
     setLatestSavedSubmission(nextLatestSavedSubmission)
     // Force a fresh form instance so refs and autosave timers cannot cross survey sessions.
     setSurveySessionKey((current) => current + 1)
@@ -85,27 +72,20 @@ export default function ServiceCapacitySurveyPanel({
   }
 
   function handleCheckoutNewRecord() {
-    persistSurveyDraft(null)
-    openSurvey(null, null, null)
-    setDraftResolutionKey((current) => current + 1)
+    openSurvey(null, null)
   }
 
   function handleEditDraftRecord(record: PartnerServiceCapacitySubmissionRecord) {
-    persistSurveyDraft(null)
-    openSurvey(record, null, record)
-    setDraftResolutionKey((current) => current + 1)
+    openSurvey(record, record)
   }
 
   function handleResumeDraft() {
-    if (!persistedDraft && !resumeDraftRecord) return
-    openSurvey(resumeDraftRecord, persistedDraft, resumeDraftRecord)
+    if (resumeDraftRecord) handleEditDraftRecord(resumeDraftRecord)
   }
 
   function handleReturnToHistory() {
     setInitialSubmission(null)
-    setPersistedDraftOverride(null)
     setActiveView('history')
-    setDraftResolutionKey((current) => current + 1)
   }
 
   async function handleSubmit(payload: PartnerServiceCapacitySubmissionInput) {
@@ -118,10 +98,6 @@ export default function ServiceCapacitySurveyPanel({
     const confirmed = window.confirm(`Delete draft record for ${record.header.organizationName || 'this survey'}?`)
     if (!confirmed) return
     await onDeleteDraft(record.id)
-    if (persistedDraft && (persistedDraft.draftKey === record.draftKey || persistedDraft.draftKey === record.id)) {
-      persistSurveyDraft(null)
-      setDraftResolutionKey((current) => current + 1)
-    }
   }
 
   if (activeView === 'history') {
@@ -134,10 +110,7 @@ export default function ServiceCapacitySurveyPanel({
         records={sortedSubmissionHistory}
         totalSurveyCardCount={totalSurveyCardCount}
         resumeDraftRecord={resumeDraftRecord}
-        resumeDraftPersistedAtLabel={formatDateTimeLabel(resumeDraftUpdatedAtIso)}
-        hasPersistedDraft={Boolean(persistedDraft)}
-        isResolvingResumeDraft={isResolvingResumeDraft}
-        resumeDraftError={resumeDraftError}
+        resumeDraftPersistedAtLabel={formatDateTimeLabel(resumeDraftRecord?.updatedAtIso)}
         myStationDebutRequirements={surveyVariant === 'burden' ? myStationDebutRequirements : null}
         canDebutMyStation={canDebutMyStation}
         onBackToWorkspace={onBackToWorkspace}
@@ -154,7 +127,6 @@ export default function ServiceCapacitySurveyPanel({
       key={surveySessionKey}
       initialSubmission={initialSubmission}
       latestSavedSubmission={latestSavedSubmission}
-      persistedDraftOverride={persistedDraftOverride}
       defaultHeader={defaultHeader}
       isSaving={isSaving}
       saveError={saveError}

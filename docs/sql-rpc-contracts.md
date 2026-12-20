@@ -1,44 +1,42 @@
-# ATLAS SQL RPC Contracts
+# Atlas database command contracts
 
-Structured Query Language (SQL) Remote Procedure Calls (RPCs) in the `atlas` schema, with inputs, side effects, and the permission each one checks.
+Selected Structured Query Language (SQL) Remote Procedure Calls (RPCs) in the `atlas` schema. The [active migrations](../supabase/migrations/) define the exact named arguments, overloads and grants. “System administrator” means `atlas.fn_is_system_admin()`: a `t4plus` claim or active assignment, including the legacy `administrator` claim. `fn_require_admin_claim()` uses this same check.
 
 ## Assignment RPCs
 
 | RPC | Inputs | Side Effects | Permissions |
 | --- | --- | --- | --- |
-| `atlas.fn_access_matrix_save_enrollment_navigators` | `target_enrollment_id`, `target_navigator_person_ids[]` | Ends removed active navigator assignments and inserts missing active rows for enrollment | `authenticated`, admin claim enforced by `fn_require_admin_claim()` |
-| `atlas.fn_access_matrix_save_navigator_supervisors` | `target_navigator_person_id`, `target_supervisor_person_ids[]` | Ends removed active supervisor assignments and inserts missing active rows for navigator | `authenticated`, admin claim enforced |
-| `atlas.fn_access_matrix_save_partner_contacts` | `target_partner_id`, `target_primary_contact_person_ids[]` | Reconciles active partner contact edge set, sets primary contact edge, syncs legacy `partners.primary_contact_*` | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_assign_enrollment_navigator` | `target_enrollment_id`, `target_navigator_person_id` | Adds navigator to active enrollment edge set while preserving existing assignments | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_unassign_enrollment_navigator` | `target_enrollment_id`, `target_navigator_person_id` | Ends one active enrollment<->navigator edge row (`ends_on = current_date`) | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_assign_supervisor_navigator` | `target_navigator_person_id`, `target_supervisor_person_id` | Adds supervisor to active navigator edge set while preserving existing assignments | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_unassign_supervisor_navigator` | `target_navigator_person_id`, `target_supervisor_person_id` | Ends one active supervisor<->navigator edge row (`ends_on = current_date`) | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_assign_partner_contact` | `target_partner_id`, `target_contact_person_id` | Adds contact to partner edge set while preserving existing assignments | `authenticated`, admin claim enforced |
-| `atlas.fn_assignment_unassign_partner_contact` | `target_partner_id`, `target_contact_person_id` | Removes contact from partner edge set and reapplies contact reconciliation | `authenticated`, admin claim enforced |
+| `atlas.fn_access_matrix_save_enrollment_navigators` | `target_enrollment_id`, `target_navigator_person_ids[]` | Reconciles the open navigator assignments for an enrollment | System administrator |
+| `atlas.fn_access_matrix_save_navigator_supervisors` | `target_navigator_person_id`, `target_supervisor_person_ids[]` | Reconciles the open supervisor assignments for a navigator | System administrator |
+| `atlas.fn_access_matrix_save_partner_contacts` | `target_partner_id`, `target_primary_contact_person_ids[]` | Reconciles partner contact edges, selects a primary and syncs `partners.primary_contact_*` | System administrator |
+| `atlas.fn_access_matrix_save_navigator_partner_assignment` | `target_navigator_person_id`, `target_partner_id` (nullable) | Sets the navigator's partner affiliation; null closes it | System administrator |
+| `atlas.fn_assignment_assign_enrollment_navigator`, `atlas.fn_assignment_unassign_enrollment_navigator` | `target_enrollment_id`, `target_navigator_person_id` | Adds or ends one enrollment–navigator edge, leaving other open edges alone | System administrator |
+| `atlas.fn_assignment_assign_supervisor_navigator`, `atlas.fn_assignment_unassign_supervisor_navigator` | `target_navigator_person_id`, `target_supervisor_person_id` | Adds or ends one navigator–supervisor edge | System administrator |
+| `atlas.fn_assignment_assign_partner_contact`, `atlas.fn_assignment_unassign_partner_contact` | `target_partner_id`, `target_contact_person_id` | Adds or removes one contact and reconciles the remaining set | System administrator |
 | `atlas.fn_navigator_assign_enrollment_to_self` | `target_enrollment_id` | Adds caller's navigator assignment for enrollment if missing | `authenticated`; system admin or `t3a` by assignment or claim (`20261115183000_t2b_no_enrollee_access.sql`) |
 | `atlas.fn_navigator_unassign_enrollment_from_self` | `target_enrollment_id` | Ends caller's navigator assignment for enrollment | `authenticated`; system admin or `t3a` by assignment or claim (`20261115183000_t2b_no_enrollee_access.sql`) |
 
-"Admin claim enforced" means `fn_require_admin_claim()`, which raises unless `atlas.fn_is_system_admin()` is true (`t4plus` claim or active assignment; legacy `administrator` claim accepted). Role keys are the Residency tiers; see [tiers.md](./tiers.md).
+These relationship readers use open edges (`ends_on is null`); ending an edge dated today removes it from that set. **Tier assignment** readers instead include the `ends_on` day; the tier closers write yesterday. See [how to set or end a tier](./tiers.md#set-or-end-a-tier).
 
 ## Non-assignment operational RPCs (active usage)
 
 | RPC | Inputs | Side Effects | Permissions |
 | --- | --- | --- | --- |
-| `atlas.fn_access_matrix_save_person_roles` | `target_person_id`, `target_role_keys[]` | Normalizes legacy literals, closes open assignments not requested (`ends_on = current_date - 1`), inserts missing ones, marks the highest-ranked tier primary (`20261104190700`) | `authenticated`, admin claim enforced |
+| `atlas.fn_access_matrix_save_person_roles` | `target_person_id`, `target_role_keys[]` | Reconciles open role assignments, normalizes legacy literals and selects a primary. Use `fn_set_person_tier` for Residency standing. | System administrator |
 | `atlas.fn_can_access_warmline_agent` | none | none (read-only) | `authenticated`; `fn_has_permission('warmline_agent.access')` — seeded on `t2b`, `t3a`, `t4`, `t4plus`; other tiers only with an allow exception |
 | `atlas.fn_create_prayphone_handoff` | none | inserts a 60-second single-use code | `authenticated`; caller must pass `fn_can_access_warmline_agent` |
 | `atlas.fn_consume_prayphone_handoff` | `target_code` | marks that code used and returns the user id | `service_role` only |
-| `atlas.fn_admin_set_warmline_access` | `target_person_id`, `next_effect` (`allow`/`deny`/`clear`) | writes `permission_exceptions` | `authenticated`, admin claim |
+| `atlas.fn_admin_set_warmline_access` | `target_person_id`, `next_effect` (`allow`/`deny`/`clear`) | Sets or clears a warm-line entry in `user_permission_exceptions` | System administrator |
 | `atlas.fn_supervisor_set_navigator_warmline_access` | `target_navigator_person_id`, `enabled` | allow/clear exception on roster navigator | `authenticated`; system admin, or `t4` / `t4plus` with the target on their open roster |
 | `atlas.fn_list_warmline_access` | `target_person_ids[]` | none (read-only) | `authenticated`; system admin sees all, everyone sees own row, `t4` / `t4plus` see roster navigators |
 
 ## Tier RPCs
 
-Full descriptions, the permission table, and the `fn_wallet_overview` JavaScript Object Notation (JSON) shape are in [tiers.md](./tiers.md).
+The [tier reference](./tiers.md) lists the permission keys. The [wallet overview definition](../supabase/migrations/20261104190500_tier_feature_tables.sql) specifies the JavaScript Object Notation (JSON) fields returned by `fn_wallet_overview`.
 
 | RPC | Inputs | Side Effects | Permissions |
 | --- | --- | --- | --- |
-| `atlas.fn_set_person_tier` | `target_person_id`, `tier_key` | Ends other active tier assignments, makes the tier assignment primary, upserts `people_tiers` as `active` | `authenticated`; `fn_can_manage_tiers()` (system admin or active `t4` / `t4plus`) |
+| `atlas.fn_set_person_tier` | `target_person_id`, `tier_key` | Ends other open tier assignments, makes the tier assignment primary, upserts `people_tiers` as `active` | `authenticated`; `fn_can_manage_tiers()` (system administrator or a `t4`/`t4plus` caller role) |
 | `atlas.fn_mark_tier_alum` | `target_person_id` | Ends active tier assignments; `people_tiers.tier_status = 'alum'`, `tier_key` kept | `authenticated`; `fn_can_manage_tiers()` |
 | `atlas.fn_grant_designation` | `target_person_id`, `designation` | Inserts `tier_designations` row; target must be active `t2b` or higher | `authenticated`; `fn_can_manage_tiers()` |
 | `atlas.fn_revoke_designation` | `target_person_id`, `designation` | Deletes that `tier_designations` row | `authenticated`; `fn_can_manage_tiers()` |
@@ -47,16 +45,21 @@ Full descriptions, the permission table, and the `fn_wallet_overview` JavaScript
 | `atlas.fn_enroll_in_cohort` | `cohort_id`, `target_person_id` | Inserts `ips_cohort_enrollments` row; trigger moves active `t1` to `t2` | `authenticated`; system admin or `supervision.give` |
 | `atlas.fn_create_sponsorship` | `sponsor_person_id`, `sponsored_person_id` | Inserts active `sponsorships` row (existing active pair returned) | `authenticated`; `sponsorship.give` as the sponsor, or system admin / `supervision.give` for any sponsor |
 | `atlas.fn_issue_competency_card` | `target_person_id`, `card_id`, `assessment_id?` | Upserts `people_competency_cards` row | `authenticated`; system admin or `supervision.give` |
-| `atlas.fn_upsert_lead` | `payload jsonb` | Inserts or updates one `leads` row, including coverage, insurance number, and single case agreement (SCA) status. Stage `referred` is rejected. | `authenticated`; system admin or `leads.engage` |
-| `atlas.fn_intake_lead` | `payload jsonb` | Inserts one unowned lead from a referral. A repeated `intake_record_id` returns the existing lead. | `anon`, `authenticated`; cannot set an owner |
-| `atlas.fn_claim_lead` | `lead_id uuid` | Sets the caller as owner of an unowned lead | `authenticated`; system admin or `leads.engage` |
+| `atlas.fn_upsert_lead` | `payload jsonb` | Saves a lead, including coverage, insurance number and single case agreement (SCA) status. Stage `referred` is reserved for admission. | Mapped caller with `leads.engage`; an existing lead also requires ownership or system-administrator status |
+| `atlas.fn_claim_lead` | `lead_id uuid` | Claims an open lead for the caller; synchronizes the associated intake claim where present | Mapped caller with `leads.engage` |
 | `atlas.fn_admit_lead` | `lead_id uuid` | After coverage and the SCA are ready, creates the enrollee, links the lead, and assigns the owner when that owner can hold an enrollee | `authenticated`; lead owner or system admin, with `leads.engage` |
 | `atlas.fn_disable_pilot_roster` | none | Sets every `people.is_pilot` row inactive and closes those enrollments and assignments | `authenticated`; `fn_is_system_admin()` |
 | `atlas.fn_wallet_overview` | none | none (read-only) | `authenticated`; caller's own rows only |
 | `atlas.fn_update_partner_station` | `target_station_id`, `payload jsonb` (`station_name`, `capacity_total`, `capacity_available`) | Updates the keys present on one `partner_stations` row; returns the row as JSON | `authenticated`; system admin or `partner_profile.write` |
 | `atlas.fn_set_route_plan_stop_status` | `target_stop_id`, `next_status` (`planned` / `active` / `completed` / `blocked`) | Sets `route_plan_stops.status`; returns the row as JSON | `authenticated`; system admin or `partner_milestones.write` |
 
-My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_task_checks` directly under Row-Level Security (own rows, `wallet.access`); see [tiers.md](./tiers.md) and [it/security-model.md](./it/security-model.md).
+My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_task_checks` directly under Row-Level Security (RLS), requiring ownership and `wallet.access`; see [tiers](./tiers.md) and the [security model](./it/security-model.md).
+
+## Referral, navigator and media contracts
+
+- [Referral intake](../supabase/migrations/20261220194814_privacy_referral_intake.sql): `fn_submit_public_referral(p_kind, p_record)` is callable by `anon` and `authenticated`. It returns confirmation, not the intake or lead. `referral` opens an unowned lead; `partner_inquiry` does not. App callers no longer write the raw event or call `fn_intake_lead`. `fn_referral_pickup_cards()` and `fn_lead_pickup_cards()` return limited fields according to scope; `fn_set_referral_pickup_status(p_record_id, p_status)` is the guarded status change. `fn_my_wallet_leads()` reads the caller's open leads.
+- [Navigator records](../supabase/migrations/20261220194810_privacy_navigator_records.sql): `fn_my_navigator_record_edges()` returns the caller's current supervision relationships. `fn_submit_navigator_encounter` and `fn_my_navigator_encounters()` are the encounter write and scoped read. `fn_my_sponsee_form_activity(person_ids)` returns recent activity timestamps for active sponsorships, not form text.
+- [Profile media](../supabase/migrations/20261220194821_privacy_profile_media.sql): `fn_set_primary_profile_image(p_enrollee_id, p_storage_path, p_mime_type, p_file_size_bytes)` records an authorized private upload as an enrollee's primary picture. Account pictures instead use an owner-scoped `account_profile_images` row; neither path writes a public picture address into the roster.
 
 ## Shift planner
 
@@ -87,6 +90,4 @@ In **Schedule settings → Team scheduling**, `atlas.fn_calendar_week_open`, `at
 | `atlas.fn_shift_offer_secondment` | person id, host, start, end | Inserts a secondment (Travel Peer) notice | `authenticated`; `supervision.give` |
 | `atlas.fn_shift_respond_notice` | notice id, `accept` | Takes the shift, answers the swap, grants the designation, or inserts the secondment. Decline marks the notice read. | `authenticated`; the recipient. A designation or secondment applies only because a manager created the notice. |
 
-Form timing has no RPC: the client reads `atlas.form_schedules` (every signed-in user) and the admin `Form timing` card updates one row's rule columns (system administrator only). Card aging has no RPC: the client reads `atlas.card_aging_thresholds` and the admin `Card aging` card updates `used_after` and `tattered_after` (system administrator only). The My Wallet sponsees tab has no RPC of its own: it reads `fn_wallet_overview.sponsorships_given`, then `people_tiers`, `tier_designations`, `navigator_ips_self_assessments` and `navigator_create_sessions` directly.
-
-Assignment closers (`fn_set_person_tier`, `fn_mark_tier_alum`, `fn_access_matrix_save_person_roles`) write `ends_on = current_date - 1`; readers (`fn_has_permission`, `fn_caller_role_keys`, `fn_is_system_admin`, `fn_my_tier`) count an assignment through its `ends_on` day (`20261104190600_tier_followups.sql`).
+Form timing has no RPC: all signed-in users can read `atlas.form_schedules`; the admin **Form timing** control updates rule columns only. Card aging follows the same pattern on `atlas.card_aging_thresholds`: only a system administrator updates `used_after` and `tattered_after`.

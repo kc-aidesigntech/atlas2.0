@@ -1,144 +1,52 @@
-# Partner Go-Live Checklist
+# Partner go-live checklist
 
-Per-site commissioning checklist for the first live Atlas partner station (MVP definition: first partner site + navigator cohort). Use one copy of this checklist per organization/station.
-
-**Parent hard gates:** [production-go-live-hard-gates.md](./production-go-live-hard-gates.md)  
-**System commissioning:** [it/commissioning.md](./it/commissioning.md) ([deep appendix](./HOW_TO_COMMISSION_SYSTEM.md))  
-**Harborview demo pattern (template only, not production logins):** [demo.md](./demo.md)
-
----
-
-## Hard rule before anything else
-
-**Pilot and demo `@atlas.test` accounts must not exist in the production project.**
-
-- Source of pilot identities: [../PILOT.md](../PILOT.md), [users/pilot-guide.md](./users/pilot-guide.md)
-- Provisioning scripts (dev/staging only): `verification/pilot_setup.sql`, `verification/demo_partner_setup.sql`
-- Pre-flight fail if any pilot/demo auth users remain: `verification/prod_commission_verify.sql` (section A)
-
-Do not reuse `AtlasPilot2026!` or any shared pilot password in production. Provision real org users via the identity bridge (`auth.users` → `atlas.people.external_ref`). See [it/auth-and-identity.md](./it/auth-and-identity.md).
-
----
+Use one copy per organization and station, alongside the [production gates](./production-go-live-hard-gates.md). Record the real site's evidence in its restricted commissioning record, not in this template. The [partner guide](./users/partner-guide.md) describes the screens the site owner will use.
 
 ## Site identity
 
-| Field | Value | Sign-off |
-|-------|-------|----------|
-| Organization legal / display name | | |
-| Partner station name | | |
-| County | | |
-| Primary contact full name | | |
-| Primary contact email (login) | | |
-| Backup / secondary contact (optional) | | |
-| Target go-live date | | |
-| Commissioning owner (Atlas ops) | | |
-| Partner site owner | | |
+Record the organization, station, county, primary and backup contacts, target date, commissioning owner and partner site owner. Confirm the [production preflight](../verification/prod_commission_verify.sql) reports **zero pilot/demo Auth users**. Shared credentials from the [staging pilot](../PILOT.md) are not valid production logins.
 
----
+## 1. Organization, station and contact
 
-## 1. Org + station + contact login
+- [ ] `atlas.partner_stations.partner_id` points to the correct `atlas.partners` row. The displayed organization, county and primary contact match the site.
+- [ ] The contact signs in with their own confirmed account. The [identity bridge](./it/auth-and-identity.md) resolves it to one person with an active `partner` assignment. Signup by itself defaults to Candidate; it does not grant partner access.
+- [ ] The Access Matrix shows the intended partner contact edge in `v_active_partner_contact_edges`. Check the [identity and edge queries](./launch-db-integrity-verification.sql) if the account sees a different organization.
+- [ ] The contact can open `/app` in the partner context and cannot read enrollee Protected Health Information (PHI).
 
-Complete in order. Each row is a hard gate for the next step.
+## 2. Capacity and specialties
 
-- [ ] Partner organization row exists in `atlas.partners` with correct display name
-- [ ] Partner station row exists and links to that organization (`atlas.partner_stations` / station directory)
-- [ ] Primary contact person exists in `atlas.people` with a real work email
-- [ ] Auth user exists for that email (Supabase Auth); email confirmed per org policy
-- [ ] Identity bridge OK: `people.external_ref = auth.uid()::text` (and/or `people.id = auth.users.id` per current bridge migration)
-- [ ] Active `partner` role assignment on that person (`atlas.people_role_assignments`)
-- [ ] Partner primary-contact edge set (Access Matrix → partner contacts, or equivalent RPC)
-- [ ] Contact can sign in on the production app origin and reaches the partner shell (no loud RLS banner)
-- [ ] Contact **cannot** see enrollee Protected Health Information (PHI)
+- [ ] Open **service capacity** in the partner workspace or `/z-code-surveys#service-capacity`. Confirm the organization, contact and email; save and resume a draft, then complete the classic service-capacity survey (`2026-z-burden-v2`).
+- [ ] Reopen history as the same partner. The completed survey appears under the correct organization and is read-only in the form. Confirm that the answers reflect the services the station actually provides and record any temporary constraints for navigators.
+- [ ] In the latest completed classic survey, at least one encountered Z-code has a numeric score and a child code scores **above 6** to identify a specialty. A draft, an all-“not encountered” response or a domain-spectrum survey alone does not unlock My Station. If truthful answers do not qualify, record that outcome; do not change scores to unlock the menu.
 
-**Verify (optional SQL):** identity and contact edges in `docs/launch-db-integrity-verification.sql` and section B of `verification/prod_commission_verify.sql`.
+## 3. My Station
 
----
+- [ ] The account organization resolves to a station profile with an organization name and partner identifier; a local placeholder is not evidence that the site exists in the database.
+- [ ] The debut checklist shows ready, **my station** opens, and the station context and specialty markers match the site. County Commons stays hidden; the role switcher cannot give a partner staff access or satisfy an unfinished survey.
+- [ ] For an engineering check of the menu rules, run `node scripts/test-partner-my-station-debut.mjs` from the repository root. This is separate from verifying this site's data.
 
-## 2. Service capacity complete
+## 4. First referral and pickup
 
-My Station must not be treated as production-ready until capacity commissioning is done.
+- [ ] Submit a synthetic referral on `/` in the approved test environment, or verify the site's authorized first live referral. The submitter receives confirmation, not a browsable intake record. Making a referral does not require unlocking My Station.
+- [ ] Eligible staff see the pickup card and can claim the unowned lead. Confirm the ownership change; record the time and a restricted evidence reference. A partner inquiry is outreach and does not create an enrollee lead.
+- [ ] Do not expect an enrollment identifier **at pickup**. Admission is separate: the owner or system administrator verifies coverage and any required insurance number/cleared single case agreement, then admits the lead. A `t2b` owner does not become the enrollee's assigned navigator.
 
-- [ ] Partner opens **service capacity** (standalone `/service-capacity-survey` or in-shell menu)
-- [ ] Header fields match org + contact (name, organization, email)
-- [ ] Survey completed end-to-end (status `completed`, not left as draft)
-- [ ] Completed record is read-only on reopen
-- [ ] At least one completed submission appears in partner survey history for this org
-- [ ] Ops confirms answers look plausible for the station’s real service lines (spot-check, not a full audit)
+## Role smoke
 
-**Failure modes:** missing migrations / Row-Level Security (RLS) mismatch / contact email not linked to partner — see troubleshooting in [it/commissioning.md](./it/commissioning.md) and [HOW_TO_COMMISSION_SYSTEM.md](./HOW_TO_COMMISSION_SYSTEM.md).
+Use appropriately scoped accounts and nonempty synthetic records for access checks. A successful read as a database owner or a [staging pilot replay](../verification/pilot_verify.sql) is not production evidence.
 
----
-
-## 3. Specializations confirmed
-
-Capacity answers must be clear enough that navigators can route safely.
-
-- [ ] Z-code / domain specialties the station actually offers are marked with non-null capacity (not all “not encountered” unless intentional)
-- [ ] Partner confirms specialization narrative with Ops (what they do / do not take)
-- [ ] Station return signal / partner chart inputs look populated after the completed survey (Harborview demo pattern is the visual template only)
-- [ ] Any known gaps documented for navigators (temporary constraints)
-
----
-
-## 4. My Station enabled
-
-Product rule (client-accepted): do not debut My Station until the station profile is clean/initiated and capacity commissioning above is done. The shell enforces this automatically — see [PARTNER_MY_STATION_DEBUT.md](./PARTNER_MY_STATION_DEBUT.md) (scored capacity entries + specialty clarity before the **my station** menu appears).
-
-- [ ] Organization name on account settings matches the partner org used for station lookup
-- [ ] Partner station profile loads (org, county, primary contact email)
-- [ ] Service-capacity history shows My Station debut checklist as **ready**
-- [ ] **my station** menu is available to the partner role and opens without error
-- [ ] Station surface shows real station context (not only `[My Station]` placeholder with empty org)
-- [ ] County Commons remains hidden (`SHOW_COUNTY_COMMONS = false` — smoke only)
-- [ ] Role switcher cannot be used to dodge required surveys for non-admin users (smoke)
-- [ ] Focused smoke: `node scripts/test-partner-my-station-debut.mjs`
-
----
-
-## 5. First referrals claimed
-
-- [ ] Public referral form reachable on production origin; brand treatment accepted for MVP
-- [ ] Test referral submitted for this station (or first real referral with partner consent)
-- [ ] Referral appears in navigator **requests to enroll** / intake queue as expected
-- [ ] Assigned navigator can claim / assign-to-me successfully
-- [ ] Partner can see referral workflow surfaces appropriate to partner scope (no PHI leakage)
-- [ ] Ops records first successful claim timestamp and enrolment identifier
-
----
-
-## Role smoke (production-like data)
-
-Run once for the site’s real users (not pilot logins). Harborview demo seed is the **data shape** template only.
-
-| Role | Smoke | Pass |
-|------|-------|------|
-| Administrator | Access matrix + roster visibility; warehouse still unreachable from app | [ ] |
-| Navigator | Assigned enrollees only; regulation → readiness path; claim referral | [ ] |
-| Supervisor | Competency / supervised navigators load | [ ] |
-| Partner | Capacity + My Station; zero enrollee PHI | [ ] |
-| Public / anon | Referral submit; Z-code reference only | [ ] |
-
-Database-side RLS replay for pilot identities is **not** a production sign-off. For staging with pilots, use `verification/pilot_verify.sql`. For production, use `verification/prod_commission_verify.sql` plus this checklist’s real-user smoke.
-
----
+- **Coordinator (`t4plus`):** roster and Access Matrix; no browser access to the warehouse exports.
+- **Peer Navigator (`t3a`):** assigned caseload, referral pickup and the regulation assessment submission path.
+- **Supervisor (`t4`):** supervised navigator and competency records; **Peer Resident (`t2b`):** eligible lead work, no enrollee caseload.
+- **Partner:** capacity/history and My Station for the correct site; no enrollee PHI. **Signed out:** submit a referral, no queue or record-detail access.
 
 ## Sign-off
 
-| Gate | Owner | Date | Signature / initials |
-|------|-------|------|----------------------|
-| Pilot/demo accounts absent from production | Engineering | | |
-| Migrations + RLS verify green | Engineering | | |
-| Security residuals reviewed ([it/security-model.md](./it/security-model.md)) | Engineering + Security | | |
-| Regulation instrument sign-off or placeholder waiver ([production-go-live-hard-gates.md](./production-go-live-hard-gates.md#4-regulation-instruments)) | Product / Client | | |
-| Capacity → My Station debut complete | Ops + Partner | | |
-| First referral claimed | Ops + Navigator | | |
-| **Site cleared for live traffic** | Ops lead | | |
-
----
-
-## Related files
-
-- `verification/prod_commission_verify.sql` — non-destructive production pre-flight
-- `docs/launch-db-integrity-verification.sql` — identity / RPC integrity
-- `docs/it/security-model.md` — remaining SECURITY DEFINER / storage hardening
-- `src/features/atlas2026/singlepane/data/assessmentCatalog.ts` — MH-SCA / SVS instrument definitions (placeholder until waived or replaced)
+| Result | Owner | Date / restricted evidence |
+|---|---|---|
+| Pilot/demo logins absent; identity, migrations and Row-Level Security (RLS) verified | Engineering | |
+| [Security model](./it/security-model.md) and [privacy evidence](./it/privacy-evidence-and-recovery.md) reviewed | Engineering and Security | |
+| [Regulation instrument approval or explicit placeholder waiver](./production-go-live-hard-gates.md#4-regulation-instruments) recorded | Product and client | |
+| Capacity, specialties and My Station verified | Operations and partner | |
+| First successful referral pickup confirmed | Operations and pickup owner | |
+| Site cleared for live traffic | Operations lead | |

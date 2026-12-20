@@ -1,20 +1,23 @@
 /**
  * AlayaCare Application Programming Interface (API) Client
- * Handles authentication and API requests to AlayaCare platform
+ * Reads scoped broker records through the Atlas user's authorized relay.
  */
+import { brokerQuery } from '../../supabase/functions/_shared/processorProtocol'
+import { callProcessor, processorOptedIn } from './atlas2026/processorRelay'
+
+function resourceId(value) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || !/^[\w-]{1,128}$/.test(String(value))) {
+    throw new Error('Invalid AlayaCare record identifier.')
+  }
+  return String(value)
+}
 
 class AlayaCareClient {
-  constructor() {
-    this.brokerBaseUrl = (import.meta.env.VITE_ALAYACARE_BROKER_URL || '').replace(/\/+$/, '')
-    this.tenantId = import.meta.env.VITE_ALAYACARE_TENANT_ID
-    this.enabled = import.meta.env.VITE_ALAYACARE_ENABLED === 'true' && Boolean(this.brokerBaseUrl)
-  }
-
   /**
    * Check if AlayaCare integration is enabled
    */
   isEnabled() {
-    return this.enabled
+    return processorOptedIn('alayacare')
   }
 
   /**
@@ -24,31 +27,11 @@ class AlayaCareClient {
    * @returns {Promise<any>} Response data
    */
   async request(endpoint, options = {}) {
-    if (!this.isEnabled()) {
-      throw new Error('AlayaCare integration is not enabled or broker URL is missing')
-    }
-
-    const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
-    const headers = {
-      'Content-Type': 'application/json',
-      ...options.headers
-    }
-    if (this.tenantId) {
-      headers['X-Tenant-ID'] = this.tenantId
-    }
-
-    const response = await fetch(`${this.brokerBaseUrl}${normalizedEndpoint}`, {
-      ...options,
-      headers
-    })
-
-    if (!response.ok) {
-      const error = await response.text()
-      // Surface raw body text because AlayaCare returns useful diagnostics outside JavaScript Object Notation (JSON) envelopes.
-      throw new Error(`API request failed: ${response.status} ${error}`)
-    }
-
-    return await response.json()
+    if (!this.isEnabled()) throw new Error('AlayaCare integration is not enabled.')
+    const resource = typeof endpoint === 'string' && !endpoint.startsWith('/') ? `/${endpoint}` : endpoint
+    if (!brokerQuery(resource) || Object.keys(options).some((key) => key !== 'method') ||
+      (options.method && options.method !== 'GET')) throw new Error('Unsupported AlayaCare request.')
+    return callProcessor('alayacare', () => ({ endpoint: resource }))
   }
 
   // ============================================================================
@@ -73,7 +56,7 @@ class AlayaCareClient {
    * @returns {Promise<object>} Client details
    */
   async getClient(clientId) {
-    return await this.request(`/clients/${clientId}`)
+    return await this.request(`/clients/${resourceId(clientId)}`)
   }
 
   /**
@@ -102,7 +85,7 @@ class AlayaCareClient {
     if (options.formId) params.append('form_id', options.formId)
 
     const queryString = params.toString()
-    const endpoint = `/clients/${clientId}/assessments${queryString ? `?${queryString}` : ''}`
+    const endpoint = `/clients/${resourceId(clientId)}/assessments${queryString ? `?${queryString}` : ''}`
     
     // Always return arrays to keep caller rendering logic null-safe.
     const data = await this.request(endpoint)
@@ -115,7 +98,7 @@ class AlayaCareClient {
    * @returns {Promise<object>} Assessment details
    */
   async getAssessment(assessmentId) {
-    return await this.request(`/assessments/${assessmentId}`)
+    return await this.request(`/assessments/${resourceId(assessmentId)}`)
   }
 
   // ============================================================================
@@ -128,7 +111,7 @@ class AlayaCareClient {
    * @returns {Promise<Array>} List of care plans
    */
   async getClientCarePlans(clientId) {
-    const data = await this.request(`/clients/${clientId}/care_plans`)
+    const data = await this.request(`/clients/${resourceId(clientId)}/care_plans`)
     return data.care_plans || []
   }
 
@@ -159,7 +142,7 @@ class AlayaCareClient {
     if (options.noteType) params.append('note_type', options.noteType)
 
     const queryString = params.toString()
-    const endpoint = `/clients/${clientId}/clinical_notes${queryString ? `?${queryString}` : ''}`
+    const endpoint = `/clients/${resourceId(clientId)}/clinical_notes${queryString ? `?${queryString}` : ''}`
     
     const data = await this.request(endpoint)
     return data.clinical_notes || []
@@ -191,7 +174,7 @@ class AlayaCareClient {
     if (options.endDate) params.append('end_date', options.endDate)
 
     const queryString = params.toString()
-    const endpoint = `/forms/${formId}/submissions${queryString ? `?${queryString}` : ''}`
+    const endpoint = `/forms/${resourceId(formId)}/submissions${queryString ? `?${queryString}` : ''}`
     
     const data = await this.request(endpoint)
     return data.submissions || []

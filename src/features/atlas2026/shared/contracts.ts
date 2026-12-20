@@ -597,6 +597,7 @@ export interface UnassignedEnrolleePickupRecord {
 }
 
 export interface PartnerReferralSubmissionInput {
+  submissionAttempt?: { id: string; createdAt: string }
   referredParticipantName: string
   participantEmail: string
   participantPhone: string
@@ -662,6 +663,7 @@ export interface IpsccCompetencyDefinition {
 
 export interface IpsccEncounterSubmissionRecord {
   id: string
+  navigatorPersonId?: string
   navigatorName: string
   enrolleeId: string
   enrolleeName: string
@@ -669,6 +671,8 @@ export interface IpsccEncounterSubmissionRecord {
   submittedAtIso: string
   submittedBy: string
   itemScores: number[]
+  /** Receipts contain no individual ratings; the server supplies means only above the privacy floor. */
+  instrumentItemMeans?: number[] | null
   /**
    * Which item bank `itemScores` uses.
    * `legacy-competency-aligned` is one score per self-assessment competency.
@@ -680,6 +684,7 @@ export interface IpsccEncounterSubmissionRecord {
 
 export interface IpsCompetencySelfAssessmentRecord {
   id: string
+  navigatorPersonId?: string
   navigatorName: string
   weekStartIso: string
   submittedAtIso: string
@@ -689,6 +694,8 @@ export interface IpsCompetencySelfAssessmentRecord {
 
 export interface SupervisorIpsAssessmentRecord {
   id: string
+  navigatorPersonId?: string
+  supervisorPersonId?: string
   supervisorName: string
   navigatorName: string
   weekStartIso: string
@@ -743,6 +750,10 @@ export type CreateSessionStatus = 'open' | 'closed'
 
 export interface CreateSessionRecord {
   id: string
+  navigatorPersonId?: string
+  supervisorPersonId?: string
+  /** Set by the database reader; an unsaved session has no creation time yet. */
+  createdAtIso?: string
   navigatorName: string
   supervisorName: string
   sessionAtIso: string
@@ -784,6 +795,8 @@ export interface CreateInsightRow {
  */
 export interface NavigatorCreateReflectionRecord {
   id: string
+  navigatorPersonId?: string
+  supervisorPersonId?: string
   navigatorName: string
   reflectionText: string
   /** Last auto-generated narrative, kept when a supervisor overrides display text. */
@@ -828,6 +841,8 @@ export interface IntervalAssessmentRule {
 }
 
 export interface NavigatorProgramState {
+  /** Resolved by the signed-in account; never restored from a shared document or browser cache. */
+  recordPersonId?: string
   pickupQueue: UnassignedEnrolleePickupRecord[]
   selfAssessments: NavigatorSelfAssessmentRecord[]
   ipsSelfAssessments: IpsCompetencySelfAssessmentRecord[]

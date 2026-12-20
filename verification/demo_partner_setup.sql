@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Demo partner login setup: Supabase Auth user for the Harborview demo partner.
 --
--- Plan-of-record: demo.md ("Login wiring"). Run AFTER the seed migration
+-- Run after the seed migration
 -- supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql, which
 -- creates the atlas-side records (partner org, contact person, phenotype
 -- enrollees). This script only provisions the auth login and its identity;

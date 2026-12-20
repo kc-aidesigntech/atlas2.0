@@ -50,18 +50,21 @@ export function useDecisioningActions(context) {
     }
     try {
       setSavingRoute(true)
-      // Optimistic records keep operator workflows responsive and are removed on failure.
-      const common = {
+      const routePayload = {
         participantId: selectedParticipant.participantId,
         activatedByRole: selectedRole,
-        activatedByUserId: dbContext.userId
+        activatedByUserId: dbContext.userId,
+        routeId: chosenRoute.routeId,
+        partnerId: chosenRoute.partnerId,
+        routeClass: chosenRoute.routeClass || 'stabilization',
+        status: ROUTE_LIFECYCLE.active,
+        score: chosenRoute.score,
+        interferenceRisk: chosenRoute.interferenceRisk,
+        transferCost: chosenRoute.transferCost
       }
       const optimisticRoute = {
-        id: createOptimisticId('optimistic-route'), ...common,
-        routeId: chosenRoute.routeId, partnerId: chosenRoute.partnerId,
-        routeClass: chosenRoute.routeClass || 'stabilization', status: ROUTE_LIFECYCLE.active,
-        score: chosenRoute.score, interferenceRisk: chosenRoute.interferenceRisk,
-        transferCost: chosenRoute.transferCost, createdAt: { seconds: Math.floor(Date.now() / 1000) }, optimistic: true
+        id: createOptimisticId('optimistic-route'), ...routePayload,
+        createdAt: { seconds: Math.floor(Date.now() / 1000) }, optimistic: true
       }
       const memoryPayload = {
         participantId: selectedParticipant.participantId,
@@ -75,14 +78,7 @@ export function useDecisioningActions(context) {
         id: createOptimisticId('optimistic-memory'), ...memoryPayload,
         createdAt: { seconds: Math.floor(Date.now() / 1000) }, optimistic: true
       }, ...current])
-      const routeDoc = await createRouteRecord({
-        db: dbContext.db, appId: dbContext.appId,
-        payload: {
-          ...common, routeId: chosenRoute.routeId, partnerId: chosenRoute.partnerId,
-          routeClass: chosenRoute.routeClass || 'stabilization', status: ROUTE_LIFECYCLE.active,
-          score: chosenRoute.score, interferenceRisk: chosenRoute.interferenceRisk, transferCost: chosenRoute.transferCost
-        }
-      })
+      const routeDoc = await createRouteRecord({ db: dbContext.db, appId: dbContext.appId, payload: routePayload })
       await Promise.all(buildRouteSteps(chosenRoute).map((step, index) => createRouteStepRecord({
         db: dbContext.db, appId: dbContext.appId,
         payload: {
@@ -254,11 +250,13 @@ export function useDecisioningActions(context) {
     }
     const previous = renewalRoles
     const domain = contributionDomain || 'community-care'
-    const status = reciprocityIndex >= threshold ? 'active' : 'provisional'
+    const rolePayload = {
+      roleName, contributionDomain: domain, status: reciprocityIndex >= threshold ? 'active' : 'provisional',
+      notes: notes || '', assignedByRole: selectedRole, assignedByUserId: dbContext.userId
+    }
     const optimistic = {
       id: selectedParticipant.participantId, participantId: selectedParticipant.participantId,
-      roleName, contributionDomain: domain, status, notes: notes || '',
-      assignedByRole: selectedRole, assignedByUserId: dbContext.userId,
+      ...rolePayload,
       updatedAt: { seconds: Math.floor(Date.now() / 1000) }, optimistic: true
     }
     try {
@@ -266,7 +264,7 @@ export function useDecisioningActions(context) {
       setRenewalRoles((current) => [optimistic, ...current.filter((item) => item.participantId !== selectedParticipant.participantId)])
       await saveRenewalRoleRecord({
         db: dbContext.db, appId: dbContext.appId, participantId: selectedParticipant.participantId,
-        payload: { roleName, contributionDomain: domain, status, notes: notes || '', assignedByRole: selectedRole, assignedByUserId: dbContext.userId, reciprocityIndex, activationThreshold: threshold }
+        payload: { ...rolePayload, reciprocityIndex, activationThreshold: threshold }
       })
       await createMemoryEvent({
         db: dbContext.db, appId: dbContext.appId,

@@ -1,4 +1,10 @@
-import type { AccountSettings, EnrolleeIntakeRecord, EnrolleeZCodeOverrideInput, EnrolleeZCodeResolutionInput, NavigatorCompetencyAssessmentRecord, PartnerServiceCapacityDeletionReasonCode, RouteAssignmentRecord, RouteCandidateRecord, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
+import type { Dispatch, SetStateAction } from 'react'
+import type {
+  AccountSettings, AdminDeletableServiceCapacitySubmissionRecord, AtlasRole, EnrolleeIntakeRecord,
+  EnrolleeProfile, EnrolleeZCodeOverrideInput, EnrolleeZCodeResolutionInput, NavigatorCompetencyAssessmentRecord,
+  PartnerServiceCapacityDeletionReasonCode, PartnerStationProfile, RouteAssignmentRecord, RouteCandidateRecord,
+  StabilizationPhase, TroubleshootingSessionState, ZCodeDomainSurveyHistorySummary
+} from '@/features/atlas2026/shared/contracts'
 import {
   deleteAdminServiceCapacitySubmission as deleteAdminServiceCapacitySubmissionRecord,
   invalidateJourneyStationMarkersCache,
@@ -18,12 +24,34 @@ import { toSupabaseErrorMessage } from '@/features/atlas2026/singlepane/data-acc
 import { createDefaultTimelineConfig } from '@/features/atlas2026/singlepane/timelineConfigUtils'
 import { buildCompletedParentCodes } from '@/features/atlas2026/singlepane/domain/phaseAndZCodes'
 import { isNavigatorTier, isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
+import type { SinglePaneBootstrapState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapState'
 
-type WorkspaceActionContext = Record<string, any>
+export type SinglePaneWriteActionKey =
+  | 'intake.write' | 'zcodes.write' | 'routeAssignment.write' | 'routeLogs.write' | 'timeline.write'
+  | 'navigatorProgram.write' | 'regulationReview.write' | 'regulationTests.write' | 'partnerReferral.submit'
 
-/**
- * Owns persistence commands and their optimistic workspace state reconciliation.
- */
+interface WorkspaceActionContext {
+  remoteSession: TroubleshootingSessionState | null
+  role: AtlasRole
+  viewerRole: AtlasRole
+  partnerStationProfile: PartnerStationProfile | null
+  setBootstrapState: Dispatch<SetStateAction<SinglePaneBootstrapState>>
+  ensureWriteAllowed: (key: SinglePaneWriteActionKey, label: string) => void
+  ensureRegulationReviewSettingForEnrollee: (id: string, name: string) => Promise<unknown>
+  refreshAssignmentParityViews: () => Promise<void>
+  selectedEnrollee: EnrolleeProfile | null
+  setIsLoadingZCodeDomainSurveyHistorySummary: (loading: boolean) => void
+  setZCodeDomainSurveyHistoryError: (message: string | null) => void
+  setZCodeDomainSurveyHistorySummary: (rows: ZCodeDomainSurveyHistorySummary[]) => void
+  setIsLoadingAdminDeletableServiceCapacitySubmissions: (loading: boolean) => void
+  setAdminServiceCapacityDeletionError: (message: string | null) => void
+  setAdminDeletableServiceCapacitySubmissions: (rows: AdminDeletableServiceCapacitySubmissionRecord[]) => void
+  ensureAdminPermissionWrite: (label: string) => void
+  setIsSavingZCodeDomainSurveyNullification: (saving: boolean) => void
+  effectiveAccountSettings: AccountSettings
+  setDeletingAdminServiceCapacitySubmissionId: (id: string | null) => void
+}
+
 export function useSinglePaneWorkspaceActions(context: WorkspaceActionContext) {
   const {
     remoteSession,
@@ -33,6 +61,7 @@ export function useSinglePaneWorkspaceActions(context: WorkspaceActionContext) {
     setBootstrapState,
     ensureWriteAllowed,
     ensureRegulationReviewSettingForEnrollee,
+    refreshAssignmentParityViews,
     selectedEnrollee,
     setIsLoadingZCodeDomainSurveyHistorySummary,
     setZCodeDomainSurveyHistoryError,

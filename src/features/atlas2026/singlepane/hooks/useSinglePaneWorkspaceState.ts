@@ -10,28 +10,26 @@ import {
   loadPartnerStationProfile, searchPartnerIdentifierRecordMatches,
 } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
 import { useAdminAccessMatrixState } from '@/features/atlas2026/singlepane/hooks/useAdminAccessMatrixState'
+import { useRemoteTroubleshootingSession } from '@/features/atlas2026/singlepane/hooks/useRemoteTroubleshootingSession'
+import { useSinglePaneBootstrapEffects } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapEffects'
 import { useSinglePaneBootstrapState, patchCachedScribeMenu } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapState'
 import { setScribeOnMenuList } from '@/features/atlas2026/scribe/scribeMenuVisibility'
 import { useSinglePaneViewerState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneViewerState'
 import { useSinglePaneWorkspaceDerivedState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneWorkspaceDerivedState'
-import { useSinglePaneWorkspaceActions } from '@/features/atlas2026/singlepane/hooks/useSinglePaneWorkspaceActions'
+import { useSinglePaneWorkspaceActions, type SinglePaneWriteActionKey } from '@/features/atlas2026/singlepane/hooks/useSinglePaneWorkspaceActions'
 import { DEFAULT_SERVICE_CAPACITY_SURVEY_DEFINITION, flattenSurveyPrompts } from '@/features/atlas2026/singlepane/data/serviceCapacitySurveyCatalog'
-import { SESSION_ACTIVE_MENU_KEY, readSessionRemoteSession, readSessionRole, readSessionStorageValue } from '@/features/atlas2026/singlepane/domain/sessionStorage'
+import { SESSION_ACTIVE_MENU_KEY, readSessionRole, readSessionStorageValue } from '@/features/atlas2026/singlepane/domain/sessionStorage'
 import { createNavigatorProgramState } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
 import { normalizeZCode } from '@/features/atlas2026/singlepane/domain/loadsRoutes'
 import { isNavigatorTier, isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
 
-/**
- * Composes the domain hooks and action modules that back the public single-pane facade.
- * The public hook remains intentionally small while this hook owns workspace orchestration.
- */
 export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
   const [role, setRoleState] = useState<AtlasRole>(() => readSessionRole(initialRole))
   const adminDefaultAppliedForEmailRef = useRef<string | null>(null)
   const [activeMenu, setActiveMenu] = useState<string>(() => readSessionStorageValue(SESSION_ACTIVE_MENU_KEY) || '')
   const [navigatorProgramState, setNavigatorProgramState] = useState<NavigatorProgramState>(createNavigatorProgramState())
   const [partnerTroubleshootingGrants, setPartnerTroubleshootingGrants] = useState<Record<string, PartnerTroubleshootingGrant>>({})
-  const [remoteSession, setRemoteSession] = useState<TroubleshootingSessionState | null>(() => readSessionRemoteSession())
+  const [remoteSession, setRemoteSession] = useState<TroubleshootingSessionState | null>(null)
   const [remotePartnerStationProfile, setRemotePartnerStationProfile] = useState<Awaited<ReturnType<typeof loadPartnerStationProfile>> | null>(null)
   const [navigatorProgramError, setNavigatorProgramError] = useState<string | null>(null)
   const [sessionEmail, setSessionEmail] = useState('')
@@ -40,10 +38,7 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
   const [navigatorEnrollmentAssignmentsError, setNavigatorEnrollmentAssignmentsError] = useState<string | null>(null)
   const [isLoadingNavigatorEnrollmentAssignments, setIsLoadingNavigatorEnrollmentAssignments] = useState(false)
   const [assigningNavigatorEnrollmentId, setAssigningNavigatorEnrollmentId] = useState<string | null>(null)
-  // Optimistic placeholders for enrollees a navigator just self-assigned. They render in the
-  // dropdown with a syncing spinner until the database-synced roster reload surfaces the real
-  // record (matched by id), giving immediate "your click did something" feedback without
-  // mutating the authoritative `enrollees` list used for counts and charts.
+  // The dropdown shows new assignments until the roster returns the matching enrollees.
   const [pendingAssignmentEnrollees, setPendingAssignmentEnrollees] = useState<EnrolleeProfile[]>([])
   const [demoTaggedEnrollmentIds, setDemoTaggedEnrollmentIds] = useState<string[]>([])
   const [publicQueueRecords, setPublicQueueRecords] = useState<UnassignedEnrolleePickupRecord[]>([])
@@ -55,11 +50,13 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
   const [isLoadingZCodeDomainSurveyHistorySummary, setIsLoadingZCodeDomainSurveyHistorySummary] = useState(false)
   const [isSavingZCodeDomainSurveyNullification, setIsSavingZCodeDomainSurveyNullification] = useState(false)
   const [zCodeDomainSurveyHistoryError, setZCodeDomainSurveyHistoryError] = useState<string | null>(null)
+  const { state: bootstrap, setState: setBootstrapState, reload: reloadBootstrapState } = useSinglePaneBootstrapState(role)
   const {
-    state: { isLoading, error: bootstrapError, enrollees, loads, loadBreakdownsByEnrolleeId, roleConfigs, timelineConfig, timelineConfigsByEnrolleeId, logs, enrollmentRequests, countyHeatmap, adminMetrics, partnerLoad, partnerLoadBreakdown, partnerStationSpecialties, accountSettings, partnerStationProfile, intakeFormsByEnrolleeId, routeAssignmentsByEnrolleeId, navigatorCompetencyAssessments },
-    setState: setBootstrapState,
-    reload: reloadBootstrapState,
-  } = useSinglePaneBootstrapState(role)
+    isLoading, error: bootstrapError, enrollees, loads, loadBreakdownsByEnrolleeId, timelineConfig,
+    timelineConfigsByEnrolleeId, logs, enrollmentRequests, countyHeatmap, adminMetrics, partnerLoad,
+    partnerLoadBreakdown, partnerStationSpecialties, accountSettings, partnerStationProfile, intakeFormsByEnrolleeId,
+    navigatorCompetencyAssessments
+  } = bootstrap
 
   const viewerRole = remoteSession?.targetRole || role
   const { adminPortalRegistry, accessMatrixDataset, isSavingAdminPortalRegistry, isSavingAccessMatrix, adminPortalRegistryError, accessMatrixError, saveAdminPortalRegistry, saveAccessMatrixPersonRoles, saveAccessMatrixPersonTier, markAccessMatrixPersonTierAlum, saveAccessMatrixPersonLucidEmployee, saveAccessMatrixPersonDesignation, saveAccessMatrixEnrollmentNavigators, saveAccessMatrixSupervisorAssignments, toggleSupervisorManagedNavigator, saveAccessMatrixPartnerPrimaryContacts } = useAdminAccessMatrixState({
@@ -80,7 +77,7 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     return new Map(flattenSurveyPrompts(DEFAULT_SERVICE_CAPACITY_SURVEY_DEFINITION.sections).map((prompt) => [normalizeZCode(prompt.normalizedZCode || prompt.zCode), prompt]))
   }, [])
   const effectivePartnerOrganizationName = remoteSession?.targetRole === 'partner' ? remotePartnerAssignment?.organizationName || remoteSession.targetOrganizationName || '' : partnerStationProfile?.organizationName?.trim() || accountSettings.organization
-  const effectiveAccountSettings = useMemo<AccountSettings>(
+  const effectiveAccountSettings = useMemo(
     () =>
       remoteSession
         ? {
@@ -93,35 +90,7 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     [accountSettings, remoteSession],
   )
   const effectivePartnerStationProfile = remoteSession?.targetRole === 'partner' ? remotePartnerStationProfile : partnerStationProfile
-  const {
-    viewerPolicyRecord,
-    isViewerPolicyAllowed,
-    hasPermission,
-    viewerPermissionKeys,
-    viewerTier,
-    permissionSource,
-    viewerPerson,
-    viewerCanViewNavigatorAssignmentNames,
-    viewerCanAccessAssignmentBoard,
-    viewerCanUseAssignmentActions,
-    viewerCanAddAssignmentBoardReferral,
-    viewerCanAccessAdminRegistryCards,
-    scopedEnrollmentIds,
-    navigatorAssignmentProfiles,
-    selectedEnrolleeId,
-    setSelectedEnrolleeId,
-    scopedEnrollees,
-    scopedEnrolleeIdSet,
-    scopedLoads,
-    scopedLoadBreakdownsByEnrolleeId,
-    selectedEnrollee,
-    selectedLoad,
-    selectedLoadBreakdown,
-    selectedTimelineConfig,
-    selectedIntake,
-    hasSavedIntake,
-    selectedLogs,
-  } = useSinglePaneViewerState({
+  const viewer = useSinglePaneViewerState({
     role,
     viewerRole,
     sessionEmail,
@@ -142,8 +111,14 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     intakeFormsByEnrolleeId,
     logs,
   })
-  // The tier row decides whether this account may preview another experience.
-  // A claim or a saved pane role cannot unlock that switch on its own.
+  const {
+    isViewerPolicyAllowed, hasPermission, viewerPermissionKeys, viewerTier, permissionSource, viewerPerson,
+    viewerCanViewNavigatorAssignmentNames, viewerCanAccessAssignmentBoard, viewerCanUseAssignmentActions,
+    viewerCanAddAssignmentBoardReferral, viewerCanAccessAdminRegistryCards, navigatorAssignmentProfiles,
+    selectedEnrolleeId, setSelectedEnrolleeId, scopedEnrollees, selectedEnrollee, selectedTimelineConfig,
+    selectedIntake, hasSavedIntake, selectedLogs,
+  } = viewer
+  // Until the tier row loads, the switch uses the account roles and the current pane role.
   const canSwitchActiveExperience = useMemo(
     () => (viewerTier?.tierKey ? isSystemAdmin(viewerTier.tierKey) : authoritativeAccountRoles.some(isSystemAdmin) || isSystemAdmin(role)),
     [authoritativeAccountRoles, role, viewerTier?.tierKey]
@@ -159,81 +134,27 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
   if (signedInTier && !remoteSession && !isSystemAdmin(signedInTier) && role !== signedInTier) {
     setRoleState(signedInTier)
   }
-  // Hoisted adapters let derived hooks retain stable callbacks while persistence
-  // command ownership lives in the focused action hook below.
+  // The timeline calls this after the workspace actions have been initialized.
   function saveEnrolleeIntake(nextIntake: EnrolleeIntakeRecord) {
     return workspaceActions.saveEnrolleeIntake(nextIntake)
   }
-  async function reloadZCodeDomainSurveyHistory() {
-    return workspaceActions.reloadZCodeDomainSurveyHistory()
-  }
-  async function reloadAdminDeletableServiceCapacitySubmissions() {
-    return workspaceActions.reloadAdminDeletableServiceCapacitySubmissions()
-  }
 
   const derived = useSinglePaneWorkspaceDerivedState({
-    selectedEnrollee, viewerRole: paneRole, selectedLoadBreakdown, selectedLoad, roleConfigs, remoteSession,
-    routeAssignmentsByEnrolleeId, selectedLogs, selectedTimelineConfig, selectedIntake,
-    setBootstrapState, setNavigatorProgramError, ensureWriteAllowed, saveEnrolleeIntake,
-    scopedEnrollees, logs, effectiveAccountSettings, navigatorCompetencyAssessments,
-    accessMatrixDataset, viewerPerson, navigatorProgramState, enrollees, enrollmentRequests,
-    publicQueueRecords, isPartnerStationView, effectivePartnerOrganizationName,
-    scopedEnrolleeIdSet, serviceCapacityPromptByNormalizedZCode, setNavigatorProgramState,
-    role: paneRole, accountSettings, effectivePartnerStationProfile, setPublicQueueRecords,
-    refreshAssignmentParityViews, partnerTroubleshootingGrants, setPartnerTroubleshootingGrants,
-    setRemoteSession, ensureAdminPermissionWrite, viewerCanUseAssignmentActions,
-    navigatorEnrollmentAssignments, setAssigningNavigatorEnrollmentId,
-    setNavigatorEnrollmentAssignmentsError, setPendingAssignmentEnrollees, scopedLoads,
-    scopedLoadBreakdownsByEnrolleeId, partnerStationProfile, activeMenu, setRoleState,
-    setActiveMenu, sessionEmail, setSessionEmail, authoritativeAccountRoles,
-    setAuthoritativeAccountRoles, adminDefaultAppliedForEmailRef, viewerTier, remotePartnerAssignment,
-    navigatorAssignmentProfiles, setRemotePartnerStationProfile, setNavigatorEnrollmentAssignments,
-    setIsLoadingNavigatorEnrollmentAssignments, setDemoTaggedEnrollmentIds,
-    setZCodeDomainSurveyHistorySummary, setZCodeDomainSurveyHistoryError,
-    setAdminDeletableServiceCapacitySubmissions, setAdminServiceCapacityDeletionError,
-    reloadZCodeDomainSurveyHistory, reloadAdminDeletableServiceCapacitySubmissions
+    bootstrap, viewer, viewerRole: paneRole, activeMenu, remoteSession, effectiveAccountSettings,
+    effectivePartnerStationProfile, effectivePartnerOrganizationName, isPartnerStationView,
+    navigatorProgramState, publicQueueRecords, serviceCapacityPromptByNormalizedZCode,
+    setBootstrapState, setNavigatorProgramState, setNavigatorProgramError, setPublicQueueRecords,
+    saveEnrolleeIntake, ensureWriteAllowed, refreshAssignmentParityViews, accessMatrixDataset,
+    navigatorEnrollmentAssignments, setAssigningNavigatorEnrollmentId, setNavigatorEnrollmentAssignmentsError,
+    setPendingAssignmentEnrollees
   })
-  const {
-    routeCandidates, isUploadingProfileImage, profileImageUploadError,
-    isUploadingAccountProfileImage, accountProfileImageUploadError,
-    replaceAccountProfileImage, replaceSelectedEnrolleeProfileImage,
-    effectiveSelectedLoadBreakdown, effectiveSelectedLoad, selectedRouteAssignment,
-    appendRouteLog, deleteRouteLog, updateRouteLogTimelinePosition, updateRouteLogDate,
-    updateTimelineStartDate, updateTimelinePhaseDuration, updateTimelineConfig,
-    effectiveRegulationReviewSettings, regulationReviewDueItems, regulationReviewError,
-    regulationTestHistory, regulationTestStripMarkers, latestCompletedMhSca,
-    latestCompletedSvs, isRegulationCleared, shouldHideReadinessProgress,
-    resolvedZCodeStripMarkers, isSavingRegulationTest, regulationTestError,
-    saveRegulationReviewSettings, saveNavigatorRegulationTest,
-    deleteNavigatorRegulationTestDraft, partnerServiceCapacityDefaultHeader,
-    currentNavigatorName, currentSupervisorName, supervisorNavigatorCompetency,
-    supervisorNavigatorDirectory, mergedNavigatorProgramState, partnerStripJourneyModel,
-    navigatorSelfAssessments, navigatorSelfAssessmentSummary, navigatorIpsccEncounterSubmissions,
-    navigatorIpsSelfAssessments, allSupervisorIpsAssessments, navigatorSupervisorIpsAssessments,
-    navigatorCreateSessions, navigatorIpsccCompetencyAggregates,
-    navigatorIpsccEnrolleeFeedbackPrivacy, navigatorSelfAwarenessCorrelation,
-    navigatorCreateInsights, navigatorSupervisionSessions, navigatorIntervalRules,
-    navigatorIntervalDueItems, navigatorCreateReflection, supervisorManagedCreateReflections,
-    saveNavigatorCreateSession, saveSupervisorCreateReflectionOverride,
-    restoreSupervisorCreateReflectionGenerated, saveNavigatorProgramState,
-    claimPickupQueueRecord, saveNavigatorSelfAssessment, saveNavigatorIpsSelfAssessment,
-    saveSupervisorIpsAssessment, saveNavigatorIpsccEncounterSubmission,
-    saveSupervisionSession, saveIntervalAssessmentRule, submitPartnerReferral,
-    savePartnerTroubleshootingGrant, startTroubleshootingSession, stopTroubleshootingSession,
-    assignNavigatorEnrollmentToSelf, navigatorAssignedCompetencySummary,
-    navigatorAggregateLoad, navigatorLoadContributors, navigatorAggregateLoadBreakdown,
-    pickupQueue, navigatorAssignmentBoardRows, journeyStationMarkers,
-    partnerServiceCapacitySurveyHistory, partnerServiceCapacitySurveyError,
-    setPartnerServiceCapacitySurveyHistory, isSavingPartnerServiceCapacitySurvey,
-    isSavingEnrolleeBurdenSurvey, enrolleeBurdenSurveyError,
-    enrolleeBurdenSurveyHistoryByEnrollmentId, savePartnerServiceCapacitySurvey,
-    reloadEnrolleeBurdenSurveyHistoryForEnrollment, saveEnrolleeBurdenSurvey,
-    reloadPartnerServiceCapacitySurveyHistory, deletePartnerServiceCapacityDraft,
-    deleteEnrolleeBurdenSurveyDraft, partnerMyStationDebut, selectedRoleConfig
-  } = derived
 
+  const troubleshooting = useRemoteTroubleshootingSession({
+    accessMatrixDataset, partnerTroubleshootingGrants, setPartnerTroubleshootingGrants, setRemoteSession,
+    ensureAdminPermissionWrite
+  })
   const workspaceActions = useSinglePaneWorkspaceActions({
-    remoteSession, role, viewerRole, partnerStationProfile, setBootstrapState, setRoleState,
+    remoteSession, role, viewerRole, partnerStationProfile, setBootstrapState, refreshAssignmentParityViews,
     ensureWriteAllowed, ensureRegulationReviewSettingForEnrollee:
       derived.ensureRegulationReviewSettingForEnrollee, selectedEnrollee,
     setIsLoadingZCodeDomainSurveyHistorySummary, setZCodeDomainSurveyHistoryError,
@@ -242,12 +163,22 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     ensureAdminPermissionWrite, setIsSavingZCodeDomainSurveyNullification,
     effectiveAccountSettings, setDeletingAdminServiceCapacitySubmissionId
   })
-  const {
-    saveAccountSettings, saveRouteAssignment,
-    setEnrolleeZCodeResolution, overrideEnrolleeZCodes,
-    setZCodeDomainSurveyAnswerNullification, deleteAdminServiceCapacitySubmission,
-    saveNavigatorCompetencyAssessment
-  } = workspaceActions
+  const topMenus = useMemo(() => derived.selectedRoleConfig.topMenus.filter((menu) => Boolean(menu?.trim())), [derived.selectedRoleConfig.topMenus])
+  useSinglePaneBootstrapEffects({
+    role: paneRole, viewerRole: paneRole, activeMenu, selectedRoleTopMenus: topMenus,
+    selectedRoleTopMenusKey: topMenus.join('||'), remoteSession, setRemoteSession,
+    setRoleState, setActiveMenu, sessionEmail, setSessionEmail, authoritativeAccountRoles,
+    setAuthoritativeAccountRoles, adminDefaultAppliedForEmailRef, accountSettings, viewerPerson, viewerTier,
+    remotePartnerOrganizationName: remotePartnerAssignment?.organizationName || null,
+    navigatorAssignmentProfiles, scopedEnrollees, enrollees, setBootstrapState,
+    setNavigatorProgramState, setNavigatorProgramError, setPartnerTroubleshootingGrants,
+    setRemotePartnerStationProfile, setNavigatorEnrollmentAssignments, setNavigatorEnrollmentAssignmentsError,
+    setIsLoadingNavigatorEnrollmentAssignments, setPendingAssignmentEnrollees, setDemoTaggedEnrollmentIds,
+    setPublicQueueRecords, setZCodeDomainSurveyHistorySummary, setZCodeDomainSurveyHistoryError,
+    setAdminDeletableServiceCapacitySubmissions, setAdminServiceCapacityDeletionError,
+    reloadZCodeDomainSurveyHistory: workspaceActions.reloadZCodeDomainSurveyHistory,
+    reloadAdminDeletableServiceCapacitySubmissions: workspaceActions.reloadAdminDeletableServiceCapacitySubmissions,
+  })
 
   async function refreshAssignmentParityViews() {
     await Promise.all([
@@ -260,23 +191,16 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     ])
   }
 
-  type SinglePaneWriteActionKey = 'intake.write' | 'zcodes.write' | 'routeAssignment.write' | 'routeLogs.write' | 'timeline.write' | 'navigatorProgram.write' | 'regulationReview.write' | 'regulationTests.write' | 'partnerReferral.submit'
-
   function ensureWriteAllowed(actionKey: SinglePaneWriteActionKey, actionLabel: string) {
     if (remoteSession?.targetRole === 'partner' && !remoteSession.partnerGrant?.allowWrite) {
       throw new Error('This partner troubleshooting session is read-only until the partner grants write access.')
     }
-    // Keep write-path enforcement aligned with the same per-action policy keys
-    // that drive User Interface (UI) affordances, so hidden actions are never
-    // still callable through callbacks.
     if (!isViewerPolicyAllowed('actionToggles', actionKey)) {
       throw new Error(`You do not have permission to ${actionLabel}.`)
     }
   }
 
   function ensureAdminPermissionWrite(actionLabel: string) {
-    // Permission overrides and access-matrix writes are privileged operations.
-    // Keep these operations scoped to administrators outside troubleshooting views.
     if (remoteSession) {
       throw new Error(`Exit troubleshooting mode before attempting to ${actionLabel}.`)
     }
@@ -295,8 +219,6 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
 
   const setRole = useCallback(
     (nextRole: AtlasRole) => {
-      // Active experience switching is admin-only. Non-admin users remain pinned
-      // to their permission-scoped experience (their JWT-authoritative role).
       if (!authoritativeAccountRoles.some(isSystemAdmin)) return
       setRoleState(nextRole)
     },
@@ -319,16 +241,15 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
   )
 
   return {
-    // Domain hooks expose matching names directly; aliases below preserve the
-    // established facade names where internal projections are more explicit.
     ...derived,
+    ...troubleshooting,
     ...workspaceActions,
     role: paneRole, viewerRole: paneRole, setRole, remoteSession, partnerTroubleshootingGrants,
     selectedEnrolleeId, setSelectedEnrolleeId, activeMenu, setActiveMenu,
     isLoading, bootstrapError, enrollees: scopedEnrollees, selectedEnrollee,
     selectedLoad: derived.effectiveSelectedLoad,
     selectedLoadBreakdown: derived.effectiveSelectedLoadBreakdown,
-    selectedLogs, selectedRoleConfig: derived.selectedRoleConfig,
+    selectedLogs,
     timelineConfig: selectedTimelineConfig, enrollmentRequests, countyHeatmap, adminMetrics,
     zCodeDomainSurveyHistorySummary, adminDeletableServiceCapacitySubmissions,
     isLoadingAdminDeletableServiceCapacitySubmissions, deletingAdminServiceCapacitySubmissionId,
@@ -357,8 +278,7 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     markAccessMatrixPersonTierAlum, saveAccessMatrixPersonLucidEmployee, saveAccessMatrixPersonDesignation,
     saveAccessMatrixEnrollmentNavigators,
     saveAccessMatrixSupervisorAssignments, toggleSupervisorManagedNavigator,
-    saveAccessMatrixPartnerPrimaryContacts, saveEnrolleeIntake,
-    reloadZCodeDomainSurveyHistory, reloadAdminDeletableServiceCapacitySubmissions,
+    saveAccessMatrixPartnerPrimaryContacts,
     applyScribeMenuVisibility,
     refreshAssignmentParityViews,
   }

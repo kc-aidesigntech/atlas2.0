@@ -1,141 +1,35 @@
-# Atlas (ATLAS) 2026 Database Model
+# Atlas database model
 
-This document is the canonical architecture reference for the Supabase/Postgres `atlas` schema, including the authorization foundation introduced for role-based permissions and user-level exceptions.
+Atlas keeps operational records in the PostgreSQL `atlas` schema. This map identifies the joins and write paths used by the app. For exact columns, constraints and grants, read the [active migrations](../supabase/migrations/) in version order; a later definition can replace an earlier one. For installation prerequisites see [Supabase setup](../supabase/README.md).
 
-It is a design and operations guide, not an executable migration.
+## Identity, permission and scope
 
-## Migration Baseline
+- Supabase Auth identifies the account. The signup trigger creates its `people` row and, when there is no open role assignment, a Candidate (`t1`) assignment. `people_role_assignments` links people to `roles`; `people_tiers` records Residency standing. `partner` and `enrollee` are non-tier roles. See [auth and identity](./it/auth-and-identity.md) and [tiers](./tiers.md).
+- `permissions`, `role_permissions` and `user_permission_exceptions` determine permission keys. Relational scope is separate: `navigator_assignments` connects a person to an enrollment; `supervisor_navigator_assignments` connects a supervisor to a navigator; `partner_contact_assignments` connects a person to an organization. Tier changes and changes to these relationships use different [command functions](./sql-rpc-contracts.md).
+- User Interface (UI) menus are not grants. `app_role_navigation` supplies menu settings; `app_config_documents` stores configuration and selected workspace state. Row-Level Security (RLS), database privileges and function bodies govern the actual request. See the [security model](./it/security-model.md).
 
-Apply migrations in this order for a new environment:
+## Operational joins
 
-1. `supabase/migrations/20260114_make_app_alive.sql`
-2. `supabase/migrations/20260401_profile_images.sql`
-3. `supabase/migrations/20260402_partner_service_capacity_surveys.sql`
-4. `supabase/migrations/20260411_grant_delete_partner_service_capacity.sql`
-5. `supabase/migrations/20260411_authorization_foundation.sql`
-6. `supabase/migrations/20260411_supervisor_navigator_competency.sql`
-7. `supabase/migrations/20260414_zcode_master_alignment.sql`
+| Start with | Follow the record |
+|---|---|
+| An enrollee | `people.id` → `enrollees.person_id` → `enrollments.enrollee_id`. Use the **enrollment** identifier, not the person or enrollee identifier, for assignments, `enrollee_z_codes`, route plans and journey logs. `enrollments.expected_end_date` is maintained from `start_date` and `target_duration_months`. |
+| An assigned caseload | `v_active_enrollment_roster` calls `fn_list_active_enrollment_roster()` with staff scope. `v_enrollment_assignment_board` supplies assignment edges and labels. `v_singlepane_enrollee_profiles` and `v_navigator_assigned_enrollees` are also defined over active enrollees; they are not aliases to drop after a release. See the [roster definitions](../supabase/migrations/20261218200000_pilot_roster.sql). |
+| A station | `partner_stations.partner_id` → `partners.id`; stations can reference `counties` and `addresses`. `station_metric_snapshots` records measures by station and time. Join to a **station** for route stops, and to an **organization** for capacity surveys. |
+| A route or resolution | `route_plans.enrollment_id` → `route_plan_stops.route_plan_id`; stops can reference a station and a Z-code. `journey_logs` can refer to a stop. `enrollee_z_codes` stores active and historical burdens (`ended_at is null` for active rows); `z_code_category_map` joins the taxonomy to weighted burden categories. |
+| A lead | Public referrals open unowned `leads`; `fn_claim_lead` sets the owner. `fn_admit_lead` is a separate operation: it checks coverage and any required single case agreement, then creates or reuses the person's enrollee record and active enrollment. It assigns the owner only if their active tier can hold an enrollee. |
+| A competency trend | `navigator_competency_assessments` → `navigator_competency_assessment_answers`. Per supervisor/navigator pair, `v_supervisor_navigator_competency_rollup` averages answers per assessment, then weights the three newest averages 3, 2 and 1, dividing by the sum of the weights present. |
+| A shift | `shift_slots` holds published shifts. A scheduler edits a separate private draft before publication. `respite_shifts` preserves the old read shape; it is not the write target. See [scheduling and subscriptions](./it/calendar-subscriptions.md). |
 
-## Domain Map
+Core table definitions and indexes: [care and routing](../supabase/migrations/20260413030025_make_app_alive.sql), [partner survey](../supabase/migrations/20260413030249_partner_service_capacity_surveys.sql), [supervision](../supabase/migrations/20260413030309_supervisor_navigator_competency.sql), and [unified assessments](../supabase/migrations/20260503235500_phase4_unified_assessment_model.sql).
 
-The `atlas` schema is organized into these layers:
+## From a survey answer to a routing signal
 
-- Identity and role assignment
-  - `atlas.people`
-  - `atlas.roles`
-  - `atlas.people_role_assignments`
-- Geography and partner network
-  - `atlas.countries`, `atlas.states`, `atlas.counties`, `atlas.addresses`
-  - `atlas.partners`, `atlas.partner_stations`, `atlas.partner_station_icons`
-- Enrollee and care lifecycle
-  - `atlas.enrollees`, `atlas.enrollment_requests`, `atlas.enrollments`
-  - `atlas.navigator_assignments`, `atlas.route_plans`, `atlas.route_plan_stops`
-  - `atlas.journey_logs`, `atlas.referrals`, `atlas.timeline_settings`
-- Z-code intelligence and survey capacity
-  - `atlas.z_codes`, `atlas.z_code_categories`, `atlas.z_code_category_map`
-  - `atlas.enrollee_z_codes`, `atlas.partner_z_code_capabilities`
-  - `atlas.partner_service_capacity_submissions`
-  - `atlas.partner_service_capacity_answers`
-  - `atlas.partner_z_code_burden_scores`
-- Supervisor competency and team governance
-  - `atlas.supervisor_navigator_assignments`
-  - `atlas.navigator_competency_assessments`
-  - `atlas.navigator_competency_assessment_answers`
-  - `atlas.v_supervisor_navigator_competency_rollup`
+1. The signed-in survey calls [`fn_save_partner_service_capacity`](../supabase/migrations/20260530132000_fix_partner_capacity_completed_sync_perform.sql). `draft_key` identifies the save; `partner_service_capacity_submissions` stores the envelope and status. Answers are replaced by `(submission_id, prompt_id)`. The command returns the submission and partner identifiers without requiring a second read.
+2. The classic capacity form scores 1–9. The domain-spectrum form uses the broader 1–99 range. “Not encountered” is stored as a flag with a null score, not a score of zero. See the [answer constraint](../supabase/migrations/20260510013000_partner_service_capacity_domain_spectrum_range.sql).
+3. Completing a **non-domain-spectrum** survey for a partner updates `partner_z_code_burden_scores` by `(partner_id, z_code_id)`. Multiple scored prompts for the same normalized Z-code contribute their maximum score. The corresponding survey-sourced `partner_z_code_capabilities` rows are active for `specialize` at 7–9 and `interfere` at 1–3. Drafts and domain-spectrum completions do not perform that synchronization.
 
-## Authorization Foundation (New)
+## Where to look for a particular contract
 
-The authorization infrastructure is implemented in `20260411_authorization_foundation.sql`.
-
-### Core authorization tables
-
-- `atlas.permissions`
-  - One row per permission key (for example, `partner_capacity_submissions.delete`).
-- `atlas.role_permissions`
-  - Maps `roles -> permissions`.
-- `atlas.user_permission_exceptions`
-  - Per-user allow/deny overrides with time windows (`starts_at`, `ends_at`).
-- `atlas.authorization_settings`
-  - Feature-toggle flags to support phased rollout from legacy access to strict permission checks.
-
-### Permission resolution model
-
-Permission checks follow this order:
-
-1. **Admin bypass**: `app_metadata.atlas_role = administrator` grants access.
-2. **User lookup**: map auth user to `atlas.people` via `people.external_ref = auth.uid()::text`.
-3. **Deny exception wins**: active `deny` in `user_permission_exceptions` blocks access.
-4. **Allow exception next**: active `allow` grants access.
-5. **Role-derived permission**: active `people_role_assignments` + `role_permissions` grants access.
-6. Otherwise deny.
-
-This logic is encapsulated in:
-
-- `atlas.fn_current_person_id()`
-- `atlas.fn_authz_setting_enabled(setting_key, fallback)`
-- `atlas.fn_has_permission(permission_key)`
-
-## Row-Level Security (RLS) Policy Pattern
-
-RLS is enabled and policy-managed on survey/capacity tables:
-
-- `atlas.partner_service_capacity_submissions`
-- `atlas.partner_service_capacity_answers`
-- `atlas.partner_z_code_burden_scores`
-
-`atlas.partner_service_capacity_answers` supports two intentional completion states:
-
-- `burden_score in 1..9` for rated answers
-- `not_encountered = true` with `burden_score = null` for items that are outside the organization's work
-
-Each action (`select`, `insert`, `update`, `delete`) allows access when either:
-
-- corresponding legacy setting flag is enabled, or
-- `atlas.fn_has_permission('<domain_permission>')` is true.
-
-This gives immediate compatibility while the app migrates to strict permissioned access.
-
-## Rollout Toggles
-
-Current settings seeded by migration:
-
-- `allow_legacy_public_partner_capacity_read`
-- `allow_legacy_public_partner_capacity_write`
-- `allow_legacy_public_partner_capacity_delete`
-
-Recommended hardening path:
-
-1. Confirm all authenticated users map to `atlas.people.external_ref`.
-2. Verify `roles`, `role_permissions`, and exceptions are complete.
-3. Disable toggles one modality at a time (`read`, then `write`, then `delete`).
-4. Validate app behavior after each toggle.
-
-## Supervisor Competency Model
-
-Supervisor scoring follows a weighted rolling average over the three most recent navigator assessments:
-
-- most recent assessment average score x `3`
-- previous assessment average score x `2`
-- third most recent assessment average score x `1`
-
-Computed score formula:
-
-`weighted_rolling_average = (score_1 * 3 + score_2 * 2 + score_3 * 1) / 6`
-
-When fewer than three assessments are present, the denominator is the sum of available weights.
-
-## Notes for Application Programming Interface (API) Clients
-
-- Frontend clients use:
-  - `VITE_SUPABASE_URL`
-  - `VITE_SUPABASE_PUBLISHABLE_KEY`
-- For non-`public` schema calls through PostgREST, include schema profile headers:
-  - `Accept-Profile: atlas` for reads
-  - `Content-Profile: atlas` for writes
-- `SUPABASE_SECRET_KEY` must stay server-side only (never `VITE_` prefixed).
-
-## Related References
-
-- `SQL_SCHEMA.md` (broad schema reference)
-- `SQL_SCHEMA_ENGINEERING.md` (engineering schema notes)
-- `supabase/README.md` (runtime + migration and authz rollout notes)
+- The [web data-access modules](../src/features/atlas2026/singlepane/data-access/) and [shared package](../packages/shared/src/) name the objects actually called. For raw PostgREST requests use `Accept-Profile: atlas` on reads and `Content-Profile: atlas` on writes; the project must expose that schema. A local draft, cached workspace or demonstration screen is not evidence that a write reached the database.
+- [Command contracts](./sql-rpc-contracts.md) cover assignment, tier, lead, warm-line and schedule operations. [Database verification](./it/rls-inventory.md) shows how to inspect installed policies rather than relying on a table-count snapshot.
+- The [warehouse runbook](./it/warehouse-and-powerbi.md) lists the export views, assessment parity checks, watermark and reporting grains. Warehouse facts are not a browser write interface.

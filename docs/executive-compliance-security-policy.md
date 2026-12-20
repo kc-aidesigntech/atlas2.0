@@ -10,7 +10,7 @@
 This policy establishes ATLAS's executive-level governance requirements for:
 
 - System and Organization Controls 2 (SOC 2) control design and operating effectiveness.
-- HIPAA-aligned protection of personally identifiable information (Personally Identifiable Information (PII)) and protected health information (Protected Health Information (PHI)).
+- HIPAA-aligned protection of Personally Identifiable Information (PII) and Protected Health Information (PHI).
 - Organization-wide data security planning, implementation, monitoring, and continuous improvement.
 
 This policy is mandatory and supersedes conflicting lower-level standards unless an approved exception is granted.
@@ -20,7 +20,7 @@ This policy is mandatory and supersedes conflicting lower-level standards unless
 This policy applies to:
 
 - All production and non-production systems that store, process, transmit, or back up company or customer data.
-- All endpoints, applications, APIs, repositories, cloud services, integrations, and data pipelines.
+- All endpoints, applications, Application Programming Interfaces (APIs), repositories, cloud services, integrations, and data pipelines.
 - All personnel and service providers with access to ATLAS data or systems.
 
 This policy covers data in all lifecycle states: collection, use, transmission, storage, archival, sharing, and destruction.
@@ -50,9 +50,9 @@ ATLAS commits to maintaining a SOC 2 program aligned with the Trust Services Cri
 
 ### 4.2 Logical and Administrative Access Controls
 
-- Enforce least privilege and role-based access control (Role-Based Access Control (RBAC)).
+- Enforce least privilege and Role-Based Access Control (RBAC).
 - Require unique user identities; shared accounts are prohibited except approved break-glass controls.
-- Require multi-factor authentication (Multi-Factor Authentication (MFA)) for privileged and production access.
+- Require Multi-Factor Authentication (MFA) for privileged and production access.
 - Review user and privilege assignments at least quarterly and after role changes or termination.
 
 ### 4.3 Change Management and Secure Development
@@ -193,7 +193,7 @@ ATLAS operates a defense-in-depth security program for all regulated and sensiti
 
 ## 12) Related Standards and Artifacts
 
-- `docs/it/security-model.md`
+- [Atlas security model](./it/security-model.md)
 - System-specific standards (access control, incident response, change management, vendor risk, encryption, and retention)
 - Applicable contracts, BAAs, and customer security addenda
 

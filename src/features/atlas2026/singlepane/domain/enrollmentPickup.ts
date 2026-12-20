@@ -5,10 +5,7 @@ import type {
 } from '@/features/atlas2026/shared/contracts'
 import { derivePickupQueueParentCodes } from '@/features/atlas2026/singlepane/domain/phaseAndZCodes'
 
-// Builds a minimal, display-only enrollee profile from an assignment-board row so a freshly
-// self-assigned enrollee can appear in the navigator's dropdown immediately (optimistic User Interface (UI)),
-// before the database-synced roster reload returns. Only fields the dropdown renders are
-// populated; the authoritative record (with z-codes, dob, etc.) replaces it on sync via id match.
+// The dropdown shows this assignment until the roster returns the full profile.
 export function buildOptimisticEnrolleeFromAssignmentRow(row: NavigatorEnrollmentAssignmentRecord): EnrolleeProfile {
   return {
     id: row.enrolleeId,
@@ -21,10 +18,10 @@ export function buildOptimisticEnrolleeFromAssignmentRow(row: NavigatorEnrollmen
     assignedNavigator: '',
     zCodeTags: [],
     activeZCodeDetails: [],
-    completedParentCodes: [],
-    currentPhase: row.currentPhase
+    completedParentCodes: []
   }
 }
+
 export type NavigatorEnrollmentAssignmentAction = 'accept' | 'archive' | 'assign' | 'unassign'
 
 export function isPickupEnrollmentRow(enrollmentId: string) {
@@ -80,7 +77,7 @@ export function buildPendingReferralAssignmentRows(
       isActionable: record.status === 'accepted',
       statusNote:
         record.status === 'claimed'
-          ? 'marked claimed in intake queue; enrollee/enrollment rows are created when referral sync completes'
+            ? 'picked up; continue in Leads for coverage review and admission'
           : record.status === 'accepted'
             ? 'accepted referral; ready to be claimed by a navigator'
           : record.status === 'archived'

@@ -1,26 +1,8 @@
-# Security and Compliance Index (IT / IS)
+# Security and compliance
 
-Atlas uses a **database-first** access model. The User Interface (UI) never silently invents empty data to hide a permission failure.
-
-## Canonical security documents
-
-| Document | Audience | Role |
-|----------|----------|------|
-| [security-model.md](./security-model.md) | IS / engineering | Authoritative access-control model, phases, known residuals |
-| [rls-inventory.md](./rls-inventory.md) | IS / ops | Live Row-Level Security (RLS) inventory and rollout notes |
-| [production-go-live-hard-gates.md](../production-go-live-hard-gates.md) | IT / IS | Non-negotiable production cutover gates |
-| [executive-compliance-security-policy.md](../executive-compliance-security-policy.md) | Executive / IS | System and Organization Controls 2 (SOC 2) + Health Insurance Portability and Accountability Act (HIPAA) policy |
-| [executive-compliance-policy-summary.md](../executive-compliance-policy-summary.md) | Leadership | Short policy summary |
-| [compliance-control-owner-checklist.md](../compliance-control-owner-checklist.md) | Control owners | Ownership and evidence checklist |
-
-## Principles (summary)
-
-1. Reads via scoped RLS; reporting views use `security_invoker` where person-level Protected Health Information (PHI) is involved.
-2. Writes via validated `SECURITY DEFINER` command Remote Procedure Calls (RPCs); direct table writes revoked from `authenticated` on submission tables.
-3. Anonymous surface is minimal: public Z-code reference + public referral insert.
-4. Warehouse / internal data-warehouse views are **service-role only**.
-5. Pilot `@atlas.test` accounts must **never** exist in production.
-
-## When security behavior changes
-
-Update `security-model.md` and `rls-inventory.md` in the same work session, then re-check production hard gates.
+- [Security model](./security-model.md): how an account, permission, relationship and database grant combine; which workflows use commands and which use table policies.
+- [Row-Level Security (RLS) inventory](./rls-inventory.md): read-only queries for the **installed** tables, policies and privileges. A policy count is not evidence that a specific account can perform a workflow.
+- [Auth and identity](./auth-and-identity.md): providers, account linking, tier assignments and partner scope.
+- [Production go-live gates](../production-go-live-hard-gates.md): required site checks, pilot-account exclusion, security review and instrument sign-off.
+- [Privacy evidence and recovery](./privacy-evidence-and-recovery.md): restricted evidence, synthetic role checks, separate database/file restoration and incident cleanup.
+- [Executive security policy](../executive-compliance-security-policy.md), [policy summary](../executive-compliance-policy-summary.md) and [control-owner checklist](../compliance-control-owner-checklist.md): organizational commitments and evidence ownership, separate from database behavior.

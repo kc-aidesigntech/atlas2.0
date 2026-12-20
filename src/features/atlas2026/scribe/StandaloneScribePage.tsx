@@ -6,6 +6,7 @@
  */
 import React from 'react'
 import { Mic, Square } from 'lucide-react'
+import { useSupabaseAuth } from '@/auth/SupabaseAuthProvider'
 import {
   AtlasBodyText,
   AtlasInsetCard,
@@ -19,6 +20,7 @@ import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import PrayPhoneListenButton from '@/features/atlas2026/singlepane/components/PrayPhoneListenButton'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { generateSoapNote, type SoapNoteSections } from '@/services/atlas2026/generateSoapNoteService'
+import { processorAvailable } from '@/services/atlas2026/processorRelay'
 import {
   deleteScribeEncounter,
   loadScribeEncounters,
@@ -69,7 +71,15 @@ function getWorkspaceUrl(): string {
 }
 
 export default function StandaloneScribePage() {
-  const recorder = useScribeRecorder()
+  const { session } = useSupabaseAuth()
+  const userId = session?.user.id || ''
+  return <ScribeEditor key={userId} userId={userId} />
+}
+
+function ScribeEditor({ userId }: { userId: string }) {
+  const recorder = useScribeRecorder(userId)
+  const [canRecord, setCanRecord] = React.useState(false)
+  const [canGenerate, setCanGenerate] = React.useState(false)
   const [phase, setPhase] = React.useState<ScribePhase>('idle')
   const [encounterLabel, setEncounterLabel] = React.useState('')
   const [transcriptText, setTranscriptText] = React.useState('')
@@ -85,6 +95,19 @@ export default function StandaloneScribePage() {
   const [isRegenerating, setIsRegenerating] = React.useState(false)
 
   React.useEffect(() => {
+    let active = true
+    setCanRecord(false)
+    setCanGenerate(false)
+    if (userId) {
+      void Promise.all([processorAvailable('transcribe', userId), processorAvailable('generate-soap-note', userId)])
+        .then(([record, generate]) => {
+          if (active) { setCanRecord(record); setCanGenerate(generate) }
+        })
+    }
+    return () => { active = false }
+  }, [userId])
+
+  React.useEffect(() => {
     const previousTitle = document.title
     document.title = 'ATLAS Scribe'
     return () => {
@@ -96,8 +119,7 @@ export default function StandaloneScribePage() {
     try {
       setEncounters(await loadScribeEncounters())
       setListError('')
-    } catch (error) {
-      console.warn('Failed to load scribe encounters.', error)
+    } catch {
       setListError('Could not load saved encounters. Check your connection and refresh.')
     }
   }, [])
@@ -106,7 +128,7 @@ export default function StandaloneScribePage() {
     void refreshEncounters()
   }, [refreshEncounters])
 
-  async function handleStartRecording() {
+  function resetEditor() {
     setSaveMessage('')
     setCurrentEncounterId('')
     setCurrentStatus('draft')
@@ -114,8 +136,18 @@ export default function StandaloneScribePage() {
     setNoteSections({ ...EMPTY_SECTIONS })
     setNoteModel('')
     setNoteUsedFallback(false)
-    await recorder.start()
-    setPhase('recording')
+  }
+
+  function handleManualNote() {
+    resetEditor()
+    setPhase('editing')
+  }
+
+  async function handleStartRecording() {
+    if (await recorder.start()) {
+      resetEditor()
+      setPhase('recording')
+    }
   }
 
   async function handleStopRecording() {
@@ -123,7 +155,7 @@ export default function StandaloneScribePage() {
     // stop() settles all in-flight chunk transcriptions before returning.
     const transcript = await recorder.stop()
     setTranscriptText(transcript)
-    const note = await generateSoapNote(transcript, encounterLabel)
+    const note = await generateSoapNote(transcript, encounterLabel, userId)
     setNoteSections({
       subjective: note.subjective,
       objective: note.objective,
@@ -139,7 +171,7 @@ export default function StandaloneScribePage() {
     if (!transcriptText.trim()) return
     setIsRegenerating(true)
     try {
-      const note = await generateSoapNote(transcriptText, encounterLabel)
+      const note = await generateSoapNote(transcriptText, encounterLabel, userId)
       setNoteSections({
         subjective: note.subjective,
         objective: note.objective,
@@ -170,8 +202,7 @@ export default function StandaloneScribePage() {
       setCurrentStatus(saved.status)
       setSaveMessage(status === 'final' ? 'Encounter saved and marked final.' : 'Encounter draft saved.')
       await refreshEncounters()
-    } catch (error) {
-      console.warn('Failed to save scribe encounter.', error)
+    } catch {
       setSaveMessage('Save failed. Your text is still on screen; try again.')
     } finally {
       setIsSaving(false)
@@ -198,8 +229,7 @@ export default function StandaloneScribePage() {
         setPhase('idle')
       }
       await refreshEncounters()
-    } catch (error) {
-      console.warn('Failed to delete scribe encounter.', error)
+    } catch {
       setListError('Delete failed. Try again.')
     }
   }
@@ -253,9 +283,11 @@ export default function StandaloneScribePage() {
 
       <main className="atlas-shell-edge-buffer mx-auto w-full max-w-[1240px] space-y-4 py-6 md:py-8">
         <AtlasPanel
-          kicker="point-of-care listening"
-          title="Record an encounter"
-          description="Press record, have the conversation, and Atlas drafts a Subjective, Objective, Assessment, Plan (SOAP) note for your review. Audio is transcribed in ~45 second chunks and never stored."
+          kicker="point-of-care notes"
+          title="Document an encounter"
+          description={canRecord
+            ? 'Write a manual note, or record to send audio segments to the approved transcription service.'
+            : 'Write a manual Subjective, Objective, Assessment, Plan (SOAP) note. The microphone is off.'}
         >
           <div className="space-y-4">
             <label className="block max-w-[480px]">
@@ -307,16 +339,21 @@ export default function StandaloneScribePage() {
               </AtlasInsetCard>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
-                <AtlasTextButton
+                {phase === 'idle' ? (
+                  <AtlasTextButton onClick={handleManualNote} className="px-5 py-3 text-[15px] font-medium">
+                    write a manual note
+                  </AtlasTextButton>
+                ) : null}
+                {canRecord ? <AtlasTextButton
                   onClick={() => void handleStartRecording()}
                   className="inline-flex items-center gap-2 px-5 py-3 text-[15px] font-medium"
                   style={{ ['--button-border-color' as const]: SP_COLORS.red } as React.CSSProperties}
                 >
                   <Mic className="h-4 w-4" />
                   {phase === 'editing' ? 'record new encounter' : 'start recording'}
-                </AtlasTextButton>
+                </AtlasTextButton> : null}
                 <AtlasMetaText className="text-[#9eacb9]">
-                  Notes are drafts generated by Artificial Intelligence (AI) and always require clinician review before use.
+                  Review each section before saving it to your Atlas encounters.
                 </AtlasMetaText>
               </div>
             )}
@@ -335,7 +372,7 @@ export default function StandaloneScribePage() {
             description={
               noteUsedFallback
                 ? 'Automatic generation was unavailable; the transcript is preserved below for manual note writing.'
-                : `Generated${noteModel ? ` by ${noteModel}` : ''}. Edit each section, then save.`
+                : noteModel ? `Generated by ${noteModel}. Edit each section, then save.` : 'Enter each section, then save.'
             }
             actions={
               <AtlasStatusPill color={currentStatus === 'final' ? SP_COLORS.deepGreen : SP_COLORS.yellow}>
@@ -367,17 +404,17 @@ export default function StandaloneScribePage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <AtlasMetaText>
                   <span style={{ color: saveMessage.startsWith('Save failed') ? SP_COLORS.red : '#9eacb9' }}>
-                    {saveMessage || 'AI drafts require review; nothing is shared until you save.'}
+                    {saveMessage || 'Save writes this transcript and note to your Atlas encounter history.'}
                   </span>
                 </AtlasMetaText>
                 <div className="flex flex-wrap items-center gap-2">
-                  <AtlasTextButton
+                  {canGenerate ? <AtlasTextButton
                     disabled={isRegenerating || !transcriptText.trim()}
                     onClick={() => void handleRegenerate()}
                     className="px-4 py-2 text-[13px]"
                   >
-                    {isRegenerating ? 'regenerating…' : 'regenerate note'}
-                  </AtlasTextButton>
+                    {isRegenerating ? 'generating…' : 'send transcript to generate note'}
+                  </AtlasTextButton> : null}
                   <AtlasTextButton disabled={isSaving} onClick={handleDiscard} className="px-4 py-2 text-[13px]">
                     close
                   </AtlasTextButton>

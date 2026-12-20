@@ -16,8 +16,8 @@ export interface SupervisorWalletProps {
   isSavingAssignments?: boolean
   onToggleManagedNavigator?: (navigatorPersonId: string, isManaged: boolean) => Promise<void> | void
   onSaveSupervisorIpsAssessment: (record: SupervisorIpsAssessmentRecord) => Promise<unknown> | unknown
-  onSaveCreateReflectionOverride: (input: { navigatorName: string; reflectionText: string }) => Promise<unknown> | unknown
-  onRestoreCreateReflectionGenerated: (navigatorName: string) => Promise<unknown> | unknown
+  onSaveCreateReflectionOverride: (input: { navigatorPersonId: string; navigatorName: string; reflectionText: string }) => Promise<unknown> | unknown
+  onRestoreCreateReflectionGenerated: (navigatorPersonId: string) => Promise<unknown> | unknown
   createSessions?: CreateSessionRecord[]
   onSaveCreateSession?: (record: CreateSessionRecord) => Promise<unknown> | unknown
 }

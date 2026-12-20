@@ -38,11 +38,12 @@ assert.equal(eotdIsDue(end - EOTD_DUE_BEFORE_END_MS - 1, end), false)
 assert.equal(eotdGlow(end - 1, start, end, true), 'done')
 assert.equal(eotdGlow(end + 1, start, end, false), 'idle')
 
-assert.equal(standingAfterAttendance({ calloutCount: CALLOUT_REMOVAL_COUNT - 1, noCallNoShowCount: 0, sourcedNoShow: false, previous: 'clear' }), 'clear')
-assert.equal(standingAfterAttendance({ calloutCount: CALLOUT_REMOVAL_COUNT, noCallNoShowCount: 0, sourcedNoShow: false, previous: 'clear' }), 'schedule_removed')
-assert.equal(standingAfterAttendance({ calloutCount: 0, noCallNoShowCount: 1, sourcedNoShow: false, previous: 'clear' }), 'schedule_removed')
-assert.equal(standingAfterAttendance({ calloutCount: 0, noCallNoShowCount: 1, sourcedNoShow: true, previous: 'schedule_removed' }), 'separation_recommended')
-assert.equal(standingAfterAttendance({ calloutCount: 0, noCallNoShowCount: 0, sourcedNoShow: false, previous: 'separation_recommended' }), 'separation_recommended')
+const clearAttendance = { calloutCount: 0, noCallNoShowCount: 0, sourcedNoShow: false, previous: 'clear' } as const
+assert.equal(standingAfterAttendance({ ...clearAttendance, calloutCount: CALLOUT_REMOVAL_COUNT - 1 }), 'clear')
+assert.equal(standingAfterAttendance({ ...clearAttendance, calloutCount: CALLOUT_REMOVAL_COUNT }), 'schedule_removed')
+assert.equal(standingAfterAttendance({ ...clearAttendance, noCallNoShowCount: 1 }), 'schedule_removed')
+assert.equal(standingAfterAttendance({ ...clearAttendance, noCallNoShowCount: 1, sourcedNoShow: true, previous: 'schedule_removed' }), 'separation_recommended')
+assert.equal(standingAfterAttendance({ ...clearAttendance, previous: 'separation_recommended' }), 'separation_recommended')
 
 assert.equal(coverageDot([]), null)
 assert.equal(coverageDot(['covered', 'offered']), 'offered')
@@ -57,26 +58,9 @@ const slot = {
 }
 assert.equal(activeAssignment([slot], 'person-a', start + 1000)?.status, 'offered')
 assert.equal(activeAssignment([slot], 'person-b', start + 1000), null)
+assert.equal(canTakeShift({ ...slot, viewerId: 'person-a', standing: 'clear', unavailable: false, kindAllowed: true }), false)
 
-assert.equal(canTakeShift({
-  status: 'offered',
-  assigneePersonId: 'person-a',
-  sourcedByPersonId: null,
-  viewerId: 'person-a',
-  standing: 'clear',
-  unavailable: false,
-  kindAllowed: true
-}), false)
-assert.equal(canTakeShift({
-  status: 'open',
-  assigneePersonId: null,
-  sourcedByPersonId: 'person-b',
-  viewerId: 'person-b',
-  standing: 'schedule_removed',
-  unavailable: false,
-  kindAllowed: true
-}), true)
-assert.equal(canTakeShift({
+const openForRemovedStaff = {
   status: 'open',
   assigneePersonId: null,
   sourcedByPersonId: null,
@@ -84,7 +68,9 @@ assert.equal(canTakeShift({
   standing: 'schedule_removed',
   unavailable: false,
   kindAllowed: true
-}), false)
+} as const
+assert.equal(canTakeShift({ ...openForRemovedStaff, sourcedByPersonId: 'person-b' }), true)
+assert.equal(canTakeShift(openForRemovedStaff), false)
 
 const week = weekRow(new Date(2026, 11, 4))
 assert.equal(week.length, 7)

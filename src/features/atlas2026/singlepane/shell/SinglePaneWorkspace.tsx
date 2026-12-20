@@ -443,15 +443,12 @@ export default function SinglePaneWorkspace() {
     const cycle = transitionCycleRef.current + 1
     transitionCycleRef.current = cycle
     setContentOpacity(0)
-    const targetAvatarUrl = enrollees.find((enrollee) => enrollee.id === selectedEnrolleeId)?.avatarUrl || null
     void (async () => {
       await sleep(160)
       if (cycle !== transitionCycleRef.current) return
-      await preloadImageIfNeeded(targetAvatarUrl)
-      if (cycle !== transitionCycleRef.current) return
       setContentOpacity(1)
     })()
-  }, [enrollees, selectedEnrolleeId])
+  }, [selectedEnrolleeId])
 
   React.useEffect(() => {
     if (!remoteSession?.isActive && uiRole === 'partner' && activeMenu === 'service capacity') {
@@ -1098,7 +1095,7 @@ export default function SinglePaneWorkspace() {
                     displayName={accountSettings.fullName.trim() || 'wallet holder'}
                     isUploadingAvatar={isUploadingAccountProfileImage}
                     avatarUploadError={accountProfileImageUploadError}
-                    onReplaceAvatar={replaceAccountProfileImage}
+                    onReplaceAvatar={remoteSession ? undefined : replaceAccountProfileImage}
                     navigator={{
                       currentNavigatorName,
                       aggregateLoad: navigatorAggregateLoad,
@@ -1216,7 +1213,7 @@ export default function SinglePaneWorkspace() {
                         enrollee={selectedEnrollee}
                         isUploadingAvatar={isUploadingProfileImage}
                         avatarUploadError={profileImageUploadError}
-                        onReplaceAvatar={replaceSelectedEnrolleeProfileImage}
+                        onReplaceAvatar={hasPermission('enrollee_profile.write') ? replaceSelectedEnrolleeProfileImage : undefined}
                         onSelectZCode={openCanonicalZCodeOverlay}
                         enrollmentStartLabel={hasSavedIntake && selectedIntake ? formatDateLabel(selectedIntake.enrollmentStartIso) : 'not recorded'}
                         onOpenBurdenSurvey={
@@ -1495,16 +1492,6 @@ export default function SinglePaneWorkspace() {
         </React.Suspense>
     </WorkspaceFrame>
   )
-}
-
-function preloadImageIfNeeded(url: string | null) {
-  if (!url || url.startsWith('data:image/')) return Promise.resolve()
-  return new Promise<void>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve()
-    img.onerror = () => resolve()
-    img.src = url
-  })
 }
 
 function sleep(durationMs: number) {

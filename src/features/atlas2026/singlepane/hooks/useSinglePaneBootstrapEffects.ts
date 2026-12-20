@@ -26,7 +26,6 @@ import { loadPublicReferralQueueRecords } from '@/features/atlas2026/singlepane/
 import type { SinglePaneBootstrapState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapState'
 import {
   SESSION_ACTIVE_MENU_KEY,
-  SESSION_REMOTE_SESSION_KEY,
   SESSION_ROLE_KEY,
   writeSessionStorageValue
 } from '@/features/atlas2026/singlepane/domain/sessionStorage'
@@ -112,24 +111,19 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
     () => writeSessionStorageValue(SESSION_ACTIVE_MENU_KEY, input.activeMenu || null),
     [input.activeMenu]
   )
-  useEffect(
-    () =>
-      writeSessionStorageValue(
-        SESSION_REMOTE_SESSION_KEY,
-        input.remoteSession?.isActive ? JSON.stringify(input.remoteSession) : null
-      ),
-    [input.remoteSession]
-  )
-
   useEffect(() => {
     let isMounted = true
+    input.setPublicQueueRecords([])
+    if (!input.sessionEmail || input.remoteSession) return
     void loadPublicReferralQueueRecords().then((records) => {
       if (isMounted) input.setPublicQueueRecords(records)
+    }).catch(() => {
+      if (isMounted) input.setNavigatorProgramError('Unable to load the referral queue.')
     })
     return () => {
       isMounted = false
     }
-  }, [input.setPublicQueueRecords])
+  }, [input.setPublicQueueRecords, input.setNavigatorProgramError, input.sessionEmail, input.remoteSession, input.viewerRole])
 
   useEffect(() => {
     input.setPendingAssignmentEnrollees((current) => {

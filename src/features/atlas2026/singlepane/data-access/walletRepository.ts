@@ -200,7 +200,7 @@ export async function loadWalletPickupCounts(input: { leads: boolean; respiteShi
   }
   const [availableLeadCount, openRespiteShiftCount] = await Promise.all([
     input.leads
-      ? readCount('leads', atlas.from('leads').select('id', { count: 'exact', head: true }).is('owner_person_id', null).neq('stage', 'closed'))
+      ? readCount('lead pickup', atlas.rpc('fn_lead_pickup_cards', {}, { count: 'exact', head: true }))
       : null,
     input.respiteShifts
       ? readCount(
@@ -215,53 +215,24 @@ export async function loadWalletPickupCounts(input: { leads: boolean; respiteShi
 }
 
 export interface SponseeFormRecords {
-  selfAssessments: Array<{ navigatorName: string; submittedAtIso: string }>
-  createSessions: Array<{ navigatorName: string; supervisorName: string; status: string; submittedAtIso: string; sessionAtIso: string }>
+  personId: string
+  latestSelfAt: string | null
+  latestClosedSessionAt: string | null
 }
 
-/** The most rows one sponsee record read returns per table, latest first. */
-const SPONSEE_RECORD_READ_LIMIT = 1000
-
-/**
- * Reads the saved self-reflections and supervisor sessions whose
- * `navigator_name` is exactly one of `names`. Both tables key a record by the
- * person's name, not their id. Null when there is no database or a read fails.
- */
-export async function loadSponseeFormRecords(names: string[]): Promise<SponseeFormRecords | null> {
-  const wanted = Array.from(new Set(names.map((name) => name.trim()).filter(Boolean)))
-  if (!wanted.length) return { selfAssessments: [], createSessions: [] }
+/** Reads two completion times per active sponsorship. No form text or signatures are returned. */
+export async function loadSponseeFormRecords(personIds: string[]): Promise<SponseeFormRecords[] | null> {
+  if (!personIds.length) return []
   if (!hasSupabaseConfig || !supabase) return null
-  const atlas = (supabase as any).schema('atlas')
-  const [selfResult, sessionResult] = await Promise.all([
-    atlas
-      .from('navigator_ips_self_assessments')
-      .select('navigator_name, submitted_at')
-      .in('navigator_name', wanted)
-      .order('submitted_at', { ascending: false })
-      .limit(SPONSEE_RECORD_READ_LIMIT),
-    atlas
-      .from('navigator_create_sessions')
-      .select('navigator_name, supervisor_name, status, submitted_at, session_at')
-      .in('navigator_name', wanted)
-      .order('session_at', { ascending: false })
-      .limit(SPONSEE_RECORD_READ_LIMIT)
-  ])
-  if (selfResult.error || sessionResult.error) {
-    console.warn('sponsee form records read failed', (selfResult.error || sessionResult.error).message)
+  const { data, error } = await (supabase as any).schema('atlas')
+    .rpc('fn_my_sponsee_form_activity', { person_ids: personIds })
+  if (error) {
+    console.warn('sponsee form activity unavailable', error.code)
     return null
   }
-  const asText = (value: unknown) => (typeof value === 'string' ? value : '')
-  return {
-    selfAssessments: ((selfResult.data || []) as JsonRecord[]).map((row) => ({
-      navigatorName: asText(row.navigator_name),
-      submittedAtIso: asText(row.submitted_at)
-    })),
-    createSessions: ((sessionResult.data || []) as JsonRecord[]).map((row) => ({
-      navigatorName: asText(row.navigator_name),
-      supervisorName: asText(row.supervisor_name),
-      status: asText(row.status),
-      submittedAtIso: asText(row.submitted_at),
-      sessionAtIso: asText(row.session_at)
-    }))
-  }
+  return asRecordList(data).map((row) => ({
+    personId: asString(row.person_id),
+    latestSelfAt: asNullableString(row.latest_self_at),
+    latestClosedSessionAt: asNullableString(row.latest_closed_session_at)
+  }))
 }

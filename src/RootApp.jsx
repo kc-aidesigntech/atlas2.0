@@ -58,48 +58,15 @@ function isLegacyDomainSpectrumPath(pathname) {
   )
 }
 
-function isScribePath(pathname) {
+function isPathOrChild(pathname, basePath) {
   const normalizedPath = normalizePathname(pathname)
-  return normalizedPath === '/scribe' || normalizedPath.startsWith('/scribe/')
+  return normalizedPath === basePath || normalizedPath.startsWith(`${basePath}/`)
 }
 
-function isFleetPath(pathname) {
-  const normalizedPath = normalizePathname(pathname)
-  return normalizedPath === '/fleet' || normalizedPath.startsWith('/fleet/')
-}
-
-/**
- * Subdomain mount for the Scribe subapp: when the page is served from the
- * configured scribe hostname (e.g. scribe.<domain>), the whole origin renders
- * the scribe experience regardless of path. The same deploy also serves
- * /scribe as a path fallback so no Domain Name System (DNS) setup is required
- * for the feature to work.
- */
-function isScribeHost(hostname) {
-  const configured = String(import.meta.env.VITE_ATLAS_SCRIBE_HOSTNAME || '').trim().toLowerCase()
-  if (!configured || !hostname) return false
-  return hostname.toLowerCase() === configured
-}
-
-/**
- * Subdomain mount for the fleet subapp. When VITE_ATLAS_FLEET_HOSTNAME is set
- * (for example fleet.example.org), that origin renders fleet at every path.
- * /fleet on the primary domain is the fallback when DNS is not configured yet.
- */
-function isFleetHost(hostname) {
-  const configured = String(import.meta.env.VITE_ATLAS_FLEET_HOSTNAME || '').trim().toLowerCase()
-  if (!configured || !hostname) return false
-  return hostname.toLowerCase() === configured
-}
-
-function isWorkspacePath(pathname) {
-  const normalizedPath = normalizePathname(pathname)
-  return normalizedPath === '/app' || normalizedPath.startsWith('/app/')
-}
-
-function isDemoPath(pathname) {
-  const normalizedPath = normalizePathname(pathname)
-  return normalizedPath === '/demo' || normalizedPath.startsWith('/demo/')
+function isSubappRoute(pathname, basePath, configuredHostname) {
+  if (typeof window === 'undefined') return false
+  const host = String(configuredHostname || '').trim().toLowerCase()
+  return (host && window.location.hostname?.toLowerCase() === host) || isPathOrChild(pathname, basePath)
 }
 
 function isWalletPrototypePath(pathname) {
@@ -111,13 +78,10 @@ function RootAppInner() {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/'
   const isLegacyServiceRoute = typeof window !== 'undefined' && isLegacyServiceCapacityPath(pathname)
   const isLegacyDomainRoute = typeof window !== 'undefined' && isLegacyDomainSpectrumPath(pathname)
-  const isWorkspaceRoute = isWorkspacePath(pathname)
+  const isWorkspaceRoute = isPathOrChild(pathname, '/app')
   const isStandaloneZCodeSurveysRoute = typeof window !== 'undefined' && isStandaloneZCodeSurveysPath(pathname)
-  // Scribe mounts on its dedicated hostname (subdomain) or the /scribe path.
-  const isScribeRoute =
-    typeof window !== 'undefined' && (isScribeHost(window.location.hostname) || isScribePath(pathname))
-  const isFleetRoute =
-    typeof window !== 'undefined' && (isFleetHost(window.location.hostname) || isFleetPath(pathname))
+  const isScribeRoute = isSubappRoute(pathname, '/scribe', import.meta.env.VITE_ATLAS_SCRIBE_HOSTNAME)
+  const isFleetRoute = isSubappRoute(pathname, '/fleet', import.meta.env.VITE_ATLAS_FLEET_HOSTNAME)
   const needsSupabaseSession =
     typeof window !== 'undefined' &&
     hasSupabaseConfig &&
@@ -205,7 +169,7 @@ function RootAppInner() {
       </React.Suspense>
     )
   }
-  if (typeof window !== 'undefined' && isStandaloneZCodeSurveysPath(pathname)) {
+  if (isStandaloneZCodeSurveysRoute) {
     return (
       <React.Suspense fallback={<ShellFallback message="Loading surveys…" />}>
         <StandaloneZCodeSurveysPage />
@@ -213,7 +177,7 @@ function RootAppInner() {
     )
   }
 
-  if (typeof window !== 'undefined' && isDemoPath(pathname)) {
+  if (typeof window !== 'undefined' && isPathOrChild(pathname, '/demo')) {
     return (
       <React.Suspense fallback={<ShellFallback message="Loading demo…" />}>
         <PublicAtlasDemoPage />

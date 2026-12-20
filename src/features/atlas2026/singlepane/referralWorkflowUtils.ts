@@ -21,21 +21,15 @@ export interface PartnerInquirySubmissionInput {
   backgroundNotes: string
 }
 
-function createPickupCaseId() {
-  return `atlas-intake-${Date.now().toString(36)}`
+export function createReferralAttempt() {
+  return { id: crypto.randomUUID(), createdAt: new Date().toISOString() }
 }
 
-/**
- * Pure utility for mapping partner referral form input into the navigator
- * pickup-queue record contract. Extracted to keep User Interface (UI) hook orchestration focused
- * on state transitions instead of field normalization details.
- */
-export function buildReferralQueueUpdate(
+export function buildReferralRecord(
   input: PartnerReferralSubmissionInput,
-  currentState: NavigatorProgramState,
   context: ReferralContext
-): ReferralQueueBuildResult {
-  const submittedAtIso = new Date().toISOString()
+): UnassignedEnrolleePickupRecord {
+  const attempt = input.submissionAttempt ?? createReferralAttempt()
   const partnerOrganizationName =
     input.partnerOrganizationName.trim() ||
     context.partnerStationOrganizationName?.trim() ||
@@ -54,26 +48,23 @@ export function buildReferralQueueUpdate(
   const referralMessage = [
     context.actorRoleLabel ? `submitted by ${context.actorRoleLabel}` : '',
     situationSummary ? `situation categories: ${situationSummary}` : '',
-    backgroundNotes ? `background notes: ${backgroundNotes}` : '',
     !input.existingPartner && partnerContactSummary ? `new partner contact: ${partnerContactSummary}` : '',
-    input.coverageName?.trim() ? `authorized coverage: ${input.coverageName.trim()}` : '',
-    input.insuranceNumber?.trim() ? `insurance number: ${input.insuranceNumber.trim()}` : '',
     context.sourceLabel || ''
   ]
     .filter(Boolean)
     .join(' | ')
 
-  const nextRecord: UnassignedEnrolleePickupRecord = {
-    id: `pickup-referral-${Date.now().toString(36)}`,
+  return {
+    id: `pickup-referral-${attempt.id}`,
     fullName: input.referredParticipantName.trim(),
     dob: '',
-    caseId: createPickupCaseId(),
+    caseId: `atlas-intake-${attempt.id}`,
     email: input.participantEmail.trim(),
     phone: input.participantPhone.trim(),
     demographicsSummary: input.existingPartner
       ? 'Referred by an existing partner profile.'
       : 'Referred by a new partner profile captured during intake.',
-    referredAtIso: submittedAtIso,
+    referredAtIso: attempt.createdAt,
     referrerName,
     referrerOrganization: partnerOrganizationName,
     backgroundNotes,
@@ -83,7 +74,14 @@ export function buildReferralQueueUpdate(
     claimedByNavigatorName: null,
     claimedAtIso: null
   }
+}
 
+export function buildReferralQueueUpdate(
+  input: PartnerReferralSubmissionInput,
+  currentState: NavigatorProgramState,
+  context: ReferralContext
+): ReferralQueueBuildResult {
+  const nextRecord = buildReferralRecord(input, context)
   return {
     nextRecord,
     nextState: {
@@ -102,21 +100,21 @@ export function buildPartnerInquiryQueueUpdate(
   currentState: NavigatorProgramState,
   context: ReferralContext
 ): ReferralQueueBuildResult {
-  const submittedAtIso = new Date().toISOString()
+  const attempt = createReferralAttempt()
   const contactName = input.contactName.trim() || 'partner inquiry contact'
   const organizationName =
     input.organizationName.trim() || context.partnerStationOrganizationName?.trim() || context.accountOrganization.trim() || 'community partner'
   const contactLines = [input.contactEmail.trim(), input.contactPhone.trim()].filter(Boolean).join(' · ')
   const backgroundNotes = input.backgroundNotes.trim()
   const nextRecord: UnassignedEnrolleePickupRecord = {
-    id: `pickup-inquiry-${Date.now().toString(36)}`,
+    id: `pickup-inquiry-${attempt.id}`,
     fullName: contactName,
     dob: '',
-    caseId: createPickupCaseId(),
+    caseId: `atlas-intake-${attempt.id}`,
     email: input.contactEmail.trim(),
     phone: input.contactPhone.trim(),
     demographicsSummary: 'Partner outreach inquiry from public landing page.',
-    referredAtIso: submittedAtIso,
+    referredAtIso: attempt.createdAt,
     referrerName: contactName,
     referrerOrganization: organizationName,
     backgroundNotes,

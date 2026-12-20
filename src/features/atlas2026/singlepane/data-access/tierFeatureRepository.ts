@@ -11,6 +11,7 @@ import { isTierKey, type TierKey } from '@/features/atlas2026/shared/tiers'
 import { resolveSessionPersonIdFromMetadata } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 import { toSupabaseErrorMessage } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
+import { enrichAdmittedReferral } from './admittedReferralInference'
 
 export type TierFeatureSource = 'table' | 'unavailable'
 
@@ -488,16 +489,21 @@ export async function issueCompetencyCard(personId: string, cardId: string, asse
 // Leads
 // ---------------------------------------------------------------------------
 
-/** Reads `atlas.leads` with owner names, most recently updated first. */
+/** Unowned rows contain pickup fields only; owned details are scoped by the database. */
 export async function listLeads(): Promise<TierFeatureList<LeadRecord>> {
   if (!hasSupabaseConfig || !supabase) return UNAVAILABLE
-  const { data, error } = await (supabase as any)
-    .schema('atlas')
-    .from('leads')
-    .select('id, person_id, display_name, phone, email, source, stage, owner_person_id, notes, last_contact_at, updated_at, coverage_name, insurance_number, sca_status')
-    .order('updated_at', { ascending: false })
+  const atlas = (supabase as any).schema('atlas')
+  const [detail, cards] = await Promise.all([
+    atlas.from('leads')
+      .select('id,person_id,display_name,phone,email,source,stage,owner_person_id,notes,last_contact_at,updated_at,coverage_name,insurance_number,sca_status')
+      .not('owner_person_id', 'is', null).order('updated_at', { ascending: false }),
+    atlas.rpc('fn_lead_pickup_cards')
+  ])
+  const error = detail.error || cards.error
   if (error) return unavailable('leads', error)
-  const rows = (data || []) as Row[]
+  const byId = new Map<string, Row>()
+  for (const row of [...(cards.data ?? []), ...(detail.data ?? [])]) byId.set(text(row.id), row)
+  const rows = [...byId.values()].sort((a, b) => text(b.updated_at).localeCompare(text(a.updated_at)))
   const names = await loadPeopleNames(rows.map((row) => text(row.owner_person_id)))
   return {
     source: 'table',
@@ -519,6 +525,17 @@ export async function listLeads(): Promise<TierFeatureList<LeadRecord>> {
       scaStatus: row.sca_status === 'needed' || row.sca_status === 'cleared' ? row.sca_status : null
     }))
   }
+}
+
+export async function listMyWalletLeads() {
+  const client = requireSupabase()
+  const { data, error } = await client.schema('atlas').rpc('fn_my_wallet_leads')
+  throwOnError(error, 'Unable to load your leads.')
+  return ((data ?? []) as Row[]).map((row): Pick<LeadRecord, 'id' | 'displayName' | 'stage' | 'coverageName' | 'scaStatus'> => ({
+    id: text(row.id), displayName: text(row.display_name), stage: oneOf<LeadStage>(row.stage, LEAD_STAGES, 'new'),
+    coverageName: nullableText(row.coverage_name),
+    scaStatus: row.sca_status === 'needed' || row.sca_status === 'cleared' ? row.sca_status : null
+  }))
 }
 
 /** Calls `fn_upsert_lead(payload)`; only the keys present in `input` are sent, so an update leaves other columns alone. */
@@ -555,6 +572,7 @@ export async function admitLead(leadId: string): Promise<string> {
   const client = requireSupabase()
   const { data, error } = await client.schema('atlas').rpc('fn_admit_lead', { lead_id: leadId })
   throwOnError(error, 'Unable to admit the lead.')
+  if (data) await enrichAdmittedReferral(leadId)
   return text(data)
 }
 

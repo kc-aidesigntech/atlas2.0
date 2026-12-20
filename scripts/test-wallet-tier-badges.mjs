@@ -3,15 +3,17 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false }, ssr: { noExternal: ['@atlas/shared'] } })
+const server = await createServer({ envFile: false, server: { middlewareMode: true, hmr: false }, ssr: { noExternal: ['@atlas/shared'] } })
 try {
+  const { SupabaseAuthProvider } = await server.ssrLoadModule('/src/auth/SupabaseAuthProvider.tsx')
   const { default: Header } = await server.ssrLoadModule('/src/features/atlas2026/singlepane/components/myWallet/WalletTierHeader.tsx')
   const { TIER_BADGE_COLORS } = await server.ssrLoadModule('/src/features/atlas2026/shared/theme.ts')
   function badge(tierKey, tierStatus = 'active') {
-    const header = renderToStaticMarkup(createElement(Header, {
+    const wallet = createElement(Header, {
       displayName: 'Sample staff', accountSettings: {}, metaLines: [],
       standing: { tierKey, tierStatus, isLucidEmployee: false, designations: [] }
-    }))
+    })
+    const header = renderToStaticMarkup(createElement(SupabaseAuthProvider, null, wallet))
     return header.match(/<\/h2><span[^>]* style="([^"]*)"[^>]*>([^<]*)<\/span>/)?.slice(1)
   }
   for (const [tier, code, fill, ink] of [

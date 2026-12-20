@@ -16,23 +16,20 @@ import {
   saveNavigatorCreateSession as persistNavigatorCreateSession
 } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
 import { toSupabaseErrorMessage } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
-import { isSupervisorTier } from '@/features/atlas2026/singlepane/domain/roles'
 import {
   CREATE_REFLECTION_SESSION_LIMIT,
   generateCreateReflection
 } from '@/services/atlas2026/createReflectionService'
 
 interface UseCreateReflectionActionsInput {
-  currentNavigatorName: string
   currentSupervisorName: string
-  viewerRole: string
+  canGiveSupervision: boolean
   activeMenu: string
-  managedNavigatorNames: string[]
+  managedNavigatorIds: string[]
   mergedNavigatorProgramState: NavigatorProgramState
   setNavigatorProgramState: Dispatch<SetStateAction<NavigatorProgramState>>
   setNavigatorProgramError: Dispatch<SetStateAction<string | null>>
   ensureWriteAllowed: (capability: 'navigatorProgram.write', actionDescription: string) => void
-  saveNavigatorProgramState: (state: NavigatorProgramState) => Promise<NavigatorProgramState>
 }
 
 /**
@@ -40,16 +37,14 @@ interface UseCreateReflectionActionsInput {
  * (C.R.E.A.T.E.) reflection loading, generation, and supervisor overrides.
  */
 export function useCreateReflectionActions({
-  currentNavigatorName,
   currentSupervisorName,
-  viewerRole,
+  canGiveSupervision,
   activeMenu,
-  managedNavigatorNames,
+  managedNavigatorIds,
   mergedNavigatorProgramState,
   setNavigatorProgramState,
   setNavigatorProgramError,
-  ensureWriteAllowed,
-  saveNavigatorProgramState
+  ensureWriteAllowed
 }: UseCreateReflectionActionsInput) {
   const [navigatorCreateReflection, setNavigatorCreateReflection] =
     useState<NavigatorCreateReflectionRecord | null>(null)
@@ -57,23 +52,20 @@ export function useCreateReflectionActions({
     NavigatorCreateReflectionRecord[]
   >([])
 
+  const personId = mergedNavigatorProgramState.recordPersonId || ''
   useEffect(() => {
-    // Wallet is the only screen that reads these supervision records.
-    if (activeMenu !== 'my wallet') return
+    const wallet = activeMenu === 'my wallet'
+    const adminPanel = activeMenu === 'system operations' || activeMenu === 'governance'
+    if (!personId || (!wallet && !adminPanel)) return
     let isMounted = true
-    // Load Intentional Peer Support Core Competencies (IPSCC) rows and the reflection as one
-    // snapshot so the profile never mixes records from different navigators.
     setNavigatorCreateReflection(null)
-    const viewerIsSupervisor = isSupervisorTier(viewerRole)
-    const sessionParty = viewerIsSupervisor
-      ? { supervisorName: currentSupervisorName }
-      : { navigatorName: currentNavigatorName }
+    setNavigatorProgramState((current) => ({ ...current, ipsccEncounterSubmissions: [], ipsSelfAssessments: [], createSessions: [], supervisorIpsAssessments: [] }))
     Promise.all([
-      loadNavigatorIpsccEncounterSubmissions(currentNavigatorName),
-      loadNavigatorIpsSelfAssessments(currentNavigatorName),
-      loadNavigatorCreateSessions(sessionParty),
-      loadSupervisorIpsAssessments(),
-      loadNavigatorCreateReflection(viewerIsSupervisor ? '' : currentNavigatorName)
+      loadNavigatorIpsccEncounterSubmissions(),
+      wallet ? loadNavigatorIpsSelfAssessments() : [],
+      wallet ? loadNavigatorCreateSessions() : [],
+      wallet ? loadSupervisorIpsAssessments() : [],
+      wallet && !canGiveSupervision ? loadNavigatorCreateReflection(personId) : null
     ])
       .then(
         ([
@@ -86,14 +78,7 @@ export function useCreateReflectionActions({
           if (!isMounted) return
           setNavigatorProgramState((current) => ({
             ...current,
-            ipsccEncounterSubmissions: ipsccEncounterSubmissions.length
-              ? ipsccEncounterSubmissions
-              : current.ipsccEncounterSubmissions,
-            ipsSelfAssessments: ipsSelfAssessments.length ? ipsSelfAssessments : current.ipsSelfAssessments,
-            createSessions: createSessions.length ? createSessions : current.createSessions,
-            supervisorIpsAssessments: supervisorIpsAssessments.length
-              ? supervisorIpsAssessments
-              : current.supervisorIpsAssessments
+            ipsccEncounterSubmissions, ipsSelfAssessments, createSessions, supervisorIpsAssessments
           }))
           setNavigatorCreateReflection(createReflection)
         }
@@ -107,18 +92,16 @@ export function useCreateReflectionActions({
     return () => {
       isMounted = false
     }
-  }, [activeMenu, currentNavigatorName, currentSupervisorName, setNavigatorProgramError, setNavigatorProgramState, viewerRole])
+  }, [activeMenu, personId, canGiveSupervision, setNavigatorProgramError, setNavigatorProgramState])
 
-  const managedNavigatorNamesKey = managedNavigatorNames.join('|')
+  const managedNavigatorIdsKey = managedNavigatorIds.join('|')
   useEffect(() => {
-    const names = managedNavigatorNamesKey ? managedNavigatorNamesKey.split('|') : []
-    if (!names.length) {
-      setSupervisorManagedCreateReflections([])
-      return
-    }
+    const ids = managedNavigatorIdsKey ? managedNavigatorIdsKey.split('|') : []
+    setSupervisorManagedCreateReflections([])
+    if (!personId || !ids.length || activeMenu !== 'my wallet' || !canGiveSupervision) return
     let isMounted = true
     // Supervisor profiles load only reflections for navigators in their managed directory.
-    loadNavigatorCreateReflections(names)
+    loadNavigatorCreateReflections(personId, ids)
       .then((rows) => {
         if (isMounted) setSupervisorManagedCreateReflections(rows)
       })
@@ -128,7 +111,7 @@ export function useCreateReflectionActions({
     return () => {
       isMounted = false
     }
-  }, [managedNavigatorNamesKey])
+  }, [activeMenu, personId, canGiveSupervision, managedNavigatorIdsKey])
 
   const saveNavigatorCreateSession = useCallback(
     async (record: CreateSessionRecord) => {
@@ -138,17 +121,16 @@ export function useCreateReflectionActions({
         savedRecord,
         ...mergedNavigatorProgramState.createSessions.filter((item) => item.id !== savedRecord.id)
       ]
-      const savedProgramState = await saveNavigatorProgramState({
-        ...mergedNavigatorProgramState,
-        createSessions: nextCreateSessions
-      })
+      setNavigatorProgramState((current) => ({
+        ...current, createSessions: [savedRecord, ...current.createSessions.filter((session) => session.id !== savedRecord.id)]
+      }))
 
       // Regenerate the reflection from the latest session and at most nine prior sessions.
       const sessionsForReflection = nextCreateSessions
-        .filter((item) => item.navigatorName.trim().toLowerCase() === savedRecord.navigatorName.trim().toLowerCase())
+        .filter((item) => item.navigatorPersonId === savedRecord.navigatorPersonId && item.supervisorPersonId === savedRecord.supervisorPersonId && item.id !== savedRecord.id)
         .slice()
         .sort((left, right) => new Date(left.sessionAtIso).getTime() - new Date(right.sessionAtIso).getTime())
-        .slice(-CREATE_REFLECTION_SESSION_LIMIT)
+        .slice(-(CREATE_REFLECTION_SESSION_LIMIT - 1)).concat(savedRecord)
 
       try {
         const generated = await generateCreateReflection({
@@ -157,6 +139,7 @@ export function useCreateReflectionActions({
           sessions: sessionsForReflection
         })
         const reflection = await persistNavigatorCreateReflection({
+          navigatorPersonId: savedRecord.navigatorPersonId, supervisorPersonId: savedRecord.supervisorPersonId,
           navigatorName: savedRecord.navigatorName,
           reflectionText: generated.reflectionText,
           // Fresh generation replaces any prior supervisor edit of the display narrative.
@@ -169,24 +152,24 @@ export function useCreateReflectionActions({
           supervisorOverriddenAtIso: null,
           supervisorOverriddenBy: ''
         })
-        setNavigatorCreateReflection(reflection)
+        if (personId === reflection.navigatorPersonId) setNavigatorCreateReflection(reflection)
         setSupervisorManagedCreateReflections((current) => [
           reflection,
           ...current.filter(
-            (item) => item.navigatorName.trim().toLowerCase() !== reflection.navigatorName.trim().toLowerCase()
+            (item) => item.navigatorPersonId !== reflection.navigatorPersonId || item.supervisorPersonId !== reflection.supervisorPersonId
           )
         ])
       } catch (error) {
         // Session persistence remains authoritative even if narrative generation fails afterward.
         console.warn('Unable to persist C.R.E.A.T.E. reflection after session save.', error)
       }
-      return savedProgramState
+      return savedRecord
     },
-    [ensureWriteAllowed, mergedNavigatorProgramState, saveNavigatorProgramState]
+    [ensureWriteAllowed, mergedNavigatorProgramState, personId, setNavigatorProgramState]
   )
 
   const saveSupervisorCreateReflectionOverride = useCallback(
-    async (input: { navigatorName: string; reflectionText: string }) => {
+    async (input: { navigatorPersonId: string; navigatorName: string; reflectionText: string }) => {
       ensureWriteAllowed('navigatorProgram.write', 'override C.R.E.A.T.E. reflection')
       const navigatorName = input.navigatorName.trim()
       const reflectionText = input.reflectionText.trim()
@@ -195,14 +178,15 @@ export function useCreateReflectionActions({
 
       const existing =
         supervisorManagedCreateReflections.find(
-          (row) => row.navigatorName.trim().toLowerCase() === navigatorName.toLowerCase()
-        ) || (await loadNavigatorCreateReflection(navigatorName))
+          (row) => row.navigatorPersonId === input.navigatorPersonId && row.supervisorPersonId === personId
+        ) || (await loadNavigatorCreateReflection(input.navigatorPersonId, personId))
       const nowIso = new Date().toISOString()
       // Preserve the generated copy so a supervisor can restore it after an override.
       const generatedReflectionText =
         existing?.generatedReflectionText?.trim() || existing?.reflectionText?.trim() || reflectionText
       const saved = await persistNavigatorCreateReflection({
         id: existing?.id,
+        navigatorPersonId: input.navigatorPersonId, supervisorPersonId: personId,
         navigatorName,
         reflectionText,
         generatedReflectionText,
@@ -217,16 +201,13 @@ export function useCreateReflectionActions({
       setSupervisorManagedCreateReflections((current) => [
         saved,
         ...current.filter(
-          (item) => item.navigatorName.trim().toLowerCase() !== saved.navigatorName.trim().toLowerCase()
+          (item) => item.navigatorPersonId !== saved.navigatorPersonId || item.supervisorPersonId !== saved.supervisorPersonId
         )
       ])
-      if (saved.navigatorName.trim().toLowerCase() === currentNavigatorName.trim().toLowerCase()) {
-        setNavigatorCreateReflection(saved)
-      }
       return saved
     },
     [
-      currentNavigatorName,
+      personId,
       currentSupervisorName,
       ensureWriteAllowed,
       supervisorManagedCreateReflections
@@ -234,14 +215,13 @@ export function useCreateReflectionActions({
   )
 
   const restoreSupervisorCreateReflectionGenerated = useCallback(
-    async (navigatorNameInput: string) => {
+    async (navigatorPersonId: string) => {
       ensureWriteAllowed('navigatorProgram.write', 'restore generated C.R.E.A.T.E. reflection')
-      const navigatorName = navigatorNameInput.trim()
-      if (!navigatorName) throw new Error('Select a navigator before restoring the generated reflection.')
+      if (!navigatorPersonId) throw new Error('Select a navigator before restoring the generated reflection.')
       const existing =
         supervisorManagedCreateReflections.find(
-          (row) => row.navigatorName.trim().toLowerCase() === navigatorName.toLowerCase()
-        ) || (await loadNavigatorCreateReflection(navigatorName))
+          (row) => row.navigatorPersonId === navigatorPersonId && row.supervisorPersonId === personId
+        ) || (await loadNavigatorCreateReflection(navigatorPersonId, personId))
       if (!existing) throw new Error('No C.R.E.A.T.E. reflection exists for this navigator yet.')
       const restoredText = existing.generatedReflectionText.trim() || existing.reflectionText.trim()
       if (!restoredText) throw new Error('No generated reflection is available to restore.')
@@ -256,15 +236,12 @@ export function useCreateReflectionActions({
       setSupervisorManagedCreateReflections((current) => [
         saved,
         ...current.filter(
-          (item) => item.navigatorName.trim().toLowerCase() !== saved.navigatorName.trim().toLowerCase()
+          (item) => item.navigatorPersonId !== saved.navigatorPersonId || item.supervisorPersonId !== saved.supervisorPersonId
         )
       ])
-      if (saved.navigatorName.trim().toLowerCase() === currentNavigatorName.trim().toLowerCase()) {
-        setNavigatorCreateReflection(saved)
-      }
       return saved
     },
-    [currentNavigatorName, ensureWriteAllowed, supervisorManagedCreateReflections]
+    [personId, ensureWriteAllowed, supervisorManagedCreateReflections]
   )
 
   return {

@@ -349,26 +349,9 @@ export function mergeNavigatorProgramState(
   publicQueueRecords: UnassignedEnrolleePickupRecord[]
 ): NavigatorProgramState {
   const base = rawState || createNavigatorProgramState()
-  // Persisted queue first so accept/archive/claim updates are not overwritten by the
-  // last public/remote fetch snapshot when both sources share the same record id.
-  const mergedPickupQueue = [...base.pickupQueue, ...publicQueueRecords]
-    .filter(Boolean)
-    .filter((record, index, records) => records.findIndex((candidate) => candidate.id === record.id) === index)
   return {
-    pickupQueue: mergedPickupQueue.length ? mergedPickupQueue : buildSeedPickupQueue(enrollmentRequests),
-    selfAssessments: base.selfAssessments.length ? base.selfAssessments : buildSeedSelfAssessments(navigatorName),
-    ipsSelfAssessments: base.ipsSelfAssessments.length ? base.ipsSelfAssessments : buildSeedIpsSelfAssessments(navigatorName),
-    supervisorIpsAssessments:
-      base.supervisorIpsAssessments.length
-        ? base.supervisorIpsAssessments
-        : buildSeedSupervisorIpsAssessments(navigatorName, supervisorName),
-    ipsccEncounterSubmissions: mergeIpsccEncounterSubmissions(
-      base.ipsccEncounterSubmissions,
-      navigatorName,
-      enrollees
-    ),
-    createSessions: base.createSessions.length ? base.createSessions : buildSeedCreateSessions(navigatorName),
-    supervisionSessions: base.supervisionSessions.length ? base.supervisionSessions : buildSeedSupervisionSessions(navigatorName),
+    ...base,
+    pickupQueue: publicQueueRecords,
     intervalAssessmentRules: base.intervalAssessmentRules.length ? base.intervalAssessmentRules : buildSeedIntervalRules(navigatorName),
     updatedAtIso: base.updatedAtIso || new Date().toISOString()
   }

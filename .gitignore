@@ -47,10 +47,9 @@ ui-debug.log
 .tmp/
 .tmp-supabase-run/
 
-# Playwright-managed browser binaries (downloaded locally for pilot screenshots)
+# Locally installed Playwright browsers
 .playwright-browsers/
-# Scratch capture diagnostics + output from the pilot screenshot pipeline
-# (underscore-prefixed; the kept pipeline is capture_lib.py / capture_screens.py)
+# Local diagnostics left by older pilot captures
 pilot-decks/capture/_*
 # Office temp/lock files (e.g. an open .pptx)
 ~$*

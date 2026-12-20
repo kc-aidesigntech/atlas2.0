@@ -52,7 +52,7 @@ function pruneLegacyOversizedImageCaches(excludedKey: string) {
   // Iterate backwards because removeItem reindexes the remaining keys.
   for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
     const key = window.localStorage.key(index)
-    if (!key || key === excludedKey || !key.startsWith('atlas2026.')) continue
+    if (!key || key === excludedKey || !key.startsWith('atlas2026.singlepane.account-settings.')) continue
     const value = window.localStorage.getItem(key)
     if (value && value.length >= LEGACY_OVERSIZED_CACHE_VALUE_MIN_LENGTH && value.includes('data:image/')) {
       window.localStorage.removeItem(key)

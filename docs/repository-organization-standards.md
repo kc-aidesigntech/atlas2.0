@@ -20,10 +20,8 @@ This standard defines canonical paths and naming conventions for Atlas 2026 asse
   - `references/**`
   - Keep design/reference artifacts here when they are not shipped to runtime bundles.
 - **Documentation**
-  - `docs/**`
-  - Audience trees: `docs/it/**` (Information Technology / Information Systems), `docs/users/**` (end users)
-  - Obsolete material: `docs/archive/**`
-  - Root-level markdown files are redirect stubs only (`README.md` and `PILOT.md` excepted) and should not expand.
+  - [Documentation index](./README.md), [Information Technology (IT) runbooks](./it/README.md) and [user guides](./users/README.md).
+  - The root [README](../README.md) covers setup; [PILOT.md](../PILOT.md) covers the non-production walkthrough. Retired guides remain available in Git history.
 
 ## Naming Conventions
 

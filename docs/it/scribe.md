@@ -1,103 +1,24 @@
-# Atlas Scribe Runbook
+# Atlas Scribe
 
-Atlas Scribe is the point-of-care listening subapp: record an encounter,
-transcribe the conversation, and draft a Subjective, Objective, Assessment,
-Plan (SOAP) note for clinician review. This runbook documents the deployed
-state, configuration, and the tabled follow-up work.
+Open `/scribe` on the Atlas host and sign in. Scribe can save a **manual note without recording**. Transcription and note generation are separate optional operations; seeing the Scribe menu does not authorize either one.
 
-## Current launch state (since 2026-09-07, release v51)
+## Write and save an encounter
 
-Scribe is live in **manual mode**. The transcription and note-generation
-backends are intentionally tabled (see "Tabled follow-up work" below), so:
+1. Select **write a manual note**. Give the encounter a short label without identifying details. Type the Subjective, Objective, Assessment, Plan (SOAP) sections and any transcript text. This path does not open the microphone.
+2. If **start recording** is available and appropriate for this encounter, select it and allow microphone access. Atlas checks transcription access before opening the microphone and sends audio in independently decodable segments of about 45 seconds. This transmits audio **before** the encounter is saved. The live transcript appears as segments finish.
+3. Choose **stop and generate note** to settle the remaining segments and draft from the assembled transcript. A failed segment is omitted; a note fallback preserves only the text actually available. For typed or corrected text, **send transcript to generate note** appears only when generation is authorized; it can replace the current note sections.
+4. Review the transcript for gaps and edit each section before choosing **save draft** or **save as final**. **Close** is not Save. If saving fails, keep the page open and retry with the text still in the editor. In **Saved encounters**, reopen a saved note to edit it. A final status is a clinician's designation, not an immutable record lock.
 
-- The record button, timer, and chunk pipeline run, but every audio chunk
-  reports "failed" because no transcription backend is configured.
-- Clinicians type or paste into the transcript and SOAP sections directly.
-- Saving, draft/final status, encounter history, and owner-only privacy work
-  fully against Supabase.
-- Audio is never persisted anywhere in any mode; recording segments live in
-  browser memory only and are discarded after the transcription attempt.
+## Separate menu, data and processing controls
 
-## Access
+- **Menu:** a system administrator can show or hide `scribe` in each tier's or partner's navigation under the admin permissions screen. The seeded staff menu includes it for `t3a`, `t4` and `t4plus`. Other users see menu changes on the next workspace load. Hiding the menu is not an access rule for the standalone path.
+- **Saved records:** `atlas.scribe_encounters` stores the label, transcript, note sections, status, model and timestamps. Its browser Row-Level Security (RLS) policies require `created_by = auth.uid()` for reads and writes, including delete. Test another user's history with a second sign-in, not a Coordinator layout preview. No audio column or replay is provided. Approved downstream processing and provider retention are separate from encounter-table storage.
+- **Processing:** recording needs `transcribe` and note generation needs `generate-soap-note`. Each must be enabled in the web build **and** the server relay; the caller must pass `scribe.process`. Ordinary staff tiers have no default grant. If the transcription probe fails, use manual entry; if generation is off, clinicians can still edit and save. See the [Model Context Protocol (MCP) consumer runbook](mcp-consumer.md) for environment settings and troubleshooting. Do not configure a browser processor bearer.
+- **Dedicated host:** `VITE_ATLAS_SCRIBE_HOSTNAME` can mount the same page at a hostname such as `scribe.example.org`. Add the custom domain to the Atlas app, point its Domain Name System (DNS) record at the app, allow the sign-in return address and rebuild. Include this exact origin in the relay's web origins if processing is enabled there. The primary `/scribe` path needs no subdomain.
 
-- Path route: `https://<atlas-host>/scribe` (Supabase session required).
-- Workspace menu: each permission level's "scribe" entry is the `scribe`
-  label on `atlas.app_role_navigation.top_menus`. Administrators show or hide
-  it per role from Admin controls → Permission exceptions. Row-Level Security
-  (RLS) on that table lets only an administrator JSON Web Token (JWT)
-  (`app_metadata.atlas_role`) write the change. The administrator menu is a
-  superset of the other roles, except scribe, which follows only the
-  administrator row. Partner menus are otherwise a fixed shell; scribe is the
-  optional item. The original seed still includes scribe for navigator,
-  supervisor, and administrator until an administrator hides it.
-- Optional subdomain: set `VITE_ATLAS_SCRIBE_HOSTNAME` (e.g.
-  `scribe.example.org`), add the custom domain to the Heroku app, and create a
-  Domain Name System (DNS) CNAME. Without it, the path route is canonical.
+## Verify without real encounter data
 
-## Data and security
-
-- Table: `atlas.scribe_encounters`
-  (migration `20260808120000_atlas_scribe_encounters.sql`).
-- Row-Level Security (RLS): owner-only select/insert/update/delete via
-  `created_by = auth.uid()`. No cross-user read path exists. See
-  [rls-inventory.md](./rls-inventory.md).
-- Only transcript text and note sections are stored — never audio.
-
-## Code map
-
-- Page: `src/features/atlas2026/scribe/StandaloneScribePage.tsx`
-- Recorder: `src/features/atlas2026/scribe/useScribeRecorder.ts` (rotates
-  MediaRecorder every ~45 seconds so each segment is an independently
-  decodable file; avoids Heroku's 30-second router timeout per request).
-- Persistence: `src/features/atlas2026/scribe/data-access/scribeEncountersRepository.ts`
-- Model Context Protocol (MCP) clients:
-  `src/services/atlas2026/transcribeAudioService.ts`,
-  `src/services/atlas2026/generateSoapNoteService.ts` (both fall back
-  gracefully when the backend is absent).
-- Routing/host detection: `src/RootApp.jsx`.
-- Menu handoff: `handleMenuSelect` in
-  `src/features/atlas2026/singlepane/shell/SinglePaneWorkspace.tsx`.
-
-## Tabled follow-up work (not critical for launch, decided 2026-09-07)
-
-Enabling the full record → transcribe → SOAP pipeline requires, in order:
-
-1. RunPod Graphics Processing Unit (GPU) pod running Ollama
-   (`qwen2.5:3b-instruct`) and a Whisper server (speaches) — see the sibling
-   repo's `atlas-mcp-server/Runpod_VM.md`.
-2. Deploy the sibling `atlas-mcp-server` with its `/transcribe` and
-   `/generate-soap-note` endpoints (implemented in `src/server.mjs`, currently
-   uncommitted there) and set `OLLAMA_BASE_URL`, `WHISPER_BASE_URL`,
-   `WHISPER_MODEL` on that Heroku app.
-3. Set `VITE_ATLAS_MCP_BASE_URL` and `VITE_ATLAS_MCP_BEARER` on
-   `atlas-simplified` and redeploy so Vite embeds them.
-
-No frontend code changes are needed — the services light up when the
-environment variables exist. Contracts are documented in
-[mcp-consumer.md](./mcp-consumer.md).
-
-## Verification checklist
-
-1. Open `/scribe`, sign in, and confirm the page renders with the record
-   panel and empty history.
-2. Record a few seconds, stop, and confirm the fallback note appears and can
-   be edited and saved as draft/final.
-3. Reload and confirm the encounter appears in history; confirm a second
-   account cannot see it.
-4. From the workspace, confirm the "scribe" menu entry navigates to the
-   subapp for any permission level that still has it shown. Hide it from
-   Admin controls → Permission exceptions and confirm that role's menu drops
-   the item after the next workspace load (the signed-in administrator's own
-   menu updates immediately).
-
-## Troubleshooting
-
-- `404` on `rest/v1/scribe_encounters`: migration not applied to the target
-  Supabase project.
-- All transcription chunks fail: expected in manual mode; otherwise check
-  `VITE_ATLAS_MCP_BASE_URL`, bearer parity, and MCP `/health`.
-- History empty after saving: confirm the user has an authenticated session;
-  anonymous sessions are denied by RLS by design.
-- Supabase hostname returns NXDOMAIN and queries time out: the project is
-  paused (observed 2026-09-06 after ~3 weeks idle); restore it in the
-  Supabase dashboard.
+- With processing off, open a manual note, confirm the microphone stays off, save synthetic text, reload and reopen it. A second account should not see the first account's encounter.
+- With no web opt-in there should be **zero processor requests**. With web opt-in but a missing relay, missing credential or denied permission, only content-free availability checks may leave the browser. Confirm there are no audio or transcript uploads even after typing a manual draft. An explicit **Save** writes to the Atlas database; that is separate from processing. The offline browser check is `python3 scripts/test-manual-scribe.py`.
+- With a permitted test account and transcription enabled, record a short synthetic phrase, stop, and compare the result with what was said. If notes are also enabled, verify generated output separately. A visible record button or successful capability probe alone does not test the audio/model service.
+- A `404` for `scribe_encounters` points to the target schema or its exposure, not the microphone. Check the [encounter migration](../../supabase/migrations/20260808120000_atlas_scribe_encounters.sql), the browser's project and the session. If the table query fails, do not interpret empty history as proof of owner isolation.

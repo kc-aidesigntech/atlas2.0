@@ -16,12 +16,10 @@ import {
   insertFacetCorrelationRows
 } from '@/features/atlas2026/singlepane/domain/ipsccAggregates'
 import { buildIntervalDueItems } from '@/features/atlas2026/singlepane/domain/loadsRoutes'
-import { isSupervisorTier } from '@/features/atlas2026/singlepane/domain/roles'
 
 interface UseNavigatorCompetencyDerivedInput {
   currentNavigatorName: string
-  currentSupervisorName: string
-  viewerRole: string
+  canGiveSupervision: boolean
   mergedNavigatorProgramState: NavigatorProgramState
   navigatorCompetencyAssessments: NavigatorCompetencyAssessmentRecord[]
 }
@@ -33,8 +31,7 @@ interface UseNavigatorCompetencyDerivedInput {
  */
 export function useNavigatorCompetencyDerived({
   currentNavigatorName,
-  currentSupervisorName,
-  viewerRole,
+  canGiveSupervision,
   mergedNavigatorProgramState,
   navigatorCompetencyAssessments
 }: UseNavigatorCompetencyDerivedInput) {
@@ -53,20 +50,19 @@ export function useNavigatorCompetencyDerived({
   const navigatorIpsccEncounterSubmissions = useMemo(
     () =>
       mergedNavigatorProgramState.ipsccEncounterSubmissions
-        .filter((record) => record.navigatorName === currentNavigatorName)
+        .filter((record) => !!record.navigatorPersonId && record.navigatorPersonId === mergedNavigatorProgramState.recordPersonId)
         .slice()
         .sort((left, right) => new Date(right.submittedAtIso).getTime() - new Date(left.submittedAtIso).getTime()),
-    [currentNavigatorName, mergedNavigatorProgramState.ipsccEncounterSubmissions]
+    [mergedNavigatorProgramState.recordPersonId, mergedNavigatorProgramState.ipsccEncounterSubmissions]
   )
   const navigatorIpsSelfAssessments = useMemo(
     () =>
       mergedNavigatorProgramState.ipsSelfAssessments
-        .filter((record) => record.navigatorName === currentNavigatorName)
         .slice()
         .sort((left, right) => new Date(right.submittedAtIso).getTime() - new Date(left.submittedAtIso).getTime()),
-    [currentNavigatorName, mergedNavigatorProgramState.ipsSelfAssessments]
+    [mergedNavigatorProgramState.ipsSelfAssessments]
   )
-  const allSupervisorIpsAssessments = useMemo(
+  const pairedAssessments = useMemo(
     () =>
       mergedNavigatorProgramState.supervisorIpsAssessments
         .slice()
@@ -74,21 +70,23 @@ export function useNavigatorCompetencyDerived({
     [mergedNavigatorProgramState.supervisorIpsAssessments]
   )
   const navigatorSupervisorIpsAssessments = useMemo(
-    () => allSupervisorIpsAssessments.filter((record) => record.navigatorName === currentNavigatorName),
-    [allSupervisorIpsAssessments, currentNavigatorName]
+    () => pairedAssessments.filter((record) => !!record.navigatorPersonId && record.navigatorPersonId === mergedNavigatorProgramState.recordPersonId),
+    [pairedAssessments, mergedNavigatorProgramState.recordPersonId]
+  )
+  const allSupervisorIpsAssessments = useMemo(
+    () => pairedAssessments.filter((record) => !!record.supervisorPersonId && record.supervisorPersonId === mergedNavigatorProgramState.recordPersonId),
+    [pairedAssessments, mergedNavigatorProgramState.recordPersonId]
   )
   const navigatorCreateSessions = useMemo(() => {
-    const viewerIsSupervisor = isSupervisorTier(viewerRole)
-    const selfName = (viewerIsSupervisor ? currentSupervisorName : currentNavigatorName).trim().toLowerCase()
     return mergedNavigatorProgramState.createSessions
       .filter((record) => {
         // Each person sees the sessions they are a party to, open and closed.
-        if (viewerIsSupervisor) return record.supervisorName.trim().toLowerCase() === selfName
-        return record.navigatorName.trim().toLowerCase() === selfName
+        const participant = canGiveSupervision ? record.supervisorPersonId : record.navigatorPersonId
+        return !!participant && participant === mergedNavigatorProgramState.recordPersonId
       })
       .slice()
       .sort((left, right) => new Date(right.sessionAtIso).getTime() - new Date(left.sessionAtIso).getTime())
-  }, [currentNavigatorName, currentSupervisorName, mergedNavigatorProgramState.createSessions, viewerRole])
+  }, [mergedNavigatorProgramState.recordPersonId, mergedNavigatorProgramState.createSessions, canGiveSupervision])
   const navigatorIpsccCompetencyAggregatesRaw = useMemo(
     () => buildIpsccCompetencyAggregates(navigatorIpsccEncounterSubmissions),
     [navigatorIpsccEncounterSubmissions]

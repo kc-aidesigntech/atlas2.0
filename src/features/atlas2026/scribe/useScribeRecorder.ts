@@ -8,11 +8,11 @@
  * transcript builds while the conversation continues and no single upload is
  * large enough to hit the Heroku 30-second router timeout.
  *
- * Privacy: audio segments live only in memory and are discarded after
- * transcription; nothing is persisted locally or server-side.
+ * The recorder holds audio in memory and passes complete segments to the relay.
  */
 import React from 'react'
 import { transcribeAudioChunk } from '@/services/atlas2026/transcribeAudioService'
+import { processorAvailable } from '@/services/atlas2026/processorRelay'
 
 const SEGMENT_DURATION_MS = 45_000
 
@@ -30,7 +30,7 @@ export interface ScribeRecorder {
   /** Segments currently awaiting a transcription response. */
   pendingCount: number
   recorderError: string | null
-  start: () => Promise<void>
+  start: () => Promise<boolean>
   /** Resolves with the full assembled transcript once all segments settle. */
   stop: () => Promise<string>
 }
@@ -42,7 +42,7 @@ function pickSupportedMimeType(): string {
   return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate)) || ''
 }
 
-export function useScribeRecorder(): ScribeRecorder {
+export function useScribeRecorder(userId: string): ScribeRecorder {
   const [isRecording, setIsRecording] = React.useState(false)
   const [elapsedSeconds, setElapsedSeconds] = React.useState(0)
   const [segments, setSegments] = React.useState<TranscriptSegment[]>([])
@@ -53,6 +53,8 @@ export function useScribeRecorder(): ScribeRecorder {
   const rotationTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const tickTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
   const isRecordingRef = React.useRef(false)
+  const startingRef = React.useRef(false)
+  const mountedRef = React.useRef(true)
   const nextSegmentIdRef = React.useRef(0)
   // Settled transcript text by segment id; source of truth for stop()'s return
   // value because React state updates are async relative to stop().
@@ -64,15 +66,14 @@ export function useScribeRecorder(): ScribeRecorder {
 
   const transcribeSegment = React.useCallback((segmentId: number, blob: Blob) => {
     setSegments((current) => [...current, { id: segmentId, text: null, failed: false }])
-    const task = transcribeAudioChunk(blob)
+    const task = transcribeAudioChunk(blob, undefined, userId)
       .then((result) => {
         segmentTextsRef.current.set(segmentId, result.text)
         setSegments((current) =>
           current.map((segment) => (segment.id === segmentId ? { ...segment, text: result.text } : segment))
         )
       })
-      .catch((error) => {
-        console.warn(`Scribe segment ${segmentId} transcription failed.`, error)
+      .catch(() => {
         setSegments((current) =>
           current.map((segment) => (segment.id === segmentId ? { ...segment, text: '', failed: true } : segment))
         )
@@ -81,7 +82,7 @@ export function useScribeRecorder(): ScribeRecorder {
         pendingTranscriptionsRef.current.delete(task)
       }) as Promise<void>
     pendingTranscriptionsRef.current.add(task)
-  }, [])
+  }, [userId])
 
   const beginSegment = React.useCallback(
     (stream: MediaStream) => {
@@ -99,7 +100,7 @@ export function useScribeRecorder(): ScribeRecorder {
       recorder.onstop = () => {
         const blob = new Blob(localChunks, { type: recorder.mimeType || mimeType || 'audio/webm' })
         // Skip empty segments (e.g. immediate stop) so we don't send junk audio.
-        if (blob.size > 0) transcribeSegment(segmentId, blob)
+        if (blob.size > 0 && mountedRef.current) transcribeSegment(segmentId, blob)
         resolveStopped()
       }
       recorder.start()
@@ -116,25 +117,39 @@ export function useScribeRecorder(): ScribeRecorder {
   }, [beginSegment])
 
   const start = React.useCallback(async () => {
-    if (isRecordingRef.current) return
+    if (isRecordingRef.current || startingRef.current) return false
+    startingRef.current = true
     setRecorderError(null)
     setSegments([])
     setElapsedSeconds(0)
     segmentTextsRef.current.clear()
     nextSegmentIdRef.current = 0
     try {
+      if (!await processorAvailable('transcribe', userId) || !mountedRef.current) {
+        if (mountedRef.current) setRecorderError('Recording is unavailable. You can write a manual note.')
+        return false
+      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return false
+      }
       streamRef.current = stream
+      beginSegment(stream)
       isRecordingRef.current = true
       setIsRecording(true)
-      beginSegment(stream)
       rotationTimerRef.current = setTimeout(rotateSegment, SEGMENT_DURATION_MS)
       tickTimerRef.current = setInterval(() => setElapsedSeconds((current) => current + 1), 1000)
-    } catch (error) {
-      console.warn('Scribe microphone access failed.', error)
+      return true
+    } catch {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
       setRecorderError('Microphone access was denied or unavailable. Check browser permissions and try again.')
+      return false
+    } finally {
+      startingRef.current = false
     }
-  }, [beginSegment, rotateSegment])
+  }, [beginSegment, rotateSegment, userId])
 
   const stop = React.useCallback(async () => {
     if (!isRecordingRef.current) return ''
@@ -166,7 +181,10 @@ export function useScribeRecorder(): ScribeRecorder {
 
   // Release the microphone and timers if the component unmounts mid-recording.
   React.useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      isRecordingRef.current = false
       if (rotationTimerRef.current) clearTimeout(rotationTimerRef.current)
       if (tickTimerRef.current) clearInterval(tickTimerRef.current)
       if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()

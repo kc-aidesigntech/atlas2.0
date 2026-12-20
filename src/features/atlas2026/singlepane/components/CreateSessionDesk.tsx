@@ -6,7 +6,7 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { CreateSessionRecord, SupervisionParty } from '@/features/atlas2026/shared/contracts'
-import { loadSupervisionEdges } from '@/features/atlas2026/singlepane/data-access/navigatorProfileRepository'
+import { loadSupervisionEdges, type SupervisionEdge } from '@/features/atlas2026/singlepane/data-access/navigatorProfileRepository'
 import { createRecordId, formatDateLabel, formatSupervisionMode } from './navigatorProfile/model'
 
 interface CreateCounterpart {
@@ -21,11 +21,13 @@ interface CreateSessionDeskProps {
   counterparts: CreateCounterpart[]
   sessions: CreateSessionRecord[]
   onSave: (record: CreateSessionRecord) => Promise<unknown> | unknown
-  /** The person a pad row named. The counterpart select starts on this name. */
-  focusCounterpartName?: string
+  /** The counterpart select starts on the pad row's person id. */
+  focusCounterpartId?: string
 }
 
 function blankSession(input: {
+  navigatorPersonId: string
+  supervisorPersonId: string
   navigatorName: string
   supervisorName: string
   openedByRole: SupervisionParty
@@ -34,6 +36,8 @@ function blankSession(input: {
   const now = new Date().toISOString()
   return {
     id: createRecordId(),
+    navigatorPersonId: input.navigatorPersonId,
+    supervisorPersonId: input.supervisorPersonId,
     navigatorName: input.navigatorName,
     supervisorName: input.supervisorName,
     sessionAtIso: now,
@@ -61,68 +65,42 @@ function blankSession(input: {
   }
 }
 
-export default function CreateSessionDesk({ role, selfName, counterparts, sessions, onSave, focusCounterpartName }: CreateSessionDeskProps) {
-  const [edgeCounterparts, setEdgeCounterparts] = React.useState<CreateCounterpart[]>([])
-  const focused = focusCounterpartName
-    ? counterparts.find((person) => person.name.trim().toLowerCase() === focusCounterpartName.trim().toLowerCase())
-    : undefined
-  const [counterpartId, setCounterpartId] = React.useState(focused?.id || counterparts[0]?.id || '')
+export default function CreateSessionDesk({ role, selfName, counterparts, sessions, onSave, focusCounterpartId }: CreateSessionDeskProps) {
+  const [edges, setEdges] = React.useState<SupervisionEdge[]>([])
+  const [counterpartId, setCounterpartId] = React.useState('')
   const [selectedSessionId, setSelectedSessionId] = React.useState<string | null>(null)
   const [draft, setDraft] = React.useState<CreateSessionRecord | null>(null)
   const [message, setMessage] = React.useState<string | null>(null)
   const [isSaving, setIsSaving] = React.useState(false)
   const people = React.useMemo(() => {
-    const merged = new Map<string, CreateCounterpart>()
-    ;[...counterparts, ...edgeCounterparts].forEach((person) => {
-      const name = person.name.trim()
-      if (!name || name.toLowerCase() === selfName.trim().toLowerCase()) return
-      merged.set(name.toLowerCase(), { id: person.id || name, name })
-    })
-    sessions.forEach((session) => {
-      const name = (role === 'navigator' ? session.supervisorName : session.navigatorName).trim()
-      if (!name || name.toLowerCase() === selfName.trim().toLowerCase()) return
-      if (!merged.has(name.toLowerCase())) merged.set(name.toLowerCase(), { id: name, name })
-    })
-    return Array.from(merged.values())
-  }, [counterparts, edgeCounterparts, role, selfName, sessions])
+    return edges.filter((edge) => edge.callerPersonId === (role === 'navigator' ? edge.navigatorPersonId : edge.supervisorPersonId))
+      .map((edge) => ({ id: role === 'navigator' ? edge.supervisorPersonId : edge.navigatorPersonId,
+        name: role === 'navigator' ? edge.supervisorName : edge.navigatorName, edge }))
+  }, [edges, role])
   const counterpart = people.find((item) => item.id === counterpartId) || null
   const pairSessions = sessions.filter((session) => {
     if (!counterpart) return false
-    const other = role === 'navigator' ? session.supervisorName : session.navigatorName
-    return other.trim().toLowerCase() === counterpart.name.trim().toLowerCase()
+    return session.navigatorPersonId === counterpart.edge.navigatorPersonId && session.supervisorPersonId === counterpart.edge.supervisorPersonId
   })
   const openSessions = pairSessions.filter((session) => session.status === 'open')
 
   React.useEffect(() => {
     let cancelled = false
     // Assignment edges are the source of who this person may open a session with.
-    void loadSupervisionEdges().then((edges) => {
-      if (cancelled) return
-      const self = selfName.trim().toLowerCase()
-      const next = role === 'navigator'
-        ? edges
-            .filter((edge) => edge.navigatorName.trim().toLowerCase() === self && edge.supervisorName)
-            .map((edge) => ({ id: edge.supervisorPersonId || edge.supervisorName, name: edge.supervisorName }))
-        : edges
-            .filter((edge) => edge.supervisorName.trim().toLowerCase() === self && edge.navigatorName)
-            .map((edge) => ({ id: edge.navigatorPersonId || edge.navigatorName, name: edge.navigatorName }))
-      setEdgeCounterparts(next)
-    })
+    void loadSupervisionEdges().then((rows) => { if (!cancelled) setEdges(rows) })
+      .catch(() => { if (!cancelled) { setEdges([]); setMessage('Unable to load current supervision assignments.') } })
     return () => {
       cancelled = true
     }
   }, [role, selfName])
 
   React.useEffect(() => {
-    if (focusCounterpartName) {
-      const match = people.find((person) => person.name.trim().toLowerCase() === focusCounterpartName.trim().toLowerCase())
-      if (match) {
-        setCounterpartId(match.id)
-        return
-      }
+    if (!counterpartId && people[0]) {
+      if (people.some((person) => person.id === focusCounterpartId)) { setCounterpartId(focusCounterpartId!); return }
+      const suggested = counterparts.find((item) => people.some((person) => person.id === item.id))
+      setCounterpartId(suggested?.id || people[0].id)
     }
-    if (!counterpartId && people[0]) setCounterpartId(people[0].id)
-  }, [counterpartId, focusCounterpartName, people])
+  }, [counterpartId, counterparts, focusCounterpartId, people])
 
   React.useEffect(() => {
     const selected = sessions.find((session) => session.id === selectedSessionId) || null
@@ -152,11 +130,9 @@ export default function CreateSessionDesk({ role, selfName, counterparts, sessio
       setMessage(role === 'navigator' ? 'Select a supervisor first.' : 'Select a navigator first.')
       return
     }
-    const navigatorName = role === 'navigator' ? selfName : counterpart.name
-    const supervisorName = role === 'supervisor' ? selfName : counterpart.name
     const opened = blankSession({
-      navigatorName,
-      supervisorName,
+      navigatorPersonId: counterpart.edge.navigatorPersonId, supervisorPersonId: counterpart.edge.supervisorPersonId,
+      navigatorName: counterpart.edge.navigatorName, supervisorName: counterpart.edge.supervisorName,
       openedByRole: role,
       openedByName: selfName
     })
@@ -186,7 +162,9 @@ export default function CreateSessionDesk({ role, selfName, counterparts, sessio
           >
             {!people.length ? <option value="" className="bg-black text-white">No one is assigned yet</option> : null}
             {people.map((person) => (
-              <option key={person.id} value={person.id} className="bg-black text-white">{person.name}</option>
+              <option key={person.id} value={person.id} className="bg-black text-white">
+                {person.name}{people.some((other) => other.id !== person.id && other.name === person.name) ? ` · ${person.id.slice(-6)}` : ''}
+              </option>
             ))}
           </select>
         </label>

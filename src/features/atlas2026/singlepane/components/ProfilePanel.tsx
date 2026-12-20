@@ -3,15 +3,13 @@
  * that drive drill-in selection for resolution workflows.
  */
 import React from 'react'
-import AtlasImageUploadTile from '../../components/AtlasImageUploadTile'
+import PrivateProfileImageTile from './PrivateProfileImageTile'
 import { AtlasTextButton } from '../../components/AtlasPrimitives'
 import { createFallbackAvatarDataUrl } from '../../components/avatarFallback'
 import { getZCodeParentColor } from '@atlas/shared'
 import ZCodeBadge from '../../components/ZCodeBadge'
 import type { EnrolleeProfile } from '../types'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-
-const elenaRodriguezPortraitUrl = new URL('../../../../../assets/portraits/elena-rodriguez.jpeg', import.meta.url).href
 
 interface ProfilePanelProps {
   enrollee: EnrolleeProfile
@@ -89,10 +87,6 @@ export default function ProfilePanel({
   referralLabel = 'refer'
 }: ProfilePanelProps) {
   const fallbackAvatarSrc = React.useMemo(() => createFallbackAvatarDataUrl(enrollee.fullName), [enrollee.fullName])
-  // Preserve legacy demo portrait behavior while still supporting
-  // the standard uploader + fallback path for all other enrollees.
-  const isElenaRodriguez = enrollee.fullName.trim().toLowerCase() === 'elena rodriguez'
-  const avatarSrc = enrollee.avatarUrl || (isElenaRodriguez ? elenaRodriguezPortraitUrl : fallbackAvatarSrc)
   // Prefer structured active details when present; fallback tags keep older
   // profile payloads usable without changing rendering behavior.
   const activeZCodeTags = React.useMemo(
@@ -108,25 +102,15 @@ export default function ProfilePanel({
   return (
     <div className="flex flex-wrap items-start gap-3 pt-0.5 sm:flex-nowrap">
       <div>
-        <AtlasImageUploadTile
-          imageSrc={avatarSrc}
+        <PrivateProfileImageTile
+          subject={enrollee.id}
+          fallbackSrc={fallbackAvatarSrc}
           alt={`${enrollee.fullName} profile`}
           onSelectFile={onReplaceAvatar}
           disabled={!onReplaceAvatar}
           buttonTitle={onReplaceAvatar ? 'Replace profile image' : 'Profile image upload unavailable'}
           statusText={isUploadingAvatar ? 'uploading image...' : null}
           errorText={avatarUploadError}
-          onImageError={(event) => {
-            // This handler guarantees we always land on a resolvable source so
-            // broken avatar Uniform Resource Locators (URLs) never leave an empty image frame in the panel.
-            if (isElenaRodriguez && event.currentTarget.src !== elenaRodriguezPortraitUrl) {
-              event.currentTarget.src = elenaRodriguezPortraitUrl
-              return
-            }
-            if (event.currentTarget.src !== fallbackAvatarSrc) {
-              event.currentTarget.src = fallbackAvatarSrc
-            }
-          }}
         />
         {onOpenBurdenSurvey || onOpenReferralPortal ? (
           <div className="mt-3 flex flex-wrap justify-center gap-2">

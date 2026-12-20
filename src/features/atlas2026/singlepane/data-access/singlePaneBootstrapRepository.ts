@@ -13,7 +13,9 @@ import {
   fetchSinglePaneEnrolleeDomainLoadBreakdown,
   fetchSinglePaneEnrolleeDomainLoads,
   fetchSinglePaneEnrolleeProfiles,
-  fetchSinglePaneTimelineConfig
+  fetchSinglePaneTimelineConfig,
+  type SinglePaneDomainLoadBreakdownRowRecord,
+  type SinglePaneEnrolleeProfileRecord
 } from '@atlas/shared'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 import { isPrayPhoneWarmLineConfigured } from '@/features/atlas2026/singlepane/data-access/prayphoneSubapp'
@@ -226,14 +228,8 @@ export type SinglePaneBootstrapLoadOptions = {
   criticalOnly?: boolean
 }
 
-type RosterProfile = Awaited<ReturnType<typeof fetchSinglePaneEnrolleeProfiles>>[number]
-
-/**
- * Rebuild one enrollee's shell records from a roster profile. Used when that
- * enrollment's revision changed and the rest of the remembered workspace can stay.
- */
-export function projectRememberedEnrollee(profile: RosterProfile, timelineTemplate: TimelineConfig) {
-  const enrollee: EnrolleeProfile = {
+function toEnrolleeProfile(profile: SinglePaneEnrolleeProfileRecord): EnrolleeProfile {
+  return {
     id: profile.enrolleeId,
     enrollmentId: profile.enrollmentId,
     fullName: profile.fullName,
@@ -248,7 +244,13 @@ export function projectRememberedEnrollee(profile: RosterProfile, timelineTempla
     completedParentCodes: profile.completedParentCodes,
     currentPhase: profile.currentPhase
   }
-  const rows = profile.activeZCodeDetails.flatMap((detail) => {
+}
+
+function buildEnrolleeBreakdown(
+  profile: SinglePaneEnrolleeProfileRecord,
+  fallbackRows: SinglePaneDomainLoadBreakdownRowRecord[] = []
+): DomainLoadBreakdown {
+  const canonicalRows = profile.activeZCodeDetails.flatMap((detail) => {
     const normalizedZCode = detail.zCode.trim().toUpperCase()
     if (!normalizedZCode) return []
     const parentCode = detail.parentCode.trim().toUpperCase()
@@ -270,6 +272,12 @@ export function projectRememberedEnrollee(profile: RosterProfile, timelineTempla
       }
     ]
   })
+  const rows = canonicalRows.length ? canonicalRows : fallbackRows.map((row) => ({
+    id: `${profile.enrolleeId}:${row.zCodeGroup}`,
+    zCodeGroup: row.zCodeGroup,
+    mappedDomain: row.mappedDomain,
+    rawCount: row.rawCount
+  }))
   const totals = rows.reduce(
     (accumulator, row) => {
       if (row.mappedDomain === 'habitat') accumulator.habitatTotal += row.rawCount
@@ -279,7 +287,7 @@ export function projectRememberedEnrollee(profile: RosterProfile, timelineTempla
     },
     { habitatTotal: 0, workTotal: 0, socialNetworksTotal: 0 }
   )
-  const breakdown: DomainLoadBreakdown = {
+  return {
     subjectId: profile.enrolleeId,
     subjectLabel: profile.fullName,
     sourceKind: 'enrolleeRecords',
@@ -287,18 +295,25 @@ export function projectRememberedEnrollee(profile: RosterProfile, timelineTempla
     ...totals,
     rows
   }
-  const load: DomainLoad = {
-    enrolleeId: profile.enrolleeId,
-    habitat: totals.habitatTotal,
-    work: totals.workTotal,
-    socialNetworks: totals.socialNetworksTotal
-  }
-  const timeline: TimelineConfig = {
+}
+
+function enrolleeTimeline(profile: SinglePaneEnrolleeProfileRecord, timelineTemplate: TimelineConfig): TimelineConfig {
+  return {
     ...timelineTemplate,
     planStartIso: profile.enrollmentStartIso || timelineTemplate.planStartIso,
     durationMonths: profile.targetDurationMonths || timelineTemplate.durationMonths
   }
-  return { enrollee, load, breakdown, timeline }
+}
+
+export function projectRememberedEnrollee(profile: SinglePaneEnrolleeProfileRecord, timelineTemplate: TimelineConfig) {
+  const breakdown = buildEnrolleeBreakdown(profile)
+  const load: DomainLoad = {
+    enrolleeId: profile.enrolleeId,
+    habitat: breakdown.habitatTotal,
+    work: breakdown.workTotal,
+    socialNetworks: breakdown.socialNetworksTotal
+  }
+  return { enrollee: toEnrolleeProfile(profile), load, breakdown, timeline: enrolleeTimeline(profile, timelineTemplate) }
 }
 
 export async function loadSinglePaneBootstrap(
@@ -393,21 +408,7 @@ export async function loadSinglePaneBootstrap(
     return accumulator
   }, new Map())
 
-  const bootstrapEnrollees = uniqueVisibleProfiles.map((profile) => ({
-    id: profile.enrolleeId,
-    enrollmentId: profile.enrollmentId,
-    fullName: profile.fullName,
-    dob: profile.dob,
-    caseId: profile.caseId,
-    email: profile.email,
-    phones: profile.phones,
-    avatarUrl: profile.avatarUrl || undefined,
-    assignedNavigator: profile.assignedNavigator,
-    zCodeTags: profile.zCodeTags,
-    activeZCodeDetails: profile.activeZCodeDetails,
-    completedParentCodes: profile.completedParentCodes,
-    currentPhase: profile.currentPhase
-  }))
+  const bootstrapEnrollees = uniqueVisibleProfiles.map(toEnrolleeProfile)
 
   // Legacy row keys (navigator, supervisor, administrator) map onto their tier; unknown keys drop.
   const normalizedRoleConfigs = roleNavigation.flatMap((item) => {
@@ -434,62 +435,10 @@ export async function loadSinglePaneBootstrap(
     return { ...item, topMenus, actionMenus: adminSuperset.actionMenus }
   })
 
-  const loadBreakdownsByEnrolleeId = Object.fromEntries(
-    uniqueVisibleProfiles.map((profile) => {
-      const canonicalRows = profile.activeZCodeDetails
-        .map((detail) => {
-          const normalizedZCode = detail.zCode.trim().toUpperCase()
-          if (!normalizedZCode) return null
-          const parentCode = detail.parentCode.trim().toUpperCase()
-          return {
-            id: detail.enrolleeZCodeId,
-            zCodeGroup: normalizedZCode,
-            parentCode,
-            mappedDomain: mapZCodeToDomainBucket(parentCode, normalizedZCode),
-            rawCount: 1,
-            responseCount: 1,
-            // Preserve the canonical row pointer so drilldown edits the source record.
-            drilldownTarget: {
-              kind: 'enrolleeZCode' as const,
-              enrolleeId: profile.enrolleeId,
-              enrollmentId: profile.enrollmentId,
-              enrolleeZCodeId: detail.enrolleeZCodeId,
-              normalizedZCode
-            }
-          }
-        })
-        .filter((row): row is DomainLoadBreakdown['rows'][number] => Boolean(row))
-      const rows =
-        canonicalRows.length > 0
-          ? canonicalRows
-          : (fallbackBreakdownRowsByEnrollmentId.get(profile.enrollmentId) || []).map((row) => ({
-              id: `${profile.enrolleeId}:${row.zCodeGroup}`,
-              zCodeGroup: row.zCodeGroup,
-              mappedDomain: row.mappedDomain,
-              rawCount: row.rawCount
-            }))
-      const totals = rows.reduce(
-        (accumulator, row) => {
-          if (row.mappedDomain === 'habitat') accumulator.habitatTotal += row.rawCount
-          if (row.mappedDomain === 'work') accumulator.workTotal += row.rawCount
-          if (row.mappedDomain === 'socialNetworks') accumulator.socialNetworksTotal += row.rawCount
-          return accumulator
-        },
-        { habitatTotal: 0, workTotal: 0, socialNetworksTotal: 0 }
-      )
-      return [
-        profile.enrolleeId,
-        {
-          subjectId: profile.enrolleeId,
-          subjectLabel: profile.fullName,
-          sourceKind: 'enrolleeRecords' as const,
-          sourceLabel: 'Supabase enrollee z-codes',
-          ...totals,
-          rows
-        } satisfies DomainLoadBreakdown
-      ]
-    })
-  )
+  const loadBreakdownsByEnrolleeId = Object.fromEntries(uniqueVisibleProfiles.map((profile) => [
+    profile.enrolleeId,
+    buildEnrolleeBreakdown(profile, fallbackBreakdownRowsByEnrollmentId.get(profile.enrollmentId))
+  ]))
   const loads = uniqueVisibleProfiles.map((profile) => {
     const breakdown = loadBreakdownsByEnrolleeId[profile.enrolleeId]
     const fallbackRow = fallbackLoadByEnrollmentId.get(profile.enrollmentId)
@@ -516,11 +465,7 @@ export async function loadSinglePaneBootstrap(
     timelineConfigsByEnrolleeId: Object.fromEntries(
       uniqueVisibleProfiles.map((profile) => [
         profile.enrolleeId,
-        {
-          ...baseTimelineConfig,
-          planStartIso: profile.enrollmentStartIso || baseTimelineConfig.planStartIso,
-          durationMonths: profile.targetDurationMonths || baseTimelineConfig.durationMonths
-        }
+        enrolleeTimeline(profile, baseTimelineConfig)
       ])
     ),
     logs

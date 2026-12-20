@@ -1,24 +1,17 @@
 # Demo Partner Station: Five Phenotype Enrollees
 
-This document is the explicit plan-of-record for the demo partner station used in the "what comes back to them" demo beat. Every record described here is modeled verbatim by the seed migration `supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql`, so each status shown in the partner "My Station" view can be traced field-by-field back to this file.
-
-The demo shows an authentic partner profile whose station receives return signal from five phenotypical participants, each placed at a deliberately different stage of the journey:
+The [Harborview seed](../supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql) gives a partner station five fictional enrollees at different journey stages. Use this guide to match the partner's **My Station** display to the seeded records in a non-production walkthrough.
 
 | Case | Phenotype | Journey status modeled |
 | --- | --- | --- |
-| PHX-001 | SV — Stress-Vulnerable (DV Survivor) | Renewal reached (full arc, all Z-codes resolved) |
-| PHX-002 | SP — Subthreshold Psychosis (Pre-Conversion) | Readiness, late (majority of burden resolved or partially resolved) |
-| PHX-003 | SA — Spiritually Active (Spiritual Emergency → Emergence) | Regulation, stabilizing (one gate passed) |
-| PHX-004 | YP-FEP — Young Person, First-Episode Psychosis (Post-Conversion) | Readiness, early (gates passed, route just begun) |
-| PHX-005 | RR — Restorative Risk (DV Offender / Gang-Involved) | Regulation, entry (no gate passed yet) |
-
-All five participants are fictional. All records carry the `atlas_demo` tag in `atlas.demo_record_tags` for scoping and clean teardown.
+| PHX-001 | Stress-Vulnerable (SV), Domestic Violence (DV) survivor | Renewal reached (all Z-codes resolved) |
+| PHX-002 | Subthreshold Psychosis (SP) | Late readiness (most burden resolved or partially resolved) |
+| PHX-003 | Spiritually Active (SA) | Regulation, stabilizing (one gate passed) |
+| PHX-004 | Young Person, First-Episode Psychosis (YP-FEP) | Early readiness (gates passed, route just begun) |
+| PHX-005 | Restorative Risk (RR) | Regulation, entry (neither gate passed) |
 
 ## Acronym Glossary
 
-Expanded once here so the verbatim narratives below can use the short forms.
-
-- Domestic Violence (DV)
 - Stressful Life Event (SLE)
 - Stress Vulnerability Scale (SVS)
 - Mental Health Self-Care Agency (MH-SCA) scale
@@ -45,8 +38,8 @@ Expanded once here so the verbatim narratives below can use the short forms.
 
 ### Login wiring
 
-- The partner login is provisioned by `verification/demo_partner_setup.sql` (auth writes live in verification scripts, never migrations, following the `verification/pilot_setup.sql` pattern). Auth user id equals the contact person id; the identity-bridge trigger merges into the pre-seeded `atlas.people` row. Password matches the pilot convention: `AtlasPilot2026!`.
-- `auth.users.raw_user_meta_data.organization_name` is set to `Harborview Family Advocacy Center` so the account-settings fallback resolves the correct organization, which is what `loadPartnerStationProfile` uses to look up `atlas.v_partner_station_directory` (verified present live).
+- The [demo partner setup](../verification/demo_partner_setup.sql) provisions the non-production sign-in separately from the station seed. The authentication user and contact person have the same identifier; the identity-bridge trigger updates the seeded `atlas.people` row.
+- `auth.users.raw_user_meta_data.organization_name` is `Harborview Family Advocacy Center`, the name used to look up the station in `atlas.v_partner_station_directory`.
 - RLS visibility: `atlas.fn_can_access_enrollment_as_staff` only admits navigators assigned to an enrollment or supervisors of those navigators. So Harper Voss carries one `atlas.supervisor_navigator_assignments` edge over Devon Marsh. This is the documented mechanism (not a workaround) by which the partner login can read the five demo enrollments through the invoker views; the side effect is that Harper appears as Devon's overseer in supervisor rollups, which is acceptable for the demo and removed by teardown.
 - Partner scoping in the app: the partner role scopes its strip to enrollments tagged `atlas_demo` in `atlas.demo_record_tags` (`record_type = 'enrollments'`), which is exactly how these five are tagged.
 
@@ -368,9 +361,9 @@ Timeline entries (ids `demo-phenotype-rr-log-1..3`):
 
 ## Station Return Signal Summary
 
-What the Harborview partner login sees on "My Station" once seeded:
+Use these expectations when the demo identity can read all five seeded enrollments. A fixture check run as the database owner does not establish what a partner can see.
 
-- **Referred dots** for all five participants (one dot per active Z-code detail), each at its phenotype's phase.
+- **Referred dots** for the visible participants at their respective phases. The [strip](../src/features/atlas2026/singlepane/domain/partnerStripJourney.ts) shows distinct unresolved codes first. If all codes are resolved, it shows the resolved set.
 - **Active dots** for SV, SP, and YP-FEP (the three with route assignments to the Harborview station).
 - **Success history**: one record — SV reached renewal (the return signal proving the loop closes).
 - **Station markers**: completed Harborview stops for SV (3), SP (2), and YP-FEP (1) via `atlas.v_enrollment_station_markers`.
@@ -379,20 +372,9 @@ What the Harborview partner login sees on "My Station" once seeded:
 
 ## Provisioning Order
 
-1. Apply migration `20260715180000_demo_partner_phenotype_seed.sql` (all `atlas` schema records; no auth writes).
-2. Run `verification/demo_partner_setup.sql` (creates the `demo.partner@atlas.test` auth login and identities; idempotent).
-3. Run `verification/demo_phenotypes_verify.sql` and confirm every assertion row reports `pass`.
-4. Manual walkthrough: sign in as `demo.partner@atlas.test` / `AtlasPilot2026!` → "My Station" → confirm the five participants render at the stage spread above; open the strip history overlay and confirm the SV renewal success record.
+1. Use a non-production project with the [migration chain](../supabase/migrations/) installed. The Harborview migration creates station and enrollment records, not sign-in accounts.
+2. Run the [demo partner setup](../verification/demo_partner_setup.sql) there to provision `demo.partner@atlas.test`.
+3. Run the [read-only fixture checks](../verification/demo_phenotypes_verify.sql). Every assertion should report `pass`.
+4. Sign in as the demo partner. If **My Station** is hidden, complete the [partner service-capacity requirements](./users/partner-guide.md); the seed's capability scores are not a completed survey submission. Open **My Station**, check the five phases above, then open strip history for the renewal case.
 
-## Applied State and Walkthrough Log
-
-Recorded 2026-07-15 against the live Supabase project:
-
-1. **Migration applied** — `demo_partner_phenotype_seed` is in the live migration history (statement-identical to `supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql`).
-2. **Auth login provisioned** — `verification/demo_partner_setup.sql` ran clean: `demo.partner@atlas.test` exists with `atlas_role = 'partner'`, is bridged to the Harper Voss person record, holds an active partner role, and supervises 1 navigator (Devon Marsh) — the Row-Level Security (RLS) read path for the five enrollments.
-3. **Verification suite green** — `verification/demo_phenotypes_verify.sql` returned **36 / 36 `pass`**, covering: the partner/station directory row resolving in `atlas.v_partner_station_directory` (so "My Station" gets real data, not the generated fallback), all five phase placements, all gate states, per-phenotype Z-code status counts, SV's 3 completed station markers, route plan/stop states, journey-log counts, the 26 runtime route-log entries, referral attribution (5 claimed intake events + 5 canonical referrals), and the 19 `atlas_demo` teardown tags.
-4. **Human walkthrough** — sign in as `demo.partner@atlas.test` / `AtlasPilot2026!` → "My Station". Expected per the data above: Selena Vargas at renewal with full resolved history, Samuel Park late-readiness, Sofia Amari stabilizing in regulation, Yusuf Peters early-readiness, Ray Rivera at regulation entry; strip history overlay shows SV's success record.
-
-## Teardown
-
-Every seeded row is tagged `atlas_demo` in `atlas.demo_record_tags` (record types: `people`, `enrollees`, `enrollments`, `partners`, `partner_stations`). Deleting the five people, the demo navigator, the Harborview partner (cascades stations, capabilities, stops via foreign keys), the `demo-phenotype-%` config-document entries, and the demo auth user removes the entire fixture. The seed migration's clean-up preamble is scoped to these fixed identifiers only.
+The `atlas_demo` tag identifies fixture people, enrollees, enrollments, partner and station records, not every dependent row. The verification script checks those tags separately from route logs, assignments and the sign-in account. For production, follow the [go-live gates](./production-go-live-hard-gates.md), not the demo setup.

@@ -17,10 +17,8 @@ import {
   createDraftKey,
   formatDateTimeLabel,
   hasMeaningfulDraftContent,
-  persistSurveyDraft,
   type DraftAnswer,
-  type DraftState,
-  type PersistedSurveyDraft
+  type DraftState
 } from './draft'
 import { getRespondentValidationMessage, type SurveyCardConfig } from './config'
 import type { SurveySectionProgressItem } from './SurveyChrome'
@@ -32,7 +30,6 @@ const SAVE_ERROR = 'Unable to save service capacity survey.'
 interface FormControllerOptions {
   initialSubmission: PartnerServiceCapacitySubmissionRecord | null
   latestSavedSubmission: PartnerServiceCapacitySubmissionRecord | null
-  persistedDraftOverride: PersistedSurveyDraft | null
   defaultHeader: PartnerServiceCapacityHeader
   sections: ZCodeSurveySection[]
   surveyConfig: SurveyCardConfig
@@ -63,7 +60,6 @@ export function useServiceCapacitySurveyForm(options: FormControllerOptions) {
   const {
     initialSubmission,
     latestSavedSubmission,
-    persistedDraftOverride,
     defaultHeader,
     sections,
     surveyConfig,
@@ -74,11 +70,11 @@ export function useServiceCapacitySurveyForm(options: FormControllerOptions) {
   } = options
   const prompts = useMemo(() => flattenSurveyPrompts(sections), [sections])
   const [draft, setDraft] = useState<DraftState>(() => ({
-    header: persistedDraftOverride?.header || initialSubmission?.header || { ...createBlankHeader(), ...defaultHeader },
-    answers: persistedDraftOverride?.answers || buildDraftAnswers(initialSubmission, prompts)
+    header: initialSubmission?.header || { ...createBlankHeader(), ...defaultHeader },
+    answers: buildDraftAnswers(initialSubmission, prompts)
   }))
   const [draftKey, setDraftKey] = useState(
-    () => persistedDraftOverride?.draftKey || initialSubmission?.draftKey || createDraftKey()
+    () => initialSubmission?.draftKey || createDraftKey()
   )
   const [validationMessage, setValidationMessage] = useState<string | null>(null)
   const [partnerIdentifierMatches, setPartnerIdentifierMatches] = useState<PartnerIdentifierRecord[]>([])
@@ -265,7 +261,6 @@ export function useServiceCapacitySurveyForm(options: FormControllerOptions) {
 
   useEffect(() => {
     const hasContent = hasMeaningfulDraftContent(draft.header, draft.answers)
-    persistSurveyDraft(hasContent ? { draftKey, isSurveyStarted: true, ...draft } : null)
     if (!hasContent || !draftKey || !hasPendingAutosaveRef.current) return
     const payload: PartnerServiceCapacitySubmissionInput = {
       draftKey,
@@ -329,7 +324,6 @@ export function useServiceCapacitySurveyForm(options: FormControllerOptions) {
         answers: completedAnswers,
         formVersion: surveyConfig.formVersion
       })
-      persistSurveyDraft(null)
       setAutosaveState('saved')
       onCompleted(isSubmissionRecord(record) ? record : null)
     } catch (error) {

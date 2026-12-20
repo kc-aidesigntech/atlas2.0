@@ -21,17 +21,13 @@ interface SponseeReads {
   /** The sponsee ids and names the reads were made for. */
   key: string
   standings: Map<string, TierStanding>
-  records: SponseeFormRecords | null
-}
-
-function sameName(left: string, right: string): boolean {
-  return left.trim().toLowerCase() === right.trim().toLowerCase()
+  records: SponseeFormRecords[] | null
 }
 
 /**
  * The people the viewer sponsors now, one entry per person with an active
  * sponsorship. For each it reads the tier row and the saved self-reflections
- * and supervisor sessions under their name, then builds the form tasks that
+ * and supervisor session completion times by person id, then builds the form tasks that
  * are due for them. The list is returned at once with no tier and
  * `recordsRead` false, and filled in when the reads answer.
  */
@@ -56,7 +52,7 @@ export function useWalletSponsees({ sponsorships, schedules, now }: UseWalletSpo
     let isMounted = true
     void Promise.all([
       loadPersonTierRecords(active.map((sponsorship) => sponsorship.personId)),
-      loadSponseeFormRecords(active.map((sponsorship) => sponsorship.displayName))
+      loadSponseeFormRecords(active.map((sponsorship) => sponsorship.personId))
     ]).then(([tierRecords, records]) => {
       if (!isMounted) return
       setReads({
@@ -85,7 +81,7 @@ export function useWalletSponsees({ sponsorships, schedules, now }: UseWalletSpo
     const current = reads && reads.key === readKey ? reads : null
     return active.map((sponsorship): WalletSponsee => {
       const standing = current?.standings.get(sponsorship.personId) ?? null
-      const records = current?.records ?? null
+      const records = current?.records?.find((row) => row.personId === sponsorship.personId) ?? null
       const name = sponsorship.displayName
       return {
         personId: sponsorship.personId,
@@ -97,12 +93,14 @@ export function useWalletSponsees({ sponsorships, schedules, now }: UseWalletSpo
           ? buildSponseeTasks({
               now,
               schedules,
-              name,
               // An alum's tier seeds nothing; an active tier seeds the key from Apprentice up.
               canReceiveSupervision:
                 standing !== null && standing.tierStatus === 'active' && tierHasDefaultPermission(standing.tierKey, 'supervision.receive'),
-              selfAssessments: records.selfAssessments.filter((record) => sameName(record.navigatorName, name)),
-              createSessions: records.createSessions.filter((record) => sameName(record.navigatorName, name))
+              selfAssessments: records.latestSelfAt ? [{ submittedAtIso: records.latestSelfAt }] : [],
+              createSessions: records.latestClosedSessionAt ? [{
+                navigatorPersonId: records.personId, status: 'closed',
+                submittedAtIso: records.latestClosedSessionAt, sessionAtIso: records.latestClosedSessionAt
+              }] : []
             })
           : []
       }

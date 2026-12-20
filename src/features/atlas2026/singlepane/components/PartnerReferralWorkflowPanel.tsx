@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react'
 import { AtlasCloseButton, AtlasInsetCard, AtlasPlusButton, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { PartnerReferralSubmissionInput, UnassignedEnrolleePickupRecord } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { createReferralAttempt } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
 import {
   AUTHORIZED_COVERAGE_PLANS,
   coverageNeedsInsuranceNumber
@@ -15,7 +16,7 @@ import atlasLogoSrc from '@/features/atlas2026/assets/branding/atlas-green-white
 interface PartnerReferralWorkflowPanelProps {
   defaultReferrerName: string
   defaultPartnerOrganizationName: string
-  recentReferrals: UnassignedEnrolleePickupRecord[]
+  recentReferrals?: UnassignedEnrolleePickupRecord[]
   onSubmit: (input: PartnerReferralSubmissionInput) => Promise<unknown> | unknown
   accentColor?: string
 }
@@ -31,6 +32,7 @@ interface ReferralSourceOption {
 }
 
 const MAX_RECENT_ROWS = 5
+const NO_HISTORY: UnassignedEnrolleePickupRecord[] = []
 const PARTICIPANT_PHONE_DIGIT_LIMIT = 10
 const DEFAULT_PHONE_COUNTRY_CODE = '+1'
 const PHONE_COUNTRY_CODE_OPTIONS = ['+1', '+44', '+52']
@@ -61,10 +63,13 @@ function buildInitialDraft(defaultReferrerName: string, defaultPartnerOrganizati
 export default function PartnerReferralWorkflowPanel({
   defaultReferrerName,
   defaultPartnerOrganizationName,
-  recentReferrals,
+  recentReferrals: history,
   onSubmit,
   accentColor = SP_COLORS.yellow
 }: PartnerReferralWorkflowPanelProps) {
+  const recentReferrals = history ?? NO_HISTORY
+  const attempt = React.useRef<ReturnType<typeof createReferralAttempt> | null>(null)
+  const submitting = React.useRef(false)
   const [draft, setDraft] = useState<PartnerReferralSubmissionInput>(() =>
     buildInitialDraft(defaultReferrerName, defaultPartnerOrganizationName)
   )
@@ -147,6 +152,7 @@ export default function PartnerReferralWorkflowPanel({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current) return
     setFeedback(null)
     setError(null)
     const normalizedName = draft.referredParticipantName.trim()
@@ -196,13 +202,16 @@ export default function PartnerReferralWorkflowPanel({
       return
     }
 
+    submitting.current = true
     setIsSubmitting(true)
     try {
+      attempt.current ??= createReferralAttempt()
       // Submit only normalized values so queue records are consistent even when
       // form fields include leading/trailing whitespace.
       await Promise.resolve(
         onSubmit({
           ...draft,
+          submissionAttempt: attempt.current,
           referredParticipantName: normalizedName,
           situationCategories: normalizedSituationCategories,
           backgroundNotes: normalizedBackgroundNotes,
@@ -215,15 +224,18 @@ export default function PartnerReferralWorkflowPanel({
           partnerContactPhone: normalizedPartnerContactPhone
         })
       )
+      attempt.current = null
       setFeedback('referral submitted to navigator queue.')
       setIsReferralSourceDropdownOpen(false)
       setParticipantPhoneCountryCode(DEFAULT_PHONE_COUNTRY_CODE)
       // Preserve the resolved partner org on reset to support rapid repeat
       // referrals for the same organization without retyping.
-      setDraft(buildInitialDraft(defaultReferrerName, normalizedPartnerOrg || defaultPartnerOrganizationName))
+      setDraft(buildInitialDraft(defaultReferrerName, history ? normalizedPartnerOrg || defaultPartnerOrganizationName : defaultPartnerOrganizationName))
+      if (!history) setCustomReferralSources([])
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'unable to submit referral right now.')
     } finally {
+      submitting.current = false
       setIsSubmitting(false)
     }
   }
@@ -261,7 +273,7 @@ export default function PartnerReferralWorkflowPanel({
         </div>
       </div>
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit} autoComplete="off">
         <Field label="Name of Person Entering*">
           <input
             value={draft.referrerName}
@@ -493,7 +505,7 @@ export default function PartnerReferralWorkflowPanel({
               these fields to keep the workflow short for known organizations. */}
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <Field label="partner organization">
-              {draft.existingPartner ? (
+              {draft.existingPartner && existingPartnerOrganizationOptions.length && history ? (
                 <select
                   value={draft.partnerOrganizationName}
                   onChange={(event) =>
@@ -670,7 +682,7 @@ export default function PartnerReferralWorkflowPanel({
         </div>
       ) : null}
 
-      <div className="atlas-surface-raised bg-white/5 px-4 py-3">
+      {history ? <div className="atlas-surface-raised bg-white/5 px-4 py-3">
         <small className="atlas-overline block text-[var(--foreground-secondary)]">recent referrals</small>
         <div className="mt-2 space-y-2">
           {recentRows.length ? (
@@ -688,7 +700,7 @@ export default function PartnerReferralWorkflowPanel({
             </small>
           )}
         </div>
-      </div>
+      </div> : null}
     </AtlasInsetCard>
   )
 }

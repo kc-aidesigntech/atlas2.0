@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { captureWorkspaceSession } from '@/auth/workspacePrivacy'
 import {
   needsEnrolleeStrip,
   needsPartnerStation,
@@ -33,7 +34,6 @@ import { describeRecordDelta, readRemembered, writeRemembered } from '@/features
 import { projectRememberedEnrollee } from '@/features/atlas2026/singlepane/data-access/singlePaneBootstrapRepository'
 import {
   freshnessMatches,
-  readRememberedUserId,
   readWorkspaceFreshness,
   unchangedExceptEnrollments,
   type WorkspaceFreshness
@@ -61,7 +61,7 @@ import {
   toNormalizedRadialDomainLoad
 } from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
 import { isSupabasePermissionError } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
-import { ATLAS_ROLE_KEYS, isNavigatorTier } from '@/features/atlas2026/singlepane/domain/roles'
+import { isNavigatorTier } from '@/features/atlas2026/singlepane/domain/roles'
 import { workspaceLoadMetrics } from '@/features/atlas2026/singlepane/workspaceLoadMetrics'
 
 /**
@@ -123,26 +123,9 @@ const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   enabledRoles: []
 }
 
-// Remembered payloads hydrate for every role key so an administrator's experience switch is warm.
-const ROLE_PREFETCH_ORDER: readonly AtlasRole[] = ATLAS_ROLE_KEYS
-const bootstrapPayloadCache = new Map<AtlasRole, SinglePaneBootstrapPayload>()
-const bootstrapPayloadInFlight = new Map<AtlasRole, Promise<SinglePaneBootstrapPayload>>()
-const freshnessByRole = new Map<AtlasRole, WorkspaceFreshness>()
-
 type RememberedWorkspace = {
   payload: SinglePaneBootstrapPayload
   freshness: WorkspaceFreshness
-}
-
-function workspaceMemoryKey(role: AtlasRole) {
-  return `workspace:${role}`
-}
-
-function rememberWorkspace(userId: string | null, role: AtlasRole, payload: SinglePaneBootstrapPayload, freshness: WorkspaceFreshness) {
-  bootstrapPayloadCache.set(role, payload)
-  freshnessByRole.set(role, freshness)
-  if (!userId) return
-  writeRemembered<RememberedWorkspace>(userId, workspaceMemoryKey(role), { payload, freshness })
 }
 
 async function patchRememberedEnrollments(
@@ -215,10 +198,12 @@ function withScribeOnRole(roleConfigs: RoleMenuConfig[], role: AtlasRole, visibl
 
 /** Keep prefetched role payloads aligned with an administrator's scribe menu toggle. */
 export function patchCachedScribeMenu(role: AtlasRole, visible: boolean) {
-  for (const [cachedRole, payload] of bootstrapPayloadCache) {
-    bootstrapPayloadCache.set(cachedRole, {
-      ...payload,
-      roleConfigs: withScribeOnRole(payload.roleConfigs, role, visible)
+  const owner = captureWorkspaceSession()
+  for (const key of owner.memory.keys()) {
+    if (!key.startsWith('workspace:')) continue
+    const saved = readRemembered<RememberedWorkspace>(owner, key)
+    if (saved) writeRemembered(owner, key, {
+      ...saved, payload: { ...saved.payload, roleConfigs: withScribeOnRole(saved.payload.roleConfigs, role, visible) }
     })
   }
 }
@@ -308,17 +293,8 @@ function mergeWeightedSurveyBreakdowns(
 
 async function loadBootstrapPayload(
   role: AtlasRole,
-  forceRefresh = false,
   scopes: WorkspaceDataScope[] = ['wallet', 'enrollee-strip', 'team-burden', 'partner-station', 'service-capacity', 'admin', 'referral']
 ): Promise<SinglePaneBootstrapPayload> {
-  if (!forceRefresh) {
-    const cached = bootstrapPayloadCache.get(role)
-    if (cached) return cached
-    const existingRequest = bootstrapPayloadInFlight.get(role)
-    if (existingRequest) return existingRequest
-  }
-
-  const request = (async () => {
     // Bootstrap aggregates role-scoped domain data, then this hook enriches it
     // with ancillary records used by secondary panels and workflows.
     // Issue the primary bootstrap payload, every companion dataset, and (for navigators)
@@ -421,14 +397,7 @@ async function loadBootstrapPayload(
       navigatorCompetencyAssessments: savedNavigatorAssessments,
       selectedEnrolleeId: data.enrollees?.[0]?.id || ''
     }
-    bootstrapPayloadCache.set(role, payload)
     return payload
-  })().finally(() => {
-    bootstrapPayloadInFlight.delete(role)
-  })
-
-  bootstrapPayloadInFlight.set(role, request)
-  return request
 }
 
 function mergeScopedBootstrap(
@@ -458,11 +427,8 @@ function mergeScopedBootstrap(
   }
 }
 
-export function useSinglePaneBootstrapState(role: AtlasRole) {
-  const scopes = useWorkspaceDataScopes()
-  const scopesKey = scopes.join('|')
-  const [reloadNonce, setReloadNonce] = useState(0)
-  const [state, setState] = useState<SinglePaneBootstrapState>({
+function emptyBootstrap(): SinglePaneBootstrapState {
+  return {
     isLoading: true,
     error: null,
     enrollees: [],
@@ -484,35 +450,31 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
     routeAssignmentsByEnrolleeId: {},
     navigatorCompetencyAssessments: [],
     selectedEnrolleeId: ''
-  })
+  }
+}
+
+export function useSinglePaneBootstrapState(role: AtlasRole) {
+  const scopes = useWorkspaceDataScopes()
+  const scopesKey = scopes.join('|')
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const [state, setState] = useState(emptyBootstrap)
 
   useEffect(() => {
     let isMounted = true
+    const owner = captureWorkspaceSession()
+    const key = `workspace:${role}:${scopesKey}`
+    const active = () => isMounted && owner === captureWorkspaceSession()
 
     async function bootstrap() {
-      let paintedFromMemory = false
       try {
         workspaceLoadMetrics.markBootstrapStart(role)
-        const userId = await readRememberedUserId()
-        const remembered = userId ? readRemembered<RememberedWorkspace>(userId, workspaceMemoryKey(role)) : null
-        const cachedPayload = bootstrapPayloadCache.get(role) || remembered?.payload || null
-        if (remembered) freshnessByRole.set(role, remembered.freshness)
-        if (cachedPayload) {
-          paintedFromMemory = true
-          bootstrapPayloadCache.set(role, cachedPayload)
-          if (isMounted) {
-            setState((current) => ({
-              ...current,
-              ...cachedPayload,
-              isLoading: false,
-              error: null
-            }))
-          }
-        }
-
         const freshness = await readWorkspaceFreshness()
-        const previousFreshness = freshnessByRole.get(role) || null
+        if (!active()) return
+        const remembered = readRemembered<RememberedWorkspace>(owner, key)
+        const cachedPayload = remembered?.payload
+        const previousFreshness = remembered?.freshness
         if (cachedPayload && freshnessMatches(previousFreshness, freshness)) {
+          setState({ ...cachedPayload, isLoading: false, error: null })
           workspaceLoadMetrics.markBootstrapEnd(role)
           return
         }
@@ -520,9 +482,9 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
         if (cachedPayload && previousFreshness && unchangedExceptEnrollments(previousFreshness, freshness)) {
           try {
             const patched = await patchRememberedEnrollments(cachedPayload, previousFreshness, freshness)
+            if (!active()) return
             if (patched) {
-              rememberWorkspace(userId, role, patched, freshness)
-              if (!isMounted) return
+              writeRemembered(owner, key, { payload: patched, freshness })
               setState((current) => ({
                 ...current,
                 ...patched,
@@ -538,7 +500,7 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
           }
         }
 
-        if (!paintedFromMemory && isMounted) {
+        if (active()) {
           setState((current) => ({
             ...current,
             // Page changes refetch only their scope. Keep the shell up instead of blanking it.
@@ -546,9 +508,9 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
             error: null
           }))
         }
-        if (!paintedFromMemory) {
+        if (!cachedPayload) {
           const criticalPayload = await loadCriticalBootstrapPayload(role)
-          if (!isMounted) return
+          if (!active()) return
           setState((current) => ({
             ...current,
             ...criticalPayload,
@@ -557,12 +519,14 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
           }))
           workspaceLoadMetrics.markBootstrapEnd(role)
         }
-        const payload = await loadBootstrapPayload(role, true, scopes)
-        if (!isMounted) return
+        const payload = await loadBootstrapPayload(role, scopes)
+        if (!active()) return
         const freshnessAfterLoad = freshness.reliable ? freshness : await readWorkspaceFreshness()
+        if (!active()) return
         setState((current) => {
+          if (!active()) return current
           const merged = mergeScopedBootstrap(current, payload, scopes)
-          rememberWorkspace(userId, role, merged, freshnessAfterLoad)
+          writeRemembered(owner, key, { payload: merged, freshness: freshnessAfterLoad })
           return {
             ...current,
             ...merged,
@@ -570,56 +534,19 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
             error: null
           }
         })
-        if (paintedFromMemory) workspaceLoadMetrics.markBootstrapEnd(role)
+        if (cachedPayload) workspaceLoadMetrics.markBootstrapEnd(role)
       } catch (error) {
-        // Fail loudly: a bootstrap failure (especially a grant/RLS denial) must not
-        // masquerade as a healthy-but-empty workspace. A remembered screen stays up
-        // on a network miss; a permission denial still clears it.
-        console.error('Failed to bootstrap single pane state.', error)
-        if (!isMounted) return
-        if (paintedFromMemory && !isSupabasePermissionError(error)) {
-          setState((current) => ({ ...current, isLoading: false }))
-          workspaceLoadMetrics.markBootstrapEnd(role)
-          return
-        }
-        setState((current) => ({
-          ...current,
-          isLoading: false,
-          error: toBootstrapErrorMessage(role, error),
-          enrollees: [],
-          loads: [],
-          loadBreakdownsByEnrolleeId: {},
-          enrollmentRequests: [],
-          selectedEnrolleeId: ''
-        }))
+        if (!active()) return
+        owner.memory.delete(key)
+        setState({ ...emptyBootstrap(), isLoading: false, error: toBootstrapErrorMessage(role, error) })
         workspaceLoadMetrics.markBootstrapEnd(role)
       }
     }
 
     bootstrap()
 
-    const roleHydrateTimeout =
-      typeof window === 'undefined'
-        ? null
-        : window.setTimeout(() => {
-            void (async () => {
-              const userId = await readRememberedUserId()
-              if (!userId) return
-              for (const candidateRole of ROLE_PREFETCH_ORDER) {
-                if (candidateRole === role || bootstrapPayloadCache.has(candidateRole)) continue
-                const stored = readRemembered<RememberedWorkspace>(userId, workspaceMemoryKey(candidateRole))
-                if (!stored) continue
-                bootstrapPayloadCache.set(candidateRole, stored.payload)
-                freshnessByRole.set(candidateRole, stored.freshness)
-              }
-            })()
-          }, 0)
-
     return () => {
       isMounted = false
-      if (roleHydrateTimeout !== null) {
-        window.clearTimeout(roleHydrateTimeout)
-      }
     }
   }, [role, reloadNonce, scopesKey])
 

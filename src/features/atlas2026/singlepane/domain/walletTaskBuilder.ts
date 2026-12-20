@@ -23,10 +23,6 @@ export interface WalletTaskSources {
   canEngageLeads: boolean
   /** `respite_shifts.take`. */
   canTakeRespiteShifts: boolean
-  /** The viewer's name on the records they submit as the supervised person. */
-  viewerName: string
-  /** The viewer's name on the records they submit as the supervisor. */
-  supervisorName: string
   assignedEnrollees: WalletPerson[]
   /** The viewer's Intentional Peer Support Core Competencies (IPSCC) encounter records. */
   ipsccSubmissions: Array<{ enrolleeId: string; submittedAtIso: string }>
@@ -34,10 +30,10 @@ export interface WalletTaskSources {
   /** The viewer's own self-reflection records. */
   selfAssessments: Array<{ submittedAtIso: string }>
   /** The Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) sessions the viewer is a party to. */
-  createSessions: Array<{ navigatorName: string; supervisorName: string; status: string; submittedAtIso: string; sessionAtIso: string }>
+  createSessions: Array<{ navigatorPersonId?: string; status: string; submittedAtIso: string; sessionAtIso: string }>
   /** The people the viewer supervises. */
   managedNavigators: WalletPerson[]
-  supervisorAssessments: Array<{ supervisorName: string; navigatorName: string; submittedAtIso: string }>
+  supervisorAssessments: Array<{ navigatorPersonId?: string; submittedAtIso: string }>
   /** Leads with no owner that are not closed; null when the count was not read. */
   availableLeadCount: number | null
   /** Cancelled respite shifts that have not ended; null when the count was not read. */
@@ -52,10 +48,6 @@ export interface WalletTaskSources {
     coverageName: string | null
     scaStatus: 'needed' | 'cleared' | null
   }>
-}
-
-function sameName(left: string, right: string): boolean {
-  return left.trim().toLowerCase() === right.trim().toLowerCase()
 }
 
 /** The local calendar day `date` is in, as `YYYY-MM-DD`. */
@@ -162,7 +154,7 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
       const review = dueForm(
         schedules.supervisor_weekly_review,
         sources.supervisorAssessments
-          .filter((record) => sameName(record.supervisorName, sources.supervisorName) && sameName(record.navigatorName, navigator.name))
+          .filter((record) => record.navigatorPersonId === navigator.id)
           .map((record) => record.submittedAtIso),
         now
       )
@@ -178,7 +170,7 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
       const session = dueForm(
         schedules.create_session,
         closedSessions
-          .filter((record) => sameName(record.supervisorName, sources.supervisorName) && sameName(record.navigatorName, navigator.name))
+          .filter((record) => record.navigatorPersonId === navigator.id)
           .map(sessionTime),
         now
       )
@@ -195,7 +187,7 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
   } else if (sources.canReceiveSupervision) {
     const due = dueForm(
       schedules.create_session,
-      closedSessions.filter((session) => sameName(session.navigatorName, sources.viewerName)).map(sessionTime),
+      closedSessions.map(sessionTime),
       now
     )
     if (due) waiting.push({ kind: 'create_session_due', id: `create-session:${due.occurrenceKey}`, daysWaiting: due.daysWaiting })
@@ -252,8 +244,6 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
 export interface SponseeTaskSources {
   now: Date
   schedules: FormSchedules
-  /** The sponsee's name as their records carry it. */
-  name: string
   /** `supervision.receive`, as the sponsee's active tier seeds it. */
   canReceiveSupervision: boolean
   selfAssessments: WalletTaskSources['selfAssessments']
@@ -274,8 +264,6 @@ export function buildSponseeTasks(sources: SponseeTaskSources): WalletTask[] {
     canGiveSupervision: false,
     canEngageLeads: false,
     canTakeRespiteShifts: false,
-    viewerName: sources.name,
-    supervisorName: '',
     assignedEnrollees: [],
     ipsccSubmissions: [],
     regulationReviews: [],

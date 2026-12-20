@@ -151,7 +151,7 @@ export function buildForcedRegulationReviewDueItems(
         missingInstruments
       } satisfies RegulationReviewDueItem
     })
-    .filter((item): item is RegulationReviewDueItem => Boolean(item))
+    .filter((item) => item !== null)
 }
 
 export function buildRegulationMilestoneLabel(stabilizedAtIso: string) {

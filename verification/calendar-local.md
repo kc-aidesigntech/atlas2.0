@@ -23,8 +23,8 @@ psql -X -w -h "$LOCAL_SOCKET_DIR" -p "$LOCAL_PORT" -U "$LOCAL_OWNER" \
 
 The lifecycle transaction creates synthetic accounts and no passwords; test digests stay inside the transaction. It rolls back even its successful publication. No sample account, link or subscription needs cleanup.
 
-## Recorded native run
-PostgreSQL 17.12 with `psql` 18.1, exit 0. No container or running local database was needed. On this Apple Silicon system the installed `psql` was client-only; these were the additional commands used to supply a server:
+## If only the client is installed
+On Apple Silicon, this is one way to supply the server binaries when only `psql` is installed:
 
 ```sh
 tools="${TMPDIR:-/tmp}/atlas-calendar-pg17-tools"
@@ -32,22 +32,4 @@ npm install --prefix "$tools" --no-save --no-audit --no-fund @embedded-postgres/
 PG_BINDIR="$tools/node_modules/@embedded-postgres/darwin-arm64/native/bin" python3 scripts/test-calendar-lifecycle.py
 ```
 
-This package is optional. A full local PostgreSQL installation needs only the first command in this document. The test runner neither installs packages nor reads tools from a repository scratch directory. The native server needs operating-system shared memory (`shmget`); a sandbox that denies it cannot start the cluster.
-
-```text
-Calendar catalog: 20261218210000, 20261218220000, 20261218230000, 20261218240000, 20261218250000, 20261219000000, 20261219005000, 20261219010000, 20261219020000
-PostgreSQL 17.12
-PASS calendar_legacy (pre-cutover merge)
-PASS calendar_lifecycle
-PASS calendar_legacy
-PASS calendar_availability
-PASS calendar_week
-PASS calendar_feed
-PASS google_calendar_test
-PASS calendar_attention
-PASS calendar_roster_facets
-PASS calendar_batch
-PASS concurrent claims (observed lock wait; one covered, one open; 23P01)
-```
-
-These are database results, not evidence of hosted deployment, browser behavior, calendar-client refresh timing, or external provider interoperability.
+This package is optional. A full local PostgreSQL installation needs only the test command. The native server needs operating-system shared memory (`shmget`); a sandbox that denies it cannot start the cluster. A passing run verifies the local database behavior, not a hosted deployment or an external calendar provider.

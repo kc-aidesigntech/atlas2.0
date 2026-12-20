@@ -14,7 +14,10 @@ export default defineConfig(({ command }) => ({
     },
   },
   server: {
-    port: 5173
+    port: 5173,
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/assets/portraits/**', '**/assets/Kolbi Christianson-lt.png']
+    }
   },
   build: {
     rollupOptions: {

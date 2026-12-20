@@ -50,9 +50,9 @@ export interface WalletRoutesColumnProps {
   /** The pick-up-leads row opens the leads screen. */
   onOpenLeads?: () => void
   /** A weekly review row opens that navigator's review instead of checking. */
-  onOpenWeeklyReview?: (personName: string) => void
+  onOpenWeeklyReview?: (personId: string) => void
   /** A supervisor session row opens that navigator's session instead of checking. */
-  onOpenCreateSession?: (personName: string) => void
+  onOpenCreateSession?: (personId: string) => void
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -198,10 +198,10 @@ export default function WalletRoutesColumn({
                           onOpenReport?.(press.kind)
                           return
                         case 'weekly_review':
-                          onOpenWeeklyReview?.(press.personName)
+                          onOpenWeeklyReview?.(press.personId)
                           return
                         case 'create_session':
-                          onOpenCreateSession?.(press.personName)
+                          onOpenCreateSession?.(press.personId)
                           return
                         default: {
                           const exhaustive: never = press

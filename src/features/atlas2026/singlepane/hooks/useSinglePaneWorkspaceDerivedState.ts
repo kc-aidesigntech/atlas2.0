@@ -1,6 +1,11 @@
-import { useMemo } from 'react'
-import type { PartnerServiceCapacityHeader, SupervisorNavigatorCompetencySummary } from '@/features/atlas2026/shared/contracts'
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import type {
+  AccessMatrixDataset, AccountSettings, AtlasRole, EnrolleeIntakeRecord, EnrolleeProfile, NavigatorEnrollmentAssignmentRecord,
+  NavigatorProgramState, PartnerServiceCapacityHeader, PartnerStationProfile, SupervisorNavigatorCompetencySummary,
+  TroubleshootingSessionState, UnassignedEnrolleePickupRecord, ZCodeSurveyPrompt
+} from '@/features/atlas2026/shared/contracts'
 import { appendRouteLog as appendRouteLogRecord } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
+import { loadSupervisionEdges, type SupervisionEdge } from '@/features/atlas2026/singlepane/data-access/navigatorProfileRepository'
 import { useJourneyStationMarkers } from '@/features/atlas2026/singlepane/hooks/useJourneyStationMarkers'
 import { useCreateReflectionActions } from '@/features/atlas2026/singlepane/hooks/useCreateReflectionActions'
 import { useNavigatorCompetencyDerived } from '@/features/atlas2026/singlepane/hooks/useNavigatorCompetencyDerived'
@@ -10,9 +15,10 @@ import { usePartnerSurveyActions } from '@/features/atlas2026/singlepane/hooks/u
 import { useProfileImageUploads } from '@/features/atlas2026/singlepane/hooks/useProfileImageUploads'
 import { useRegulationReviewState } from '@/features/atlas2026/singlepane/hooks/useRegulationReviewState'
 import { useRouteCandidates } from '@/features/atlas2026/singlepane/hooks/useRouteCandidates'
-import { useSinglePaneBootstrapEffects } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapEffects'
+import type { SinglePaneBootstrapState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneBootstrapState'
+import type { useSinglePaneViewerState } from '@/features/atlas2026/singlepane/hooks/useSinglePaneViewerState'
+import type { SinglePaneWriteActionKey } from '@/features/atlas2026/singlepane/hooks/useSinglePaneWorkspaceActions'
 import { useRouteLogTimelineActions } from '@/features/atlas2026/singlepane/hooks/useRouteLogTimelineActions'
-import { useRemoteTroubleshootingSession } from '@/features/atlas2026/singlepane/hooks/useRemoteTroubleshootingSession'
 import { usePickupQueueActions } from '@/features/atlas2026/singlepane/hooks/usePickupQueueActions'
 import { toNormalizedRadialDomainLoad } from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
 import { applyPartnerMyStationDebutMenuGate, evaluatePartnerMyStationDebut } from '@/features/atlas2026/singlepane/data-access/partnerMyStationDebut'
@@ -33,44 +39,57 @@ interface SupervisorNavigatorDirectoryEntry {
   isManagedByCurrentSupervisor: boolean
 }
 
-type WorkspaceDerivedContext = Record<string, any>
+type Setter<T> = Dispatch<SetStateAction<T>>
 
-/**
- * Composes workspace-specific domain hooks and memoized projections outside the
- * public facade while preserving the same hook order and callback identities.
- */
-export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedContext) {
+interface WorkspaceDerivedContext {
+  bootstrap: SinglePaneBootstrapState
+  viewer: ReturnType<typeof useSinglePaneViewerState>
+  viewerRole: AtlasRole
+  activeMenu: string
+  remoteSession: TroubleshootingSessionState | null
+  effectiveAccountSettings: AccountSettings
+  effectivePartnerStationProfile: PartnerStationProfile | null
+  effectivePartnerOrganizationName: string
+  isPartnerStationView: boolean
+  navigatorProgramState: NavigatorProgramState
+  publicQueueRecords: UnassignedEnrolleePickupRecord[]
+  serviceCapacityPromptByNormalizedZCode: Map<string, ZCodeSurveyPrompt>
+  setBootstrapState: Setter<SinglePaneBootstrapState>
+  setNavigatorProgramState: Setter<NavigatorProgramState>
+  setNavigatorProgramError: Setter<string | null>
+  setPublicQueueRecords: Setter<UnassignedEnrolleePickupRecord[]>
+  saveEnrolleeIntake: (nextIntake: EnrolleeIntakeRecord) => void
+  ensureWriteAllowed: (key: SinglePaneWriteActionKey, label: string) => void
+  refreshAssignmentParityViews: () => Promise<void>
+  accessMatrixDataset: AccessMatrixDataset | null
+  navigatorEnrollmentAssignments: NavigatorEnrollmentAssignmentRecord[]
+  setAssigningNavigatorEnrollmentId: Setter<string | null>
+  setNavigatorEnrollmentAssignmentsError: Setter<string | null>
+  setPendingAssignmentEnrollees: Setter<EnrolleeProfile[]>
+}
+
+export function useSinglePaneWorkspaceDerivedState({
+  bootstrap, viewer, viewerRole, activeMenu, remoteSession, effectiveAccountSettings,
+  effectivePartnerStationProfile, effectivePartnerOrganizationName, isPartnerStationView,
+  navigatorProgramState, publicQueueRecords, serviceCapacityPromptByNormalizedZCode,
+  setBootstrapState, setNavigatorProgramState, setNavigatorProgramError, setPublicQueueRecords,
+  saveEnrolleeIntake, ensureWriteAllowed, refreshAssignmentParityViews, accessMatrixDataset,
+  navigatorEnrollmentAssignments, setAssigningNavigatorEnrollmentId, setNavigatorEnrollmentAssignmentsError,
+  setPendingAssignmentEnrollees
+}: WorkspaceDerivedContext) {
   const {
-    selectedEnrollee, viewerRole, selectedLoadBreakdown, selectedLoad, roleConfigs, remoteSession,
-    routeAssignmentsByEnrolleeId, selectedLogs, selectedTimelineConfig, selectedIntake,
-    setBootstrapState, setNavigatorProgramError, ensureWriteAllowed, saveEnrolleeIntake,
-    scopedEnrollees, logs, effectiveAccountSettings, navigatorCompetencyAssessments,
-    accessMatrixDataset, viewerPerson, navigatorProgramState, enrollees, enrollmentRequests,
-    publicQueueRecords, isPartnerStationView, effectivePartnerOrganizationName,
-    scopedEnrolleeIdSet, serviceCapacityPromptByNormalizedZCode, setNavigatorProgramState,
-    role, accountSettings, effectivePartnerStationProfile, setPublicQueueRecords,
-    refreshAssignmentParityViews, partnerTroubleshootingGrants, setPartnerTroubleshootingGrants,
-    setRemoteSession, ensureAdminPermissionWrite, viewerCanUseAssignmentActions,
-    navigatorEnrollmentAssignments, setAssigningNavigatorEnrollmentId,
-    setNavigatorEnrollmentAssignmentsError, setPendingAssignmentEnrollees, scopedLoads,
-    scopedLoadBreakdownsByEnrolleeId, partnerStationProfile, activeMenu, setRoleState,
-    setActiveMenu, sessionEmail, setSessionEmail, authoritativeAccountRoles,
-    setAuthoritativeAccountRoles, adminDefaultAppliedForEmailRef, viewerTier, remotePartnerAssignment,
-    navigatorAssignmentProfiles, setRemotePartnerStationProfile, setNavigatorEnrollmentAssignments,
-    setIsLoadingNavigatorEnrollmentAssignments, setDemoTaggedEnrollmentIds,
-    setZCodeDomainSurveyHistorySummary, setZCodeDomainSurveyHistoryError,
-    setAdminDeletableServiceCapacitySubmissions, setAdminServiceCapacityDeletionError,
-    reloadZCodeDomainSurveyHistory, reloadAdminDeletableServiceCapacitySubmissions,
-  } = context
-
+    roleConfigs, routeAssignmentsByEnrolleeId, logs, navigatorCompetencyAssessments, enrollees,
+    enrollmentRequests, accountSettings
+  } = bootstrap
+  const {
+    selectedEnrollee, selectedLoadBreakdown, selectedLoad, selectedLogs, selectedTimelineConfig, selectedIntake,
+    scopedEnrollees, viewerPerson, scopedEnrolleeIdSet, viewerCanUseAssignmentActions, scopedLoads,
+    scopedLoadBreakdownsByEnrolleeId
+  } = viewer
   const routeCandidates = useRouteCandidates(selectedEnrollee)
-  const { isUploadingProfileImage, profileImageUploadError, isUploadingAccountProfileImage, accountProfileImageUploadError, replaceAccountProfileImage, replaceSelectedEnrolleeProfileImage } = useProfileImageUploads({
+  const profileImages = useProfileImageUploads({
     remoteSessionActive: Boolean(remoteSession),
-    accountSettings,
-    viewerRole,
-    partnerStationProfile,
     selectedEnrollee,
-    setBootstrapState,
     ensureEnrolleeImageWriteAllowed: () => ensureWriteAllowed('intake.write', 'replace enrollee profile images'),
   })
   const navigatorRouteBoardLoadBreakdown = useMemo(() => (isNavigatorTier(viewerRole) ? buildNavigatorRouteBoardLoadBreakdown(selectedEnrollee, routeCandidates) : null), [routeCandidates, selectedEnrollee, viewerRole])
@@ -101,8 +120,25 @@ export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedCont
   const currentNavigatorName = useMemo(() => (isSupervisorClaimableTier(remoteSession?.targetRole) ? remoteSession.targetDisplayName : effectiveAccountSettings.fullName).trim() || selectedEnrollee?.assignedNavigator || 'atlas navigator', [effectiveAccountSettings.fullName, remoteSession?.targetDisplayName, remoteSession?.targetRole, selectedEnrollee?.assignedNavigator])
   const currentSupervisorName = useMemo(() => (remoteSession && isSupervisorExperience(remoteSession.targetRole) ? remoteSession.targetDisplayName : effectiveAccountSettings.fullName).trim() || 'peer supervisor', [effectiveAccountSettings.fullName, remoteSession, remoteSession?.targetDisplayName, remoteSession?.targetRole])
   const supervisorNavigatorCompetency = useMemo<SupervisorNavigatorCompetencySummary[]>(() => buildSupervisorNavigatorCompetencySummaries(scopedEnrollees, navigatorCompetencyAssessments), [navigatorCompetencyAssessments, scopedEnrollees])
+  const canGiveSupervision = viewer.hasPermission('supervision.give')
+  const [recordEdges, setRecordEdges] = useState<SupervisionEdge[]>([])
+  useEffect(() => {
+    let active = true
+    setRecordEdges([])
+    if (canGiveSupervision && activeMenu === 'my wallet' && !accessMatrixDataset) {
+      void loadSupervisionEdges().then((rows) => { if (active) setRecordEdges(rows) })
+        .catch(() => { if (active) setNavigatorProgramError('Unable to load current supervision assignments.') })
+    }
+    return () => { active = false }
+  }, [accessMatrixDataset, activeMenu, canGiveSupervision, setNavigatorProgramError])
   const supervisorNavigatorDirectory = useMemo<SupervisorNavigatorDirectoryEntry[]>(() => {
     if (!accessMatrixDataset) {
+      if (activeMenu === 'my wallet') {
+        return recordEdges.filter((edge) => edge.callerPersonId === edge.supervisorPersonId).map((edge) => ({
+          navigatorPersonId: edge.navigatorPersonId, navigatorName: edge.navigatorName,
+          assignedEnrolleeCount: edge.assignedEnrolleeCount, isManagedByCurrentSupervisor: true
+        }))
+      }
       return Array.from(new Set(scopedEnrollees.map((enrollee) => enrollee.assignedNavigator).filter(Boolean)))
         .map((name) => ({
           navigatorPersonId: `fallback:${name.toLowerCase()}`,
@@ -123,12 +159,12 @@ export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedCont
         isManagedByCurrentSupervisor: Boolean(viewerPerson && assignments.get(person.id)?.supervisorPersonIds.includes(viewerPerson.id)),
       }))
       .sort((left, right) => left.navigatorName.localeCompare(right.navigatorName))
-  }, [accessMatrixDataset, scopedEnrollees, viewerPerson])
+  }, [accessMatrixDataset, activeMenu, recordEdges, scopedEnrollees, viewerPerson])
   const supervisorTeamBurden = useMemo(
-    () => isSupervisorTier(role) && activeMenu === 'team burden'
+    () => isSupervisorTier(viewerRole) && activeMenu === 'team burden'
       ? buildSupervisorTeamBurdenModel(supervisorNavigatorDirectory, scopedEnrollees, logs)
       : buildSupervisorTeamBurdenModel([], [], []),
-    [activeMenu, logs, role, scopedEnrollees, supervisorNavigatorDirectory]
+    [activeMenu, logs, viewerRole, scopedEnrollees, supervisorNavigatorDirectory]
   )
   const mergedNavigatorProgramState = useMemo(() => mergeNavigatorProgramState(navigatorProgramState, currentNavigatorName, currentSupervisorName, enrollees, enrollmentRequests, publicQueueRecords), [currentNavigatorName, currentSupervisorName, enrollees, enrollmentRequests, navigatorProgramState, publicQueueRecords])
   const partnerStripJourneyModel = useMemo(() => buildPartnerStripJourneyModel({
@@ -139,27 +175,20 @@ export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedCont
   }), [effectivePartnerOrganizationName, isPartnerStationView, logs, mergedNavigatorProgramState.pickupQueue, regulation.regulationTestHistory, routeAssignmentsByEnrolleeId, scopedEnrolleeIdSet, scopedEnrollees, serviceCapacityPromptByNormalizedZCode])
   const competency = useNavigatorCompetencyDerived({
     currentNavigatorName,
-    currentSupervisorName,
-    viewerRole,
+    canGiveSupervision,
     mergedNavigatorProgramState,
     navigatorCompetencyAssessments
   })
   const reflection = useCreateReflectionActions({
-    currentNavigatorName, currentSupervisorName, viewerRole, activeMenu,
-    managedNavigatorNames: supervisorNavigatorDirectory.filter((row) => row.isManagedByCurrentSupervisor).map((row) => row.navigatorName),
+    currentSupervisorName, canGiveSupervision, activeMenu,
+    managedNavigatorIds: supervisorNavigatorDirectory.filter((row) => row.isManagedByCurrentSupervisor).map((row) => row.navigatorPersonId),
     mergedNavigatorProgramState, setNavigatorProgramState, setNavigatorProgramError, ensureWriteAllowed,
-    saveNavigatorProgramState: (state) => pickup.saveNavigatorProgramState(state),
   })
   const pickup = usePickupQueueActions({
-    role, accountSettings, effectiveAccountSettings, effectivePartnerStationProfile,
-    currentNavigatorName, mergedNavigatorProgramState, setNavigatorProgramState,
+    role: viewerRole, accountSettings, effectiveAccountSettings, effectivePartnerStationProfile,
+    mergedNavigatorProgramState, setNavigatorProgramState,
     setNavigatorProgramError, setPublicQueueRecords, ensureWriteAllowed,
-    ensureRegulationReviewSettingForEnrollee: regulation.ensureRegulationReviewSettingForEnrollee,
     refreshAssignmentParityViews,
-  })
-  const troubleshooting = useRemoteTroubleshootingSession({
-    accessMatrixDataset, partnerTroubleshootingGrants, setPartnerTroubleshootingGrants,
-    setRemoteSession, ensureAdminPermissionWrite,
   })
   const enrollment = useNavigatorEnrollmentActions({
     viewerCanUseAssignmentActions, navigatorEnrollmentAssignments, enrollees,
@@ -204,33 +233,15 @@ export function useSinglePaneWorkspaceDerivedState(context: WorkspaceDerivedCont
     ? baseSelectedRoleConfig
     : applyPartnerMyStationDebutMenuGate(baseSelectedRoleConfig, partnerMyStationDebut.canDebut),
   [baseSelectedRoleConfig, partnerMyStationDebut.canDebut, remoteSession?.isActive, viewerRole])
-  const topMenus = useMemo(() => selectedRoleConfig.topMenus.filter((menu) => Boolean(menu?.trim())), [selectedRoleConfig.topMenus])
-  useSinglePaneBootstrapEffects({
-    role, viewerRole, activeMenu, selectedRoleTopMenus: topMenus,
-    selectedRoleTopMenusKey: topMenus.join('||'), remoteSession, setRemoteSession,
-    setRoleState, setActiveMenu, sessionEmail, setSessionEmail, authoritativeAccountRoles,
-    setAuthoritativeAccountRoles, adminDefaultAppliedForEmailRef, accountSettings, viewerPerson,
-    viewerTier,
-    remotePartnerOrganizationName: remotePartnerAssignment?.organizationName || null,
-    navigatorAssignmentProfiles, scopedEnrollees, enrollees, setBootstrapState,
-    setNavigatorProgramState, setNavigatorProgramError, setPartnerTroubleshootingGrants,
-    setRemotePartnerStationProfile, setNavigatorEnrollmentAssignments,
-    setNavigatorEnrollmentAssignmentsError, setIsLoadingNavigatorEnrollmentAssignments,
-    setPendingAssignmentEnrollees, setDemoTaggedEnrollmentIds, setPublicQueueRecords,
-    setZCodeDomainSurveyHistorySummary, setZCodeDomainSurveyHistoryError,
-    setAdminDeletableServiceCapacitySubmissions, setAdminServiceCapacityDeletionError,
-    reloadZCodeDomainSurveyHistory, reloadAdminDeletableServiceCapacitySubmissions,
-  })
   return {
-    routeCandidates, isUploadingProfileImage, profileImageUploadError, isUploadingAccountProfileImage,
-    accountProfileImageUploadError, replaceAccountProfileImage, replaceSelectedEnrolleeProfileImage,
+    routeCandidates, ...profileImages,
     effectiveSelectedLoadBreakdown, effectiveSelectedLoad, selectedRouteAssignment,
     ...routeLogActions,
     effectiveRegulationReviewSettings: regulation.regulationReviewSettings,
     ...regulation,
     partnerServiceCapacityDefaultHeader, currentNavigatorName, currentSupervisorName,
     supervisorNavigatorCompetency, supervisorNavigatorDirectory, supervisorTeamBurden, mergedNavigatorProgramState,
-    partnerStripJourneyModel, ...competency, ...reflection, ...pickup, ...troubleshooting, ...enrollment,
+    partnerStripJourneyModel, ...competency, ...reflection, ...pickup, ...enrollment,
     navigatorAssignedCompetencySummary, navigatorAggregateLoad, navigatorLoadContributors,
     navigatorAggregateLoadBreakdown, pickupQueue, navigatorAssignmentBoardRows,
     journeyStationMarkers: journey.journeyStationMarkers,

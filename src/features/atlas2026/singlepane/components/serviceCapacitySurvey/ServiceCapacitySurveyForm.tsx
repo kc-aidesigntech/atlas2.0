@@ -10,7 +10,6 @@ import type {
   PartnerServiceCapacitySubmissionRecord,
   ZCodeSurveySection
 } from '../../types'
-import type { PersistedSurveyDraft } from './draft'
 import type { SurveyCardConfig } from './config'
 import { BlockingSupportOverlay } from './SurveyChrome'
 import { RespondentDetailsSection } from './RespondentDetailsSection'
@@ -20,7 +19,6 @@ import { useServiceCapacitySurveyForm } from './useServiceCapacitySurveyForm'
 interface ServiceCapacitySurveyFormProps {
   initialSubmission: PartnerServiceCapacitySubmissionRecord | null
   latestSavedSubmission: PartnerServiceCapacitySubmissionRecord | null
-  persistedDraftOverride: PersistedSurveyDraft | null
   defaultHeader: PartnerServiceCapacityHeader
   isSaving: boolean
   saveError: string | null
@@ -71,7 +69,6 @@ export function ServiceCapacitySurveyForm(props: ServiceCapacitySurveyFormProps)
   const {
     initialSubmission,
     latestSavedSubmission,
-    persistedDraftOverride,
     defaultHeader,
     isSaving,
     saveError,
@@ -90,7 +87,6 @@ export function ServiceCapacitySurveyForm(props: ServiceCapacitySurveyFormProps)
   const controller = useServiceCapacitySurveyForm({
     initialSubmission,
     latestSavedSubmission,
-    persistedDraftOverride,
     defaultHeader,
     sections,
     surveyConfig,
@@ -104,10 +100,9 @@ export function ServiceCapacitySurveyForm(props: ServiceCapacitySurveyFormProps)
   const visibleError = effectiveError && dismissedError !== effectiveError ? effectiveError : null
   const blockingIssue = visibleError ? describeBlockingSaveIssue(visibleError) : null
   const sessionResumeMessage = useMemo(() => {
-    if (persistedDraftOverride) return 'Restored your in-browser draft. The server copy updates as you answer.'
     if (initialSubmission?.status === 'draft') return 'Continuing this saved draft. Return to history anytime.'
     return null
-  }, [initialSubmission?.status, persistedDraftOverride])
+  }, [initialSubmission?.status])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })

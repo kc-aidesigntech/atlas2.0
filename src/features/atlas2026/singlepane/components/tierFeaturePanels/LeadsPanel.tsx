@@ -220,6 +220,14 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null, onLeadA
             renderRow={(row) => {
               const lead = row as LeadRecord
               const isEditing = editingId === lead.id
+              if (!lead.ownerPersonId) {
+                return <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span>{lead.displayName}</span>
+                  <TierFeatureActionButton onClick={() => pickUp(lead)} disabled={isBusy} accent={SP_COLORS.yellow}>
+                    {write.busyKey === `claim:${lead.id}` ? 'picking up…' : 'pick up'}
+                  </TierFeatureActionButton>
+                </div>
+              }
               return (
                 <div className="px-4 py-3">
                   <div className="grid items-center gap-3 text-[13px] text-white" style={{ gridTemplateColumns: '1.3fr repeat(4, minmax(0, 1fr))' }}>
@@ -241,11 +249,6 @@ export default function LeadsPanel({ canEngageLeads, focusLeadId = null, onLeadA
                     <div className="truncate text-[12px]">{lead.ownerName || 'unowned'}</div>
                     <div className="text-[12px]">{dateTimeLabel(lead.lastContactAtIso, 'never')}</div>
                     <div className="flex flex-wrap gap-2">
-                      {!lead.ownerPersonId && lead.stage !== 'referred' && lead.stage !== 'closed' ? (
-                        <TierFeatureActionButton onClick={() => pickUp(lead)} disabled={isBusy} accent={SP_COLORS.yellow}>
-                          {write.busyKey === `claim:${lead.id}` ? 'picking up…' : 'pick up'}
-                        </TierFeatureActionButton>
-                      ) : null}
                       <TierFeatureActionButton onClick={() => markContacted(lead)} disabled={isBusy}>
                         {write.busyKey === `contact:${lead.id}` ? 'saving…' : 'contacted now'}
                       </TierFeatureActionButton>

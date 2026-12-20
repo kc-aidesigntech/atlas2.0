@@ -9,8 +9,7 @@ import {
   type TierStanding
 } from '@/features/atlas2026/shared/tiers'
 import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
-import { resolveSessionPersonIdFromMetadata } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
-import { listLeads } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+import { listMyWalletLeads } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
 import { buildWalletTasks } from '@/features/atlas2026/singlepane/domain/walletTaskBuilder'
 import {
@@ -131,27 +130,10 @@ export default function MyWalletPanel({
     }
     let cancelled = false
     const load = () => {
-      void Promise.all([listLeads(), resolveSessionPersonIdFromMetadata()]).then(([result, viewerPersonId]) => {
-        if (cancelled) return
-        // Follow-up rows are the viewer's owned leads. Unowned leads stay on the pickup row.
-        // Referred leads have moved on to scheduling, so the pad drops them.
-        setOpenLeads(
-          result.rows
-            .filter(
-              (lead) =>
-                lead.stage !== 'closed' &&
-                lead.stage !== 'referred' &&
-                Boolean(viewerPersonId) &&
-                lead.ownerPersonId === viewerPersonId
-            )
-            .map((lead) => ({
-              id: lead.id,
-              displayName: lead.displayName,
-              stage: lead.stage,
-              coverageName: lead.coverageName,
-              scaStatus: lead.scaStatus
-            }))
-        )
+      void listMyWalletLeads().then((rows) => {
+        if (!cancelled) setOpenLeads(rows)
+      }).catch(() => {
+        if (!cancelled) setOpenLeads([])
       })
     }
     load()
@@ -176,7 +158,7 @@ export default function MyWalletPanel({
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(displayName), [displayName])
   const [openCard, setOpenCard] = React.useState<WalletCardTarget | null>(null)
   /** The supervisor form a pad row opened, and the navigator that row named. */
-  const [openSupervisor, setOpenSupervisor] = React.useState<{ overlayId: SupervisorProfileOverlayKey; navigatorName: string } | null>(null)
+  const [openSupervisor, setOpenSupervisor] = React.useState<{ overlayId: SupervisorProfileOverlayKey; navigatorId: string } | null>(null)
   const [isAssignmentsOpen, setIsAssignmentsOpen] = React.useState(false)
   const [selectedPersonId, setSelectedPersonId] = React.useState<string | null>(null)
 
@@ -238,8 +220,6 @@ export default function MyWalletPanel({
           canGiveSupervision: showSupervisees,
           canEngageLeads,
           canTakeRespiteShifts,
-          viewerName: navigator.currentNavigatorName,
-          supervisorName: supervisor.currentSupervisorName,
           assignedEnrollees: people,
           ipsccSubmissions: savedRecords.ipsccSubmissions,
           regulationReviews: navigator.regulationReviewDueItems ?? [],
@@ -353,8 +333,8 @@ export default function MyWalletPanel({
           onOpenReport: setReportRequest,
           onOpenLead,
           onOpenLeads,
-          onOpenWeeklyReview: (navigatorName) => setOpenSupervisor({ overlayId: 'section_1_weekly_ips', navigatorName }),
-          onOpenCreateSession: (navigatorName) => setOpenSupervisor({ overlayId: 'section_4_create_reflections', navigatorName }),
+          onOpenWeeklyReview: (navigatorId) => setOpenSupervisor({ overlayId: 'section_1_weekly_ips', navigatorId }),
+          onOpenCreateSession: (navigatorId) => setOpenSupervisor({ overlayId: 'section_4_create_reflections', navigatorId }),
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
@@ -381,7 +361,7 @@ export default function MyWalletPanel({
         <SupervisorProfileOverlay
           {...supervisor}
           activeOverlay={openSupervisor.overlayId}
-          focusNavigatorName={openSupervisor.navigatorName}
+          focusNavigatorId={openSupervisor.navigatorId}
           title={SUPERVISOR_PROFILE_CARDS.find((card) => card.overlayId === openSupervisor.overlayId)?.title || 'section'}
           isSavingAssignments={supervisor.isSavingAssignments ?? false}
           onClose={() => setOpenSupervisor(null)}

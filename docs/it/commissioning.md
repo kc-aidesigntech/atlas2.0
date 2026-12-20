@@ -1,84 +1,35 @@
-# Commissioning Runbook (IT)
+# Commission an Atlas environment
 
-Bring Atlas from an empty Supabase project to a working app. For migration-by-migration detail and failure signatures, use the deep appendix [HOW_TO_COMMISSION_SYSTEM.md](../HOW_TO_COMMISSION_SYSTEM.md).
+The public referral page is `/`; the workspace is `/app`. A partner can test the standalone survey without first populating an entire caseload, but saving a survey still requires a configured database and a signed-in user. There is no separate public-write commissioning mode.
 
-## Two valid targets
+## Database and identity
 
-### Target A — Partner survey first (fastest)
+1. Establish the [database baseline and migration history](../../supabase/README.md). On an existing Atlas project, review and apply the pending versions in order. On a new project, restore a matching baseline first; the earliest grants in this repository assume tables already exist.
+2. Verify that the Data Application Programming Interface (API) exposes `atlas`, with the grants and Row-Level Security (RLS) policies used by the app. Check the site's reference data and partner/station records. The [commissioning appendix](../HOW_TO_COMMISSION_SYSTEM.md) distinguishes reference data from optional samples.
+3. Configure the [Auth providers, callbacks and identity bridge](./auth-and-identity.md). Set the operator's tier or partner assignment and the relationship they need. The default Candidate assignment alone does not grant access to a caseload or a partner site.
 
-Use when you need Z-code service-capacity save/load quickly.
+## Web app
 
-- App route: `/service-capacity-survey`
-- Does **not** require full single-pane runtime cutover
-- Keep `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false` until Target B is ready
+1. Install the root dependencies with `npm ci`. Copy [the environment template](../../env.template) to `.env.local` for development or set the corresponding build environment on the deployed app.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the same project. Do not put secret or service-role credentials in `VITE_*`. Set `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=true` **in development** to test the signed-in flow. The [client](../../src/lib/supabaseClient.ts) enables bootstrap for production builds regardless of the flag; the [route gate](../../src/RootApp.jsx) also requires valid Supabase configuration.
+3. Start the development server with `npm run dev`. At `http://localhost:5173`, verify `/` while signed out, then sign in at `/app`. Check `/z-code-surveys#service-capacity` with a partner identity; `/service-capacity-survey` redirects there for older links. Save a draft and reopen it in a fresh session. Test enrollee and supervisor reads with the corresponding assigned staff accounts.
+4. Match the web release to its database contracts for [private media, navigator records and referral pickup](./security-model.md#writes-and-sensitive-reads). An older client that reads a raw intake row, a shared profile record or a public photo address cannot use the private versions. Verify the [production gates](../production-go-live-hard-gates.md) and [per-site partner checklist](../partner-go-live-checklist.md) before live traffic. The database pilot roster and pilot Auth accounts are **different**: `atlas.fn_disable_pilot_roster()` deactivates the marked roster, not the logins.
 
-### Target B — Full single-pane runtime
+## Optional integrations
 
-Use when `/` (or `/app`) must show navigator / partner / supervisor / administrator operational content from Supabase.
+- Optional processing uses the [`atlas-processor` Edge Function](../../supabase/functions/atlas-processor/) on the same project. Enable only the operations in use on both client and relay, configure allowed web origins, and assign the caller's [operation permission](../../supabase/functions/_shared/processorProtocol.ts). Upstream bearer credentials belong on the relay, not in Vite. See the [Model Context Protocol (MCP) runbook](./mcp-consumer.md) for the processor connection.
+- [Pray Phone](./prayphone.md): warm-line entry and agent handoff. The optional `VITE_ATLAS_PRAYPHONE_URL` overrides the built-in agent origin.
+- [Personal calendars](./calendar-subscriptions.md#endpoint-and-deployment): apply the schedule versions through `20261219020000_calendar_set_start.sql` for this client. New subscription installations also require the `personal-calendar` Edge Function on the same project; a working planner or calendar download does not verify that service.
+- The optional AlayaCare broker uses the same processor relay, with its tenant and upstream credential on the server.
 
-- Requires the full migration chain, runtime views/grants, identity bridge, and seeded reference data
-- Set `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=true` only after runtime objects and identity exist
+## Troubleshooting
 
-## Environment
+A Scribe screen without a record button is the expected manual mode. For an intended processor deployment, inspect the **body-free** relay availability response and the caller's permission; never troubleshoot by posting encounter data directly to a processor. A successful availability check does not exercise the downstream service.
 
-Copy [`env.template`](../../env.template) to `.env` / `.env.local` (and to Heroku config for `atlas-simplified` when deploying).
+For missing relations, permissions, a survey that fails only on completion, browser storage errors or a stale calendar draft, use the [failure signatures and specific checks](../HOW_TO_COMMISSION_SYSTEM.md#failure-signatures). For a missing planner function, check the [planner catalog and schema cache](./calendar-subscriptions.md#planner-fails-to-load). For a feed that a provider no longer refreshes, use the [calendar refresh checks](./calendar-subscriptions.md#diagnosing-a-refresh).
 
-Required for Supabase-connected paths:
+If a profile appears in a restored roster but its picture is missing, restoring database rows alone did not recover the file bytes. Do not make the bucket public to test it. The [private-photo rollout checks](./profile-media.md#verification) distinguish origin authorization from a cached or downloaded copy.
 
-```env
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_PUBLISHABLE_KEY=...
-SUPABASE_SECRET_KEY=...   # server / CLI commissioning only — never VITE_*
-VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP=false
-```
+## Evidence before handling live records
 
-Optional integrations:
-
-- Model Context Protocol (MCP): `VITE_ATLAS_MCP_BASE_URL`, `VITE_ATLAS_MCP_BEARER` — see [mcp-consumer.md](./mcp-consumer.md)
-- Pray Phone warm line: `VITE_ATLAS_PRAYPHONE_URL` — see [prayphone.md](./prayphone.md)
-- Maps: `VITE_GOOGLE_MAPS_API_KEY`
-- AlayaCare broker (no client secrets in `VITE_*`): see `env.template`
-- Personal shift calendars use the existing Supabase project address. Apply the schedule migrations through `20261219020000_calendar_set_start.sql` before releasing the corresponding web client; the last migration stores an unavailability set’s start date independently of its first block. New feed installations also need the `personal-calendar` Edge Function. **Admin controls → Settings** can enable an isolated [live Google Calendar test](./calendar-subscriptions.md#test-in-google-calendar-from-admin-settings) without publishing any staff data.
-
-## Procedure (summary)
-
-1. `npm install`
-2. Configure environment as above
-3. Apply `supabase/migrations/` in timestamp order (Supabase Command-Line Interface (CLI) `db push`, Studio, or team runner). Prefer the live folder over any archived copies.
-4. Seed Z-code / capability reference data as needed ([Example_records.md](../Example_records.md), commissioning appendix)
-5. Configure Auth providers and identity bridge — [auth-and-identity.md](./auth-and-identity.md)
-6. For Target B: enable bootstrap flag, sign in, confirm shell loads without silent empty states
-7. Run verification: `verification/prod_commission_verify.sql` (production-like) or `verification/pilot_verify.sql` (pilot only)
-8. Before any real site: [production-go-live-hard-gates.md](../production-go-live-hard-gates.md). A system administrator then calls `atlas.fn_disable_pilot_roster()` so the mock tier positions and the three traditional pilot enrollees leave the active roster.
-
-## Local app
-
-```bash
-npm run dev
-```
-
-- Public landing / referral: `http://localhost:5173/`
-- Workspace (when commissioned): `http://localhost:5173/app`
-- Standalone survey: `http://localhost:5173/service-capacity-survey`
-
-## Common failure modes
-
-| Symptom | Likely cause | First check |
-|---------|--------------|-------------|
-| Empty shell / placeholder | Target B not commissioned or bootstrap off | Migrations + `VITE_ENABLE_SINGLEPANE_SUPABASE_BOOTSTRAP` |
-| Red permission banner | RLS deny (expected if identity/role missing) | `atlas.people` + role assignment |
-| Survey save fails | Missing survey migrations / RPC grants | Commissioning appendix migration list |
-| Inference / reflection fails | MCP down or bearer mismatch | [mcp-consumer.md](./mcp-consumer.md) |
-| Calendar reports a missing planner function (404) and the wallet shift count fails (400) | The web client can be ahead of the live schedule schema | [Check the planner function and both shift columns on the browser’s project](./calendar-subscriptions.md#planner-fails-to-load) before reloading the schema cache. |
-| Personal-calendar migration stops with `42501` on `request.jwt.claims` | An older migration tried to change request identity | Retry with the [corrected personal-calendar migration](./calendar-subscriptions.md#planner-fails-to-load); the hosted role does not need additional privileges. |
-| Publication reports that the roster changed | A claim, edit, or another publication changed the source or destination schedule after the draft was prepared | Review the current published shifts and restart the stale draft before reapplying the changes. No partial batch was published. |
-| Subscription fails or changes do not appear in a calendar app | Gateway configuration, an inactive link, a one-time import, or the provider's refresh interval | See [calendar refresh troubleshooting](./calendar-subscriptions.md#diagnosing-a-refresh). Never paste a private feed address into a support ticket. |
-| Calendar link creation works, but its gateway returns `Requested function was not found` | The database can issue a link before the `personal-calendar` service is deployed | Check the function list on the same project, then follow [feed deployment and verification](./calendar-subscriptions.md#endpoint-and-deployment). Do not replace staff links to fix a missing service. |
-| Profile photo save fails with `exceeded the quota` / `QuotaExceededError` on an `atlas2026.singlepane.*` key | Browser localStorage full from legacy data-URL avatar caches predating Storage-backed uploads | Current builds self-heal by pruning oversized `atlas2026.*` image caches and retrying; the localStorage copy is cache-only when Supabase is configured. Manual recovery: clear site data for the app origin. |
-| `permission denied for table navigator_ipscc_encounter_submissions (42501)` while a profile appears signed in | Requests running as `anon` (no persisted Supabase auth session — can be a side effect of full localStorage blocking the `sb-*-auth-token` write) | Clear site data and sign in again; confirm `authenticated` grants via `information_schema.role_table_grants` |
-
-## Related
-
-- [supabase/README.md](../../supabase/README.md)
-- [database.md](./database.md)
-- [security.md](./security.md)
+Run `python3 scripts/test-commission-evidence.py` for the [disposable rehearsal](./privacy-evidence-and-recovery.md#reproducible-local-rehearsal). On the target, run the [read-only preflight](../../verification/prod_commission_verify.sql), then retain sanitized synthetic allow/deny and private-media results for the deployed version. Identity/Security and Privacy attach workforce factor enforcement, access review, audit/redaction, approved clinical use and applicable vendor coverage. Operations separately records the target backup window, protected file backup and [provider restore drill](./privacy-evidence-and-recovery.md#provider-restore-drill--operator-only). Do not use records, bearer links or log bodies as proof in a general ticket.

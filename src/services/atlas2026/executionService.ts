@@ -1,8 +1,6 @@
-// Execution service builds participant-scoped timelines, blockers, and service-level risk snapshots.
-import { toMillis } from '@/services/atlas2026/snapshotHelpers'
-import type { MemoryEventSnapshot, ParticipantSnapshot, TimestampLike } from '@/services/atlas2026/snapshotHelpers'
-import { STEP_STATUS } from '@/services/atlas2026/stepGraph'
-import type { RouteStep } from '@/services/atlas2026/stepGraph'
+import { toMillis, toRoundedNumber, type MemoryEventSnapshot, type ParticipantSnapshot, type TimestampLike } from '@/services/atlas2026/snapshotHelpers'
+import { STEP_STATUS, type RouteStep } from '@/services/atlas2026/stepGraph'
+import { isStepOverdue, stepAgeHours } from './stepTiming'
 
 interface ExecutionRoute {
   id?: string
@@ -80,18 +78,10 @@ export function buildExecutionSnapshot({
     ? scopedSteps.filter((step) => step.status === STEP_STATUS.completed).length / scopedSteps.length
     : 0
 
-  const stepAgeHours = scopedSteps.map((step) => {
-    const base = toMillis(step.updatedAt || step.createdAt)
-    const ageHours = base ? (now - base) / (1000 * 60 * 60) : 0
-    return { ...step, ageHours: Number(ageHours.toFixed(1)) }
-  })
-  const overdueSteps = stepAgeHours.filter(
-    (step) =>
-      [STEP_STATUS.pending, STEP_STATUS.inProgress, STEP_STATUS.blocked].some((status) => status === step.status) &&
-      step.ageHours >= slaThresholdHours
-  )
-  const averageAgeHours = stepAgeHours.length
-    ? stepAgeHours.reduce((sum, step) => sum + step.ageHours, 0) / stepAgeHours.length
+  const stepAges = scopedSteps.map((step) => ({ ...step, ageHours: toRoundedNumber(stepAgeHours(step, now), 1) }))
+  const overdueSteps = stepAges.filter((step) => isStepOverdue(step.status, step.ageHours, slaThresholdHours))
+  const averageAgeHours = stepAges.length
+    ? stepAges.reduce((sum, step) => sum + step.ageHours, 0) / stepAges.length
     : 0
 
   return {

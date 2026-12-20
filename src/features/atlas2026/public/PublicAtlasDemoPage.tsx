@@ -3,15 +3,13 @@ import { AtlasCloseButton, AtlasInsetCard, AtlasTextButton } from '@/features/at
 import ZCodeCircle from '@/features/atlas2026/components/ZCodeCircle'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import { buildReferralQueueUpdate } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
-import { enqueuePublicReferralQueueRecord, loadPublicReferralQueueRecords } from '@/features/atlas2026/singlepane/data-access/publicReferralRepository'
+import { buildReferralRecord } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
+import { enqueuePublicReferralQueueRecord } from '@/features/atlas2026/singlepane/data-access/publicReferralRepository'
 import type {
   AtlasRole,
   DomainLoad,
   EnrolleeProfile,
-  NavigatorProgramState,
-  PartnerReferralSubmissionInput,
-  UnassignedEnrolleePickupRecord
+  PartnerReferralSubmissionInput
 } from '@/features/atlas2026/shared/contracts'
 import { isSystemAdmin, normalizeAtlasRoleKey } from '@/features/atlas2026/singlepane/domain/roles'
 import { useSupabaseAuth } from '@/auth/SupabaseAuthProvider'
@@ -30,13 +28,6 @@ const DEMO_STEP_COLORS = [SP_COLORS.red, SP_COLORS.yellow, SP_COLORS.deepGreen] 
 const SINGLE_PANE_ROLE_SESSION_KEY = 'atlas2026.singlepane.session.role'
 const SINGLE_PANE_ACTIVE_MENU_SESSION_KEY = 'atlas2026.singlepane.session.active-menu'
 const SINGLE_PANE_REMOTE_SESSION_KEY = 'atlas2026.singlepane.session.remote-session'
-const EMPTY_PROGRAM_STATE: NavigatorProgramState = {
-  pickupQueue: [],
-  selfAssessments: [],
-  supervisionSessions: [],
-  intervalAssessmentRules: [],
-  updatedAtIso: new Date().toISOString()
-}
 type DemoWorkspace = 'referral' | 'profile' | 'station'
 
 // Curated sample profile for demo step 2 so reviewers see the narrative enrollee
@@ -139,23 +130,11 @@ export default function PublicAtlasDemoPage() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
   const [isUnlocked, setIsUnlocked] = React.useState(() => readDemoAccessState())
   const [activeWorkspace, setActiveWorkspace] = React.useState<DemoWorkspace | null>(null)
-  const [recentPublicReferrals, setRecentPublicReferrals] = React.useState<UnassignedEnrolleePickupRecord[]>([])
 
   const expectedPasscode = (import.meta.env.VITE_ATLAS_DEMO_PASSCODE || '').trim()
   // The JWT claim may still carry `administrator`; normalization maps it onto t4plus.
   const isAdministrator = isSystemAdmin(normalizeAtlasRoleKey(session?.user?.app_metadata?.atlas_role))
   const hasConfiguredPasscode = expectedPasscode.length > 0
-
-  React.useEffect(() => {
-    let isMounted = true
-    void loadPublicReferralQueueRecords().then((records) => {
-      if (!isMounted) return
-      setRecentPublicReferrals(records)
-    })
-    return () => {
-      isMounted = false
-    }
-  }, [])
 
   React.useEffect(() => {
     if (isAdministrator && !isUnlocked) {
@@ -205,21 +184,15 @@ export default function PublicAtlasDemoPage() {
     setActiveWorkspace(workspace)
   }
 
-  async function enqueueRecord(record: UnassignedEnrolleePickupRecord) {
-    await enqueuePublicReferralQueueRecord(record)
-    setRecentPublicReferrals((current) => [record, ...current.filter((item) => item.id !== record.id)])
-  }
-
   async function submitPublicReferral(input: PartnerReferralSubmissionInput) {
-    const { nextRecord } = buildReferralQueueUpdate(input, EMPTY_PROGRAM_STATE, {
+    const nextRecord = buildReferralRecord(input, {
       accountFullName: session?.user.user_metadata?.full_name || 'public referral intake',
       accountOrganization: 'atlas public demo',
       partnerStationOrganizationName: input.partnerOrganizationName.trim() || null,
       actorRoleLabel: session ? 'authenticated website user' : 'public website visitor',
       sourceLabel: 'public demo referral form'
     })
-    await enqueueRecord(nextRecord)
-    return nextRecord
+    return enqueuePublicReferralQueueRecord(nextRecord, input)
   }
 
   if (!isUnlocked) {
@@ -399,7 +372,6 @@ export default function PublicAtlasDemoPage() {
             <PartnerReferralWorkflowPanel
               defaultReferrerName={session?.user.user_metadata?.full_name || ''}
               defaultPartnerOrganizationName=""
-              recentReferrals={recentPublicReferrals}
               onSubmit={submitPublicReferral}
               accentColor="var(--atlas-signal-lucid-green)"
             />

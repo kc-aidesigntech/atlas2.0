@@ -21,8 +21,6 @@ import type {
   ZCodeDomainSurveyHistorySummary
 } from '@/features/atlas2026/shared/contracts'
 
-// Shared admin-section contracts keep extracted components aligned with the parent's
-// data model so refactors do not silently loosen type guarantees.
 export type CombinedEnrolleeRow =
   | { kind: 'existing'; id: string; profile: EnrolleeProfile; intake: EnrolleeIntakeRecord }
   | { kind: 'custom'; id: string; record: AdminPortalCustomEnrolleeRecord }
@@ -103,7 +101,7 @@ export interface AdminOrganizationsSectionDataProps {
   setSelectedOrganizationId: (value: string | null) => void
   combinedPeople: AdminPortalPersonRecord[]
   organizationDraft: AdminPortalOrganizationRecord | null
-  organizationTypeOptions: readonly string[]
+  organizationTypeOptions: readonly AdminPortalOrganizationRecord['type'][]
   handleSaveOrganizationDraft: () => Promise<void>
   handleDeleteOrganization: (organization: AdminPortalOrganizationRecord) => Promise<void>
   onOpenPerson: (personId: string) => void

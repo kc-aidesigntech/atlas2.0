@@ -6,3 +6,6 @@ schemas = ["public", "graphql_public", "atlas"]
 # Calendar clients present the private link instead of a JSON Web Token (JWT).
 [functions.personal-calendar]
 verify_jwt = false
+
+[functions.atlas-processor]
+verify_jwt = true

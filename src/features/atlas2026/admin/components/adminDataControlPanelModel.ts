@@ -192,6 +192,8 @@ export const ADMIN_SELECTED_ORGANIZATION_KEY = 'atlas2026.admin.session.selected
 export const ADMIN_PERMISSION_INTERACTION_KEY = 'atlas2026.admin.session.permission-interaction'
 export const ADMIN_PERMISSION_RECORD_KIND_KEY = 'atlas2026.admin.session.permission-record-kind'
 export const ADMIN_SELECTED_PERMISSION_ROLE_KEY = 'atlas2026.admin.session.permission-role'
+const ADMIN_NAVIGATION_KEYS = new Set([ADMIN_ACTIVE_SECTION_KEY, ADMIN_PERMISSION_INTERACTION_KEY,
+  ADMIN_PERMISSION_RECORD_KIND_KEY, ADMIN_SELECTED_PERMISSION_ROLE_KEY])
 
 export type AdminPermissionInteraction = 'navigate' | 'edit'
 export type AdminPermissionRecordKind = 'person' | 'role'
@@ -245,7 +247,7 @@ export const ADMIN_Z_CODE_PARENT_CODES = DEFAULT_SERVICE_CAPACITY_SECTIONS.map((
 )
 
 export function readAdminSessionValue(key: string) {
-  if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return null
+  if (typeof window === 'undefined' || !ADMIN_NAVIGATION_KEYS.has(key)) return null
   try {
     return window.sessionStorage.getItem(key)
   } catch {
@@ -254,7 +256,7 @@ export function readAdminSessionValue(key: string) {
 }
 
 export function writeAdminSessionValue(key: string, value: string | null) {
-  if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return
+  if (typeof window === 'undefined' || !ADMIN_NAVIGATION_KEYS.has(key)) return
   try {
     if (!value) {
       window.sessionStorage.removeItem(key)

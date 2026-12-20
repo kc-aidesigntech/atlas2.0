@@ -1,9 +1,9 @@
 /**
- * Client for Atlas Scribe draft note generation via the Heroku Model Context
- * Protocol (MCP) service → RunPod Ollama. Produces a Subjective, Objective,
+ * Client for Atlas Scribe draft note generation via the authorized Model Context
+ * Protocol (MCP) relay. Produces a Subjective, Objective,
  * Assessment, Plan (SOAP) structured note from an encounter transcript.
  */
-import { getAtlasMcpBearer, getGenerateSoapNoteUrl } from './atlasMcpEnv'
+import { callProcessor } from './processorRelay'
 
 export interface SoapNoteSections {
   subjective: string
@@ -47,25 +47,15 @@ function readSection(data: Record<string, unknown>, key: keyof SoapNoteSections)
  */
 export async function generateSoapNote(
   transcript: string,
-  encounterContext?: string
+  encounterContext?: string,
+  expectedUserId?: string
 ): Promise<GenerateSoapNoteResult> {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
-  const bearer = getAtlasMcpBearer()
-  if (bearer) headers.authorization = `Bearer ${bearer}`
-
+  if (!transcript.trim()) return buildOfflineSoapNote(transcript)
   try {
-    const response = await fetch(getGenerateSoapNoteUrl(), {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        transcript,
-        ...(encounterContext?.trim() ? { encounterContext: encounterContext.trim() } : {})
-      })
-    })
-    if (!response.ok) {
-      throw new Error(`SOAP note request failed with status ${response.status}`)
-    }
-    const data = (await response.json()) as Record<string, unknown>
+    const data = await callProcessor('generate-soap-note', () => ({
+      transcript,
+      ...(encounterContext?.trim() ? { encounterContext: encounterContext.trim() } : {})
+    }), expectedUserId)
     const sections: SoapNoteSections = {
       subjective: readSection(data, 'subjective'),
       objective: readSection(data, 'objective'),
@@ -79,9 +69,7 @@ export async function generateSoapNote(
         usedFallback: Boolean(data?.fallback)
       }
     }
-  } catch (error) {
-    console.warn('SOAP note request failed; using local transcript-preserving fallback.', error)
-  }
+  } catch { /* The transcript stays in the locally editable fallback. */ }
 
   return buildOfflineSoapNote(transcript)
 }

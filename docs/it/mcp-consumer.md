@@ -1,79 +1,39 @@
-# Atlas Model Context Protocol Consumer Handshake
+# Atlas Model Context Protocol (MCP) consumer
 
-This Atlas runbook documents only the web application's handshake with the deployed Model Context Protocol (MCP) service. The sibling `atlas-mcp-server` repository owns MCP deployment and the Graphics Processing Unit (GPU) infrastructure behind it.
+The web app sends approved operations through the Supabase `atlas-processor` Edge Function. It **does not call the MCP server directly**. The browser uses its own Atlas session to reach the relay; the relay uses a separate, server-only bearer to reach the processor. Leaving processing off does not disable manual notes or the local inference and reflection fallbacks.
 
-For RunPod, Ollama, Caddy, Secure Shell (SSH), ports, pod sizing, startup commands, and MCP-side Heroku configuration, use `../atlas-mcp-server/Runpod_VM.md` (the sibling repo's `Runpod_VM.md`).
+## Configure one operation
 
-## Deployed application identity
+1. In the **Atlas web build**, set `VITE_ATLAS_PROCESSOR_OPERATIONS` to a comma-separated list of the operation names you intend to use. It is empty by default. Atlas uses its existing Supabase project address and publishable key. Rebuild after changing Vite settings.
+2. On the **Edge Function**, enable those operations in `ATLAS_PROCESSOR_OPERATIONS`, set `ATLAS_PROCESSOR_WEB_ORIGINS` to the exact approved Hypertext Transfer Protocol Secure (HTTPS) web origins, and set `ATLAS_MCP_APPROVED_ORIGIN` to the approved MCP origin without a path. Include the Scribe origin if it is on a separate hostname. Set the **server secret** `ATLAS_MCP_BEARER_TOKEN` to match the upstream server. Scope each list to the deployment.
+3. Keep gateway token verification (`verify_jwt = true`) enabled for `atlas-processor`. The relay also checks the user against Supabase Authentication and calls `atlas.fn_has_permission` using that user's token. It uses `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEYS.default` (or legacy `SUPABASE_ANON_KEY`), not a service-role key, for these checks. Install the [processor permission keys](../../supabase/migrations/20261220194914_processor_permissions.sql) and deploy the `atlas-processor` function to the same project as the web app.
+4. Configure the upstream in its own repository. The sibling [atlas-mcp-server/Runpod_VM.md](https://github.com/kc-aidesigntech/atlas-mcp-server/blob/HEAD/Runpod_VM.md) covers the RunPod virtual machine and model service. Ollama handles inference, reflections and notes; `/transcribe` forwards to Whisper at the upstream server's `WHISPER_BASE_URL`. Approve the actual destination and data handling before enabling the flow; an endpoint in source is not proof of a deployment or its retention settings.
 
-- Atlas web Heroku app: `atlas-simplified`
-- MCP Heroku app: `atlas-mcp-server`
-- MCP Uniform Resource Locator (URL): `https://atlas-mcp-server-1117efe08e58.herokuapp.com`
+Do **not** put a processor bearer in `VITE_*`. The old browser MCP base, bearer and per-endpoint demo/reflection settings are not fallbacks for the relay. Remove old browser credentials from build configuration and rotate any still-accepted upstream token that was previously published. The public Atlas key and the signed-in user's session are not substitutes for the upstream bearer.
 
-Atlas calls these MCP routes:
+## Requests and fallbacks
 
-- `POST /infer-zcodes` for referral Z-code inference
-- `POST /summarize-create-session` for Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) supervisor reflection
-- `POST /transcribe` for Atlas Scribe audio chunk transcription (Whisper on the RunPod Virtual Machine (VM))
-- `POST /generate-soap-note` for Atlas Scribe Subjective, Objective, Assessment, Plan (SOAP) note generation (Ollama)
+The client probes `GET <project>/functions/v1/atlas-processor/<operation>` **without content**. A positive response must name the same operation. Only then does it construct and send the JavaScript Object Notation (JSON) body by `POST`. The relay rechecks the permission on that request, validates its fields, and posts to the fixed upstream path. It does not forward the user's Atlas token to MCP.
 
-## Required Atlas environment variables
+| Operation and permission | Input and output | If unavailable |
+|---|---|---|
+| `infer-zcodes` · `pickup.claim` | Situation categories, background notes and referrer message; expects at least two valid unique Z-codes and uses up to four. It does not send a separate name or contact field. | Atlas applies local category/note rules. A public visitor does not need processor access to submit a referral. |
+| `summarize-create-session` · `supervision.give` | Navigator and supervisor names plus up to ten Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) sessions, oldest to newest; expects nonempty `reflectionText`. | The local reflection uses the supplied session notes. Its presence does not prove a model generated it. |
+| `transcribe` · `scribe.process` | One recorded audio segment (`audioBase64`, `mimeType`, optional `language`); expects `text` and optional `model`. | Without authorization recording is unavailable. A failed segment during an authorized recording leaves a gap; it is not transcribed locally. |
+| `generate-soap-note` · `scribe.process` | Nonempty transcript and optional encounter label; returns Subjective, Objective, Assessment, Plan (SOAP) sections and may identify a fallback. | Atlas keeps the available transcript and produces an editable fallback, not missing speech or inferred clinical facts. |
 
-Set only these MCP variables on `atlas-simplified`, then redeploy so Vite embeds them:
+`scribe.process` has **no ordinary tier grant by default**. The normal system-administrator bypass still applies, but it does not turn on a disabled or unconfigured processor. The relay's `alayacare` operation has a separate `alayacare.read` check, approved broker origin, tenant and bearer; it is not an MCP route.
 
-```dotenv
-VITE_ATLAS_MCP_BASE_URL=https://atlas-mcp-server-1117efe08e58.herokuapp.com
-VITE_ATLAS_MCP_BEARER=<shared-long-random-token>
-```
+## Optional AlayaCare broker
 
-`VITE_ATLAS_MCP_BEARER` must match `ATLAS_MCP_BEARER_TOKEN` on `atlas-mcp-server`. Atlas appends the route paths above to `VITE_ATLAS_MCP_BASE_URL`.
+Leave `alayacare` out of both operation lists until the broker implements this contract. The Edge Function uses `ATLAS_ALAYACARE_APPROVED_ORIGIN`, `ATLAS_ALAYACARE_BROKER_TOKEN` and `ATLAS_ALAYACARE_TENANT_ID`. The browser never supplies a broker address, credential, user identity or tenant. `alayacare.read` is not seeded on any tier.
 
-The former `VITE_ATLAS_DEMO_INFERENCE_*` variables and `VITE_ATLAS_CREATE_REFLECTION_URL` are legacy and are no longer Atlas configuration guidance.
+The relay sends `POST /atlas/query` with the allowlisted read resource and filters in the body (`resource`, `filters`). It sets `X-Atlas-User-ID` to the verified Atlas user, `X-Tenant-ID` to its configured tenant, and authenticates with the separate broker bearer. The broker must authenticate the relay and restrict every list and detail lookup to the mapped user and tenant, including searches, assessments, clinical notes, forms and care plans. It returns `{ atlasUserId, tenantId, data }`; the relay checks both identifiers before returning `data`. A historical unauthenticated read endpoint does not satisfy this contract. Test two users with disjoint scopes against the deployed broker before enabling it.
 
-## Consumer contracts
+## Verify and diagnose
 
-The MCP app owns endpoint implementation, prompt behavior, model routing, and upstream Ollama availability. Atlas owns request construction, bearer authentication, response consumption, and user-facing fallback behavior.
-
-For `POST /summarize-create-session`, Atlas sends `navigatorName`, `supervisorName`, and up to 10 chronological `sessions` containing the saved C.R.E.A.T.E. fields. It expects:
-
-```json
-{ "reflectionText": "3–4 sentence supervisor-to-navigator reflection…", "model": "qwen2.5:3b-instruct" }
-```
-
-If MCP or Ollama is unavailable, Atlas uses the deterministic local reflection fallback in `createReflectionService.ts`.
-
-For `POST /transcribe` (Atlas Scribe), Atlas sends one recorded audio segment per request as JavaScript Object Notation (JSON):
-
-```json
-{ "audioBase64": "<base64 WebM/Opus or MP4 audio>", "mimeType": "audio/webm;codecs=opus", "language": "en" }
-```
-
-and expects `{ "text": "transcribed speech…", "model": "Systran/faster-whisper-small" }`. Segments are ~45 seconds so each request completes well inside Heroku's 30-second router timeout. Audio is processed in memory only on both sides; it is never persisted.
-
-For `POST /generate-soap-note` (Atlas Scribe), Atlas sends:
-
-```json
-{ "transcript": "full assembled conversation transcript", "encounterContext": "optional label" }
-```
-
-and expects `{ "subjective": "…", "objective": "…", "assessment": "…", "plan": "…", "model": "qwen2.5:3b-instruct", "fallback": false }`. If MCP or Ollama is unavailable, Atlas uses the transcript-preserving local fallback in `generateSoapNoteService.ts` so the encounter is never lost.
-
-The MCP app reaches Whisper via its own `WHISPER_BASE_URL` environment variable (see the sibling repo's `Runpod_VM.md` for the Whisper server deployment).
-
-## Atlas verification
-
-1. Confirm browser requests target `{VITE_ATLAS_MCP_BASE_URL}/infer-zcodes` and `{VITE_ATLAS_MCP_BASE_URL}/summarize-create-session`.
-2. Confirm each request sends `Authorization: Bearer <VITE_ATLAS_MCP_BEARER>`.
-3. Submit a referral and verify inferred Z-codes appear on the enrollee profile.
-4. Save a C.R.E.A.T.E. session and verify the generated reflection appears.
-5. Confirm the local reflection fallback still appears when MCP is unavailable.
-6. Open `/scribe`, record a short test conversation, and verify transcript text streams in per chunk and a SOAP draft appears after stop.
-7. Confirm the scribe transcript-preserving fallback note appears when MCP or Ollama is unavailable.
-
-For MCP logs, allowed origins, bearer-token parity, RunPod connectivity, or Ollama failures, continue troubleshooting in `../atlas-mcp-server/Runpod_VM.md`.
-
-## Security posture
-
-- Treat `VITE_ATLAS_MCP_BEARER` as a browser-visible demo credential, not a server-side secret.
-- Do not expose Supabase service keys or other privileged credentials in frontend runtime variables.
-- Configure allowed Atlas origins in the MCP app as documented by the sibling repository.
+- In a test deployment, use synthetic input and the actual account to be tested. With the operation off or the account denied, confirm the local workflow still works and no processor input is sent. With it enabled and authorized, verify the browser contacts **only its configured Supabase relay** and a successful `POST` returns the expected operation output. Do not copy request bodies or authorization headers into a ticket.
+- A `200` availability probe establishes configuration and caller permission, **not upstream health**. `401` points to the caller's session/gateway; `403` to the origin or permission check; `503` to absent or disabled relay configuration. A valid probe followed by `502` can indicate upstream credentials, connectivity, a model failure or an unusable response. The sibling `/health` endpoint requires its configured bearer and does not exercise Whisper or Ollama.
+- For recording and encounter verification, use the [Scribe runbook](scribe.md). The [relay handler](../../supabase/functions/atlas-processor/handler.ts) and [operation map](../../supabase/functions/_shared/processorProtocol.ts) define the current consumer contract.
+- Locally, run `node --experimental-strip-types --test scripts/test-processor-transport.mjs scripts/test-mobile-session-storage.mjs` and `python3 scripts/test-manual-scribe.py`. For a staging-only reflection check, `verification/generate_pilot_create_reflection.mjs` uses `ATLAS_PILOT_SUPABASE_URL`, `ATLAS_PILOT_PUBLISHABLE_KEY` and a short-lived `ATLAS_PILOT_USER_TOKEN`. It reports only success or failure.
+- Before real protected health information (PHI), retain the site's destination/operation approval, applicable Business Associate Agreements (BAAs) covering the actual processors and subprocessors, and synthetic evidence of individual allow/deny, certificate validation, gateway and processor log redaction, and upstream retention/deletion. The relay rejects redirects and never logs bodies or credentials. This repository does not establish how a deployed gateway, model host, or broker logs or retains a request.

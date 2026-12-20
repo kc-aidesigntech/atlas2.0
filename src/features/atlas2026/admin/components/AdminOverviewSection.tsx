@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Building2, GitBranch, Trash2, Users } from 'lucide-react'
 import { AtlasInsetCard, AtlasStatusPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { confirmLegacyDeviceReferrals } from '@/features/atlas2026/singlepane/data-access/legacyReferralReconciliation'
 import type { AdminOverviewSectionDataProps, StatusPillComponentType } from '@/features/atlas2026/admin/components/types'
 
 interface AdminOverviewSectionProps extends AdminOverviewSectionDataProps {
@@ -49,6 +50,7 @@ export default function AdminOverviewSection({
 }: AdminOverviewSectionProps) {
   const [deletionReasonBySubmissionId, setDeletionReasonBySubmissionId] = useState<Record<string, string>>({})
   const [deletionOtherReasonBySubmissionId, setDeletionOtherReasonBySubmissionId] = useState<Record<string, string>>({})
+  const [deviceCheck, setDeviceCheck] = useState<'idle' | 'checking' | 'absent' | 'removed' | 'retained'>('idle')
 
   async function handleDeleteSubmission(submissionId: string) {
     const reasonCode = (deletionReasonBySubmissionId[submissionId] || '').trim()
@@ -127,6 +129,16 @@ export default function AdminOverviewSection({
           {!enrollmentRequests.length ? (
             <small className="text-[13px] text-[var(--foreground-secondary)]">No pending enrollment traffic is waiting right now.</small>
           ) : null}
+          <p>Close older Atlas tabs on this device before checking legacy referrals. Only an exact, complete server match removes the device copy.</p>
+          <AtlasTextButton type="button" disabled={deviceCheck === 'checking'} onClick={async () => {
+            setDeviceCheck('checking')
+            setDeviceCheck(await confirmLegacyDeviceReferrals())
+          }}>Check legacy device referrals</AtlasTextButton>
+          <small role="status">{{
+            idle: '', checking: 'Checking…', absent: 'No old referral queue on this device.',
+            removed: 'All entries confirmed. The old device copy was removed.',
+            retained: 'Not fully confirmed. Nothing was removed or resubmitted. Contact the intake coordinator for reconciliation.'
+          }[deviceCheck]}</small>
         </div>
       </AtlasInsetCard>
 

@@ -47,38 +47,6 @@ export function cadenceDays(cadence: IntervalAssessmentRule['cadence']) {
   return 90
 }
 
-export function loadImageElement(objectUrl: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('Unable to process image file.'))
-    image.src = objectUrl
-  })
-}
-
-/**
- * Offline / unsigned-in fallback: shrink the photo before writing a data Uniform Resource Locator (URL) so
- * account settings never exceed browser localStorage quota (QuotaExceededError).
- */
-export async function compressImageToDataUrl(file: File, maxEdge = 512, quality = 0.82) {
-  const objectUrl = URL.createObjectURL(file)
-  try {
-    const image = await loadImageElement(objectUrl)
-    const scale = Math.min(1, maxEdge / Math.max(image.width || 1, image.height || 1))
-    const width = Math.max(1, Math.round((image.width || 1) * scale))
-    const height = Math.max(1, Math.round((image.height || 1) * scale))
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('Unable to process image file.')
-    context.drawImage(image, 0, 0, width, height)
-    return canvas.toDataURL('image/jpeg', quality)
-  } finally {
-    URL.revokeObjectURL(objectUrl)
-  }
-}
-
 export function buildIntervalDueItems(
   rules: IntervalAssessmentRule[],
   selfAssessments: NavigatorSelfAssessmentRecord[],

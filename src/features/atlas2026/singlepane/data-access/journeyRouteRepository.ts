@@ -12,15 +12,30 @@ import {
 } from '@atlas/shared'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
+import { captureWorkspaceSession } from '@/auth/workspacePrivacy'
 
 // Cache per enrollment to prevent duplicate route reads while timeline views mount concurrently.
-const routeCandidatesCache = new Map<string, RouteCandidateRecord[]>()
-const routeCandidatesInFlight = new Map<string, Promise<RouteCandidateRecord[]>>()
-const journeyStationMarkersCache = new Map<string, JourneyStationMarker[]>()
-const journeyStationMarkersInFlight = new Map<string, Promise<JourneyStationMarker[]>>()
+function newRouteMemory() {
+  return {
+    routeCandidatesCache: new Map<string, RouteCandidateRecord[]>(),
+    routeCandidatesInFlight: new Map<string, Promise<RouteCandidateRecord[]>>(),
+    journeyStationMarkersCache: new Map<string, JourneyStationMarker[]>(),
+    journeyStationMarkersInFlight: new Map<string, Promise<JourneyStationMarker[]>>()
+  }
+}
+
+function routeMemory() {
+  const owner = captureWorkspaceSession()
+  const cached = owner.memory.get('route-memory') as ReturnType<typeof newRouteMemory> | undefined
+  if (cached) return cached
+  const next = newRouteMemory()
+  if (owner.accountId) owner.memory.set('route-memory', next)
+  return next
+}
 
 export async function loadRouteCandidates(enrollmentId?: string): Promise<RouteCandidateRecord[]> {
   if (!enrollmentId || !hasSupabaseConfig || !supabase) return []
+  const { routeCandidatesCache, routeCandidatesInFlight } = routeMemory()
   const cached = routeCandidatesCache.get(enrollmentId)
   if (cached) return cached
   const existingRequest = routeCandidatesInFlight.get(enrollmentId)
@@ -60,6 +75,7 @@ export async function prefetchRouteCandidatesForEnrollments(enrollmentIds: strin
 }
 
 export function invalidateRouteCandidatesCache(enrollmentId?: string | null) {
+  const { routeCandidatesCache, routeCandidatesInFlight } = routeMemory()
   const normalizedEnrollmentId = (enrollmentId || '').trim()
   if (!normalizedEnrollmentId) {
     routeCandidatesCache.clear()
@@ -88,6 +104,7 @@ export async function loadAdminDataQuality(): Promise<AdminDataQualityMetric[]> 
 
 export async function loadJourneyStationMarkers(enrollmentId?: string, enrolleeId?: string): Promise<JourneyStationMarker[]> {
   if (!enrollmentId) return []
+  const { journeyStationMarkersCache, journeyStationMarkersInFlight } = routeMemory()
   const cached = journeyStationMarkersCache.get(enrollmentId)
   if (cached) return cached
   const existingRequest = journeyStationMarkersInFlight.get(enrollmentId)
@@ -134,6 +151,7 @@ export async function prefetchJourneyStationMarkersForEnrollments(
 }
 
 export function invalidateJourneyStationMarkersCache(enrollmentId?: string | null) {
+  const { journeyStationMarkersCache, journeyStationMarkersInFlight } = routeMemory()
   const normalizedEnrollmentId = (enrollmentId || '').trim()
   if (!normalizedEnrollmentId) {
     journeyStationMarkersCache.clear()

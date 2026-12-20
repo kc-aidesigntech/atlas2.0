@@ -1,18 +1,24 @@
 # Personal work calendars
 
 ## Use the planner book
-In **My Wallet**, open the **Calendar** tab immediately after **Planner**. The two tabs keep the same selected date. Choose **My schedule** for your held shifts and blocked time, or **Team schedule** for the published roster you can see. Select a shift to open the existing coverage actions.
+In **My Wallet**, open **Calendar** next to **Planner**. The tab is available to staff who can take respite shifts, sit the warm line or supervise. Both tabs keep the same selected date. Choose **My schedule** for your held shifts and blocked time, or **Team schedule** for the published roster you can see. Select a shift for its coverage actions.
 
 Open **Schedule settings → My unavailability**, or **Set unavailability** from Planner. For example, to block two mornings for a class, name a set, choose when it starts, draw Monday 8 am–noon, and copy the block to Wednesday. Choose weekly and a through date if the class ends this term. The timeline shows your published shifts separately from the times you are editing. You can enter exact times without dragging, select a whole day, and edit overnight blocks. Times follow the set’s time zone. The set name is private.
 
-Review the date range and affected assignments before saving. Saving unavailable time takes effect without approval. **It does not release a shift**: you still hold a conflicting assignment until coverage changes. Open the shift to offer it or propose a swap. For a dated absence that needs a decision, use **Requests & updates** instead.
+Review the date range and affected assignments before saving. Unavailability takes effect without approval. **It does not release a shift**: you still hold a conflicting assignment until coverage changes. Open the shift to offer it or propose a swap. For a dated absence that needs a decision, use **Requests & updates** instead. Approval blocks those dates; it does not reassign existing coverage.
 
 Schedulers use **Schedule settings → Team scheduling**. Select individual shifts, the visible selection, or the week; preview a copy, date/time move, reassignment, or return to open coverage. Saving a draft does not change anyone’s published calendar. Resolve conflicts, review the affected people and dates, then publish. A moved shift keeps its calendar identity; a copy is a new shift. Staff can open **Offers** for assignment updates and coverage requests.
 
 To publish just one new shift immediately, open **Single-shift publication** under **Team scheduling**. The form starts on the selected day, accepts a note, and does not publish the private draft.
 
+## Coverage and attendance
+
+- **Offer** keeps you assigned until someone takes the shift; you can reclaim your offer while you still hold it. **Release** returns the slot to open coverage immediately. **Complete** keeps the holder and reports in history but removes the shift from the active planner and personal feed.
+- During a shift you hold, submit the **huddle** and **end of the day (EOTD)** reports. The huddle flashes after ten minutes; the EOTD reminder flashes in the last 30 minutes and is due ten minutes before the end. The “it sucked” and “confused” answers flag the report for supervision. A Coordinator does not have the **My shifts** tab; **Calendar** is separate.
+- Supervisors record callouts and no-call no-shows. Three callouts or one no-call no-show removes a person from open scheduling and reopens future shifts they did not source. They may then work only a stay they sourced. A no-call no-show on a self-sourced stay recommends separation; the scheduling decision does **not** disable their account or change their tier.
+
 ## Staff setup
-**1. Copy your link.** In Atlas, open **My Wallet → Calendar → Schedule settings → Calendar connections**. Choose **Create private link**, then **Copy private link**. Keep Atlas open. If copying is blocked, select the link and press **Ctrl+C** (**Command+C** on a Mac), or touch and hold it and choose **Copy**. This private web address, also called a Uniform Resource Locator (URL), starts with `https://` (Hypertext Transfer Protocol Secure, or HTTPS). Anyone with it can read your published shifts. Paste it only into the app where you want them.
+**1. Copy your link.** In Atlas, open **My Wallet → Calendar → Schedule settings → Calendar connections**. Choose **Create private link**, then **Copy private link**. Keep Atlas open. If copying is blocked, select the link and press **Ctrl+C** (**Command+C** on a Mac), or touch and hold it and choose **Copy**. This private Uniform Resource Locator (URL) uses Hypertext Transfer Protocol Secure (HTTPS). Anyone with it can read the published, unfinished shifts you hold. It does not publish your team roster, unavailability, private notes or reports.
 
 **2. Choose your calendar.** Use the **Which calendar do you use?** menu in Atlas, or follow the matching steps here:
 
@@ -39,15 +45,15 @@ On a publicly reachable deployment, open **Admin controls → Settings → Live 
 Switching on or fetching a feed does **not** prove Google rendered it. Confirmation records a human observation. No Google account credentials, developer keys, or staff shifts are used by the test feed. For repeatable offline verification the local client and database checks below remain available with the switch off.
 
 ## Endpoint and deployment
-Apply the calendar migrations in order through `20261219020000_calendar_set_start.sql` before releasing the updated workspace. For a new feed deployment, deploy the `personal-calendar` Edge Function using `supabase functions deploy personal-calendar --project-ref <project-ref>`. The scheduling workspace does not require a new provider credential or feed address. These are release steps, not prerequisites for running the local tests. The function-specific `verify_jwt = false` in `supabase/config.toml` permits calendar clients to fetch without an Atlas JSON Web Token (JWT); it does not change other functions or anonymous database grants.
+The scheduling features on this page require the calendar migrations in order through `20261219020000_calendar_set_start.sql`. For a new feed deployment, deploy the `personal-calendar` Edge Function using `supabase functions deploy personal-calendar --project-ref <project-ref>`. The scheduling workspace does not require a new provider credential or feed address. These are release steps, not prerequisites for running the local tests. The function-specific `verify_jwt = false` in `supabase/config.toml` permits calendar clients to present the private link instead of an Atlas sign-in token; it does not change other functions or anonymous database grants.
 
-Atlas production has `personal-calendar` version 1 deployed. The six deployed files matched the locally tested files. A live read with an unissued link returned an empty 404 response with `Cache-Control: private, no-store, max-age=0`; a `POST` to the same calendar path returned 405 with `Allow: GET, HEAD`. These checks did not use a staff link or confirm that any provider had displayed a shift.
+To distinguish a deployed function from a missing one without using a staff link, request the personal feed path with an unissued token. The function returns an empty `404` and `Cache-Control: private, no-store, max-age=0`; a `POST` on that path returns `405` with `Allow: GET, HEAD`. Neither result proves that a provider displayed a shift.
 
 The public address is `<VITE_SUPABASE_URL>/functions/v1/personal-calendar/atlas-shifts.ics?key=<private-token>`. The web app uses its existing HTTPS project address and publishable key. The Edge Function uses the platform’s `SUPABASE_URL` plus `SUPABASE_SECRET_KEYS.default` (or legacy `SUPABASE_SERVICE_ROLE_KEY`); neither private service credential belongs in the browser. The `atlas` schema must be exposed to the Supabase Data Application Programming Interface (API), as it is for the planner. Label addresses by function name in telemetry. Never record the full address, request query, credential headers, or calendar contents in application logs, analytics, screenshots or support tickets. Gateway/provider access logs are separate: omit or redact the query there and restrict access to any retained logs.
 
 `GET` and `HEAD` require HTTPS, either directly or terminated by the hosted gateway with `X-Forwarded-Proto: https`. The function does not redirect an insecure request containing a secret. The browser generates a random 256-bit token, sending only a Secure Hash Algorithm 256-bit (SHA-256) digest to the authenticated management calls. Creation, replacement and revocation commit against the current link generation. An account switch or closing the section discards the displayed address. A stale operation prompts a status reload instead of overwriting another window’s link.
 
-Every fetch checks the digest, issuing account, active staff identity and current schedule permissions. Only the server role can call `atlas.fn_read_calendar_feed`; browser sessions use the owner-only `fn_my_calendar_link`, `fn_set_my_calendar_link`, `fn_revoke_my_calendar_link` and `fn_my_calendar_snapshot` calls. Both feed and snapshot use the same published-slot projection. Each event contains a fixed shift-kind summary, start/end in Coordinated Universal Time (UTC), a stable unique identifier (UID) and revision metadata. Clients display times in their selected zone. Edits preserve the UID; offering, reclaiming or editing private notes does not create a new event.
+Every personal fetch checks the digest, issuing account, active staff identity and current schedule permissions. Only the server role can call `atlas.fn_read_calendar_feed`; browser sessions use the owner-only `fn_my_calendar_link`, `fn_set_my_calendar_link`, `fn_revoke_my_calendar_link` and `fn_my_calendar_snapshot` calls. The feed and download include the same permitted shift kinds: only the owner's covered or offered slots, never completed or cancelled slots. Each event contains the shift kind, start/end in Coordinated Universal Time (UTC), a stable unique identifier (UID) and revision metadata. Clients display times in their selected zone. Moving a shift preserves the UID; editing a private note does not create an event.
 
 ## Planner fails to load
 If Calendar reports `fn_calendar_planner_load` missing from the schema cache (404) and the wallet’s `shift_slots` count fails (400), check the database behind the **same project address as the browser**. These requests read the schedule database, not the subscription Edge Function. Run this read-only check:
@@ -64,7 +70,7 @@ select to_regprocedure('atlas.fn_calendar_planner_load(timestamptz,timestamptz)'
 
 If the personal-calendar migration stops with `42501: permission denied to set parameter "request.jwt.claims"`, it is an older copy. Use the corrected `20261218240000_personal_calendar.sql`: it checks the link owner’s account and schedule permissions without changing the caller’s identity. Retry the rolled-back migration, then continue with the remaining migrations in order. No change to database privileges is needed.
 
-On December 19, 2026 (UTC), all nine calendar migrations were confirmed in the live project. All five existing shift slots remained. Signed-in requests to both the planner and the wallet count returned 200; the open respite count was zero.
+For a pre-cutover roster, rehearse the [legacy mapping checks](../../verification/calendar_legacy.sql) in the disposable database runner. Matching bookings map to a shared `shift_slots` row; originals remain in `respite_shifts_legacy` with their mapping. Ambiguous bookings or conflicting holders require review, not deletion or a retry against production data.
 
 ## Diagnosing a refresh
 - **An app is stale but the link works:** check the provider’s polling interval, make sure the calendar was subscribed rather than imported, and check the display time zone. Direct reads return `text/calendar` with `Cache-Control: private, no-store`; provider-side cached copies may remain.
@@ -83,15 +89,10 @@ npm run test:calendar
 
 For the [database lifecycle checks](../../verification/calendar-local.md), run `npm run test:calendar:database` with PostgreSQL 15+ server tools installed. For the [desktop and touch notebook walkthroughs](../../verification/calendar-browser.md), run `npm run test:calendar:browser` with Python Playwright and Chrome installed. Neither suite needs a hosted connection.
 
-### Real calendar client result — December 18, 2026
-Khal 0.13.0 imported an `.ics` file from the Atlas renderer into a disposable calendar configured for `America/Los_Angeles`. On March 14, 2027, it listed **Respite shift 01:30–03:30** across the spring clock change (one elapsed hour) and **Warm-line shift 11:00–12:00**. The imported respite event retained the Atlas UID.
-
-Vdirsyncer 0.20.0 fetched those same bytes from a certificate-verified, loopback-only HTTPS feed into a second calendar. After the fixture extended the respite shift and removed the warm-line shift, another sync made khal list **one Respite shift, 01:30–04:30**, and **no warm-line shift**. The imported snapshot still listed both original shifts. Vdirsyncer assigns its own storage identifiers, so this refresh check compares the actual calendar entries, not its internal identifiers.
-
-Reproduce with Node, `uv` and OpenSSL:
+To compare a file import with a subscription refresh using actual calendar clients, run the disposable `khal` and `vdirsyncer` check with Node, `uv` and OpenSSL:
 
 ```sh
 uv run --no-project --script scripts/test-calendar-feed-client.py
 ```
 
-The calendar clients use temporary configurations, stores and a generated certificate. Only synthetic events are served, on `127.0.0.1`. This verifies a real client’s import and manual refresh; it does not verify a hosted gateway, Google Calendar, Apple Calendar, Outlook or any provider’s polling interval.
+The check serves synthetic events over loopback HTTPS, including a shift across a clock change, then updates one shift and removes another. The subscription should reflect both changes; the imported snapshot should not. It does not test a hosted gateway, Google Calendar, Apple Calendar, Outlook or a provider's polling interval.

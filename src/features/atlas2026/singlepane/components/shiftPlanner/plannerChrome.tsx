@@ -1,12 +1,7 @@
-/**
- * Notebook chrome for the shift planner. This motif is the approved exception
- * under My Wallet: a black spiral page with right-edge tabs. It is not the
- * legal pad.
- */
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import { ChevronRight, Check, Clock } from 'lucide-react'
-import spiralSrc from '../../../../../../assets/spiral and hole.png'
+import spiralSrc from '../../assets/planner-binding.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { PillGlow, ShiftKind, ShiftStatus } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
 import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'

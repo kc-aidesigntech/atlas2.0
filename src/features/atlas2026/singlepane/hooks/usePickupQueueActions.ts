@@ -14,13 +14,10 @@ import type {
   UnassignedEnrolleePickupRecord
 } from '@/features/atlas2026/shared/contracts'
 import {
-  assignNavigatorEnrollmentToSelf as persistAssignNavigatorEnrollmentToSelf,
-  materializeClaimedReferralIntoEnrollment,
   saveNavigatorIpsSelfAssessment as persistNavigatorIpsSelfAssessment,
   saveNavigatorIpsccEncounterSubmission as persistNavigatorIpsccEncounterSubmission,
   saveNavigatorProgramState as persistNavigatorProgramState,
-  saveSupervisorIpsAssessment as persistSupervisorIpsAssessment,
-  upsertEnrollmentInferredZCodes
+  saveSupervisorIpsAssessment as persistSupervisorIpsAssessment
 } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
 import {
   enqueuePublicReferralQueueRecord,
@@ -28,7 +25,6 @@ import {
   setPublicReferralQueueRecordStatus
 } from '@/features/atlas2026/singlepane/data-access/publicReferralRepository'
 import { buildReferralQueueUpdate } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
-import { inferZCodesForReferral } from '@/services/atlas2026/inferZCodesService'
 
 type EnsureWriteAllowed = (
   actionKey: 'navigatorProgram.write' | 'partnerReferral.submit',
@@ -40,13 +36,11 @@ interface UsePickupQueueActionsInput {
   accountSettings: AccountSettings
   effectiveAccountSettings: AccountSettings
   effectivePartnerStationProfile: PartnerStationProfile | null
-  currentNavigatorName: string
   mergedNavigatorProgramState: NavigatorProgramState
   setNavigatorProgramState: Dispatch<SetStateAction<NavigatorProgramState>>
   setNavigatorProgramError: Dispatch<SetStateAction<string | null>>
   setPublicQueueRecords: Dispatch<SetStateAction<UnassignedEnrolleePickupRecord[]>>
   ensureWriteAllowed: EnsureWriteAllowed
-  ensureRegulationReviewSettingForEnrollee: (enrolleeId: string, fullName: string) => Promise<unknown>
   refreshAssignmentParityViews: () => Promise<void>
 }
 
@@ -59,20 +53,18 @@ export function usePickupQueueActions({
   accountSettings,
   effectiveAccountSettings,
   effectivePartnerStationProfile,
-  currentNavigatorName,
   mergedNavigatorProgramState,
   setNavigatorProgramState,
   setNavigatorProgramError,
   setPublicQueueRecords,
   ensureWriteAllowed,
-  ensureRegulationReviewSettingForEnrollee,
   refreshAssignmentParityViews
 }: UsePickupQueueActionsInput) {
-  async function saveNavigatorProgramState(state: NavigatorProgramState) {
+  async function saveNavigatorProgramState(state: NavigatorProgramState, saveSchedule = false) {
     ensureWriteAllowed('navigatorProgram.write', 'save navigator program state')
     setNavigatorProgramError(null)
     try {
-      const saved = await persistNavigatorProgramState(state)
+      const saved = await persistNavigatorProgramState({ ...state, pickupQueue: [] }, saveSchedule)
       setNavigatorProgramState(saved)
       return saved
     } catch (error) {
@@ -91,41 +83,13 @@ export function usePickupQueueActions({
     if (!mergedNavigatorProgramState.pickupQueue.some((record) => record.id === trimmedId)) {
       throw new Error(`No referral queue row with id "${trimmedId}" is loaded. Refresh the assignment board and try again.`)
     }
-    const saved = await setPublicReferralQueueRecordStatus(trimmedId, status, {
-      claimedByNavigatorName: status === 'claimed' ? currentNavigatorName : null
-    })
-    setPublicQueueRecords((current) => [saved, ...current.filter((record) => record.id !== saved.id)])
-    return saved
+    await setPublicReferralQueueRecordStatus(trimmedId, status)
+    setPublicQueueRecords((current) => current.map((record) => record.id === trimmedId ? { ...record, status } : record))
   }
 
   async function claimPickupQueueRecord(recordId: string) {
-    ensureWriteAllowed('navigatorProgram.write', 'claim referral queue records')
-    const claimedRecord = mergedNavigatorProgramState.pickupQueue.find((record) => record.id === recordId) || null
-    if (!claimedRecord) {
-      throw new Error('Unable to claim this referral because it is no longer available in your queue view.')
-    }
-    const materialized = await materializeClaimedReferralIntoEnrollment(claimedRecord)
-    if (!materialized?.enrollmentId) {
-      throw new Error('Unable to claim this referral because no enrollment record was materialized.')
-    }
-    // Claim, explicit navigator assignment, and mandatory regulation review stay coupled.
-    await persistAssignNavigatorEnrollmentToSelf(materialized.enrollmentId)
-    await ensureRegulationReviewSettingForEnrollee(materialized.enrolleeId, materialized.enrolleeName)
-    try {
-      const inferred = await inferZCodesForReferral({
-        fullName: claimedRecord.fullName,
-        situationCategories: claimedRecord.zCodeTags,
-        backgroundNotes: claimedRecord.backgroundNotes,
-        referrerMessage: claimedRecord.referrerMessage
-      })
-      await upsertEnrollmentInferredZCodes(materialized.enrollmentId, inferred.zCodes)
-    } catch (error) {
-      // Inference enrichment is optional; the canonical claim must remain usable when it fails.
-      console.warn('Unable to enrich claimed referral with inferred z-codes.', error)
-    }
-    const saved = await updatePickupQueueStatus(recordId, 'claimed')
+    await updatePickupQueueStatus(recordId, 'claimed')
     await refreshAssignmentParityViews()
-    return saved
   }
 
   async function saveNavigatorSelfAssessment(record: NavigatorSelfAssessmentRecord) {
@@ -141,37 +105,29 @@ export function usePickupQueueActions({
   async function saveNavigatorIpsSelfAssessment(record: IpsCompetencySelfAssessmentRecord) {
     ensureWriteAllowed('navigatorProgram.write', 'save Intentional Peer Support self-assessments')
     const saved = await persistNavigatorIpsSelfAssessment(record)
-    return saveNavigatorProgramState({
-      ...mergedNavigatorProgramState,
-      ipsSelfAssessments: [
-        saved,
-        ...mergedNavigatorProgramState.ipsSelfAssessments.filter((item) => item.id !== saved.id)
-      ]
-    })
+    setNavigatorProgramState((current) => ({ ...current, ipsSelfAssessments: [saved, ...current.ipsSelfAssessments.filter((item) => item.id !== saved.id)] }))
+    return saved
   }
 
   async function saveSupervisorIpsAssessment(record: SupervisorIpsAssessmentRecord) {
     ensureWriteAllowed('navigatorProgram.write', 'save supervisor Intentional Peer Support assessments')
     const saved = await persistSupervisorIpsAssessment(record)
-    return saveNavigatorProgramState({
-      ...mergedNavigatorProgramState,
-      supervisorIpsAssessments: [
-        saved,
-        ...mergedNavigatorProgramState.supervisorIpsAssessments.filter((item) => item.id !== saved.id)
-      ]
-    })
+    setNavigatorProgramState((current) => ({ ...current, supervisorIpsAssessments: [saved, ...current.supervisorIpsAssessments.filter((item) => item.id !== saved.id)] }))
+    return saved
   }
 
   async function saveNavigatorIpsccEncounterSubmission(record: IpsccEncounterSubmissionRecord) {
     ensureWriteAllowed('navigatorProgram.write', 'save Intentional Peer Support Core Competencies encounter submissions')
     const saved = await persistNavigatorIpsccEncounterSubmission(record)
-    return saveNavigatorProgramState({
-      ...mergedNavigatorProgramState,
+    setNavigatorProgramState((current) => ({
+      ...current,
       ipsccEncounterSubmissions: [
-        saved,
-        ...mergedNavigatorProgramState.ipsccEncounterSubmissions.filter((item) => item.id !== saved.id)
+        saved, ...current.ipsccEncounterSubmissions.filter((item) => item.id !== saved.id).map((item) =>
+          item.navigatorPersonId === saved.navigatorPersonId && item.instrument === saved.instrument
+            ? { ...item, instrumentItemMeans: saved.instrumentItemMeans } : item)
       ]
-    })
+    }))
+    return saved
   }
 
   async function saveSupervisionSession(record: SupervisionSessionRecord) {
@@ -191,7 +147,7 @@ export function usePickupQueueActions({
         rule,
         ...mergedNavigatorProgramState.intervalAssessmentRules.filter((item) => item.id !== rule.id)
       ]
-    })
+    }, true)
   }
 
   async function submitPartnerReferral(input: PartnerReferralSubmissionInput) {
@@ -203,8 +159,9 @@ export function usePickupQueueActions({
       actorRoleLabel: role,
       sourceLabel: 'single-pane referral portal'
     })
-    await enqueuePublicReferralQueueRecord(nextRecord)
-    setPublicQueueRecords(await loadPublicReferralQueueRecords())
+    await enqueuePublicReferralQueueRecord(nextRecord, input)
+    // A failed follow-up list does not turn a confirmed submission into a second intake.
+    setPublicQueueRecords(await loadPublicReferralQueueRecords().catch(() => []))
     return nextRecord
   }
 

@@ -98,8 +98,8 @@ export type TaskPress =
   | { kind: 'eotd' }
   | { kind: 'lead'; leadId: string }
   | { kind: 'pickup_leads' }
-  | { kind: 'weekly_review'; personName: string }
-  | { kind: 'create_session'; personName: string }
+  | { kind: 'weekly_review'; personId: string }
+  | { kind: 'create_session'; personId: string }
 
 /** A press checks the row, or opens the huddle, the end of the day (EOTD) form, one lead, the leads screen, a weekly review, or a supervisor session. */
 export function taskPress(task: WalletTask): TaskPress {
@@ -113,9 +113,9 @@ export function taskPress(task: WalletTask): TaskPress {
     case 'pick_up_leads':
       return { kind: 'pickup_leads' }
     case 'navigator_review_due':
-      return { kind: 'weekly_review', personName: task.personName }
+      return { kind: 'weekly_review', personId: task.personId }
     case 'navigator_create_session_due':
-      return { kind: 'create_session', personName: task.personName }
+      return { kind: 'create_session', personId: task.personId }
     case 'ipscc_due':
     case 'self_reflection_due':
     case 'create_session_due':

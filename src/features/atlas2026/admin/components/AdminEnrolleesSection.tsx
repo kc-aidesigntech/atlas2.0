@@ -1,5 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { AdminPortalCustomEnrolleeRecord, AdminPortalPersonRecord } from '@/features/atlas2026/shared/contracts'
 import type {
@@ -203,23 +204,17 @@ export default function AdminEnrolleesSection({
               </FieldComponent>
               {enrolleeDraft.kind === 'custom' ? (
                 <FieldComponent label="status">
-                  <select
+                  <OptionSelect
                     value={enrolleeDraft.record.status}
-                    onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
+                    options={CUSTOM_ENROLLEE_STATUS_OPTIONS}
+                    onChange={(status) =>
                       setDraftFromUpdater((current) =>
-                        current && current.kind === 'custom'
-                          ? { ...current, record: { ...current.record, status: event.target.value } }
+                        current?.kind === 'custom'
+                          ? { ...current, record: { ...current.record, status } }
                           : current
                       )
                     }
-                    className="atlas-admin-input"
-                  >
-                    {CUSTOM_ENROLLEE_STATUS_OPTIONS.map((statusOption) => (
-                      <option key={statusOption} value={statusOption}>
-                        {statusOption}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </FieldComponent>
               ) : null}
             </div>

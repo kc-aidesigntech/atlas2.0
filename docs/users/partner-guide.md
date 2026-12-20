@@ -1,56 +1,23 @@
-# Partner Guide (Users)
+# Partner guide: referrals and My Station
 
-How partner organizations use service-capacity commissioning and **My Station**.
+Sign in with the account linked to your organization. Its partner role gives access to the referral and service-capacity workflows, not the staff caseload. If the wrong organization appears, have your coordinator check the partner record and contact link before submitting.
 
-## Access reminder
+## Send a referral
 
-Partner identities do **not** receive enrollee Protected Health Information (PHI) through the app. Row-Level Security (RLS) enforces that even if someone toggles the on-screen role switcher.
+Open **referral portal**, enter the requested information and submit. You do not need to unlock **My Station** first. A confirmed referral creates an intake event and an unowned lead together; it does not enroll the person or grant the referrer access to the clinical record. Eligible staff pick up the lead and admit it when coverage requirements are met.
 
-## First-time debut (My Station unlock)
+If submission was not confirmed, keep the same form open and retry with the same details. The form reuses its receipt for that attempt. If Atlas says an earlier version may already have been received, contact intake before submitting again. The signed-out public form does not show a recent-referrals list.
 
-My Station appears in the partner top menu only when **all** of the following are true:
+## Unlock My Station
 
-1. **Station profile initiated** — organization identity exists on the partner station profile.
-2. **Service-capacity entries complete** — at least one completed burden/service-capacity survey includes scored Z-code answers (not only “not encountered”).
-3. **Specialization clarity** — the latest completed burden survey yields at least one parent-code specialty group (child Z-code burden score above 6).
+1. Open **service capacity**. On the standalone survey page (`/z-code-surveys#service-capacity`), confirm the contact and organization, then complete the burden survey for the services your organization actually provides. A draft does not count.
+2. In survey history, confirm the record is **completed** under the right organization. A draft can be resumed; a completed survey is read-only. Atlas needs a station profile with an organization name and partner identifier. It uses the **latest completed burden survey** (`2026-z-burden-v2`): at least one encountered Z-code must have a numeric score, and at least one child code must score **above 6** to identify a parent-code specialty. A score of 6, all “not encountered,” or a completed domain-spectrum survey alone does not qualify.
+3. Return to `/app` as the partner and look for **my station**. Open it and select a specialty coin to inspect its associated codes. The standalone survey does not show a separate readiness checklist. If the menu stays hidden, check the profile and the latest completed burden survey for the same organization. If the answers accurately describe the site but no specialty qualifies, leave them as submitted.
 
-Debut is driven by the burden/service-capacity form (`2026-z-burden-v2`). Domain-spectrum surveys can still be completed but do not unlock My Station specialty coins.
+Domain-spectrum answers inform the chart; they do not create specialty coins. Nullifying or restoring a domain-spectrum answer is an administrator review action, not an edit to a completed partner survey. Existing links to `/service-capacity-survey`, `/zcode-domain` and `/z-code-domain-survey` redirect to the matching tab of `/z-code-surveys`.
 
-### Operator flow (first partner go-live)
+## Read the station timeline
 
-1. Information Technology (IT) provisions org + station + contact login.
-2. Partner opens **service capacity** and completes the burden survey with real capacity entries.
-3. Confirm specialty coins would render (at least one score above 6).
-4. Return to the partner workspace — **My Station** appears in the top menu.
-5. Claim/process referrals from the referral portal / station surfaces.
+Where the station has scoped records, select a Z-code marker to see its definition, phase, date and whether it came from a referral or an active route. The date uses phase-entry evidence first, then route assignment and referral time where available. Overlapping markers can stack. A marker is not a grant of access to an enrollee's clinical record.
 
-Full production checklist for IT/ops: [partner-go-live-checklist.md](../partner-go-live-checklist.md).
-
-## My Station timeline markers
-
-- **Z-code stage marker** — aggregate per scoped enrollee and active Z-code for the enrollee’s current phase.
-- Marker id format: `<source>-<enrollee-id>-<z-code>`.
-- Date precedence: referral queue timestamp, then route assignment timestamp, then inferred phase-entry timestamp.
-- Every marker must open a record inspector (enrollee name + drill-in). Uninspectable markers are bugs.
-
-### Rendering rules
-
-- Same visual grammar as enrollee timeline markers (full-size on-track circles, Z-code center text, definition callout, coin color by parent Z-code).
-- Synthetic placeholders (`Z0.0`, `Z1.0`, `Z2.0`) are never allowed.
-- Source lineage (`referred` / `active`) remains inside inspector details.
-- Horizontal collisions stack into lanes grouped by phase + parent + child Z-code.
-- Aggregate mode includes an in-context **(i)** policy badge explaining marker semantics.
-
-## MVP exclusions
-
-CardHolders / Alum subheader is **skipped for MVP** (no membership source of truth in-repo). Revisit after first-partner go-live if required.
-
-## Verification (engineering)
-
-```bash
-node scripts/test-partner-my-station-debut.mjs
-```
-
-## Pilot practice
-
-Use the partner login and checklist in [pilot-guide.md](./pilot-guide.md). Demo fixture plan: [demo.md](../demo.md).
+For staff provisioning and contact checks, see the [partner go-live checklist](../partner-go-live-checklist.md). For training, use the [pilot walkthrough](../../PILOT.md#walk-through-the-pilot).

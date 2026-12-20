@@ -1,42 +1,14 @@
-import { readdirSync, statSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const repoRoot = path.resolve(__dirname, '..')
-
-const ALLOWED_ROOT_MARKDOWN = new Set([
-  'README.md',
-  'PILOT.md',
-  // Redirect stubs only — do not expand content at root
-  'DB_RLS.md',
-  'NAVIGATOR_MY_PROFILE.md',
-  'PARTNER_MY_STATION.md',
-  'Power_BI_adaptation.md',
-  'Runpod_VM.md'
-])
+const repoRoot = fileURLToPath(new URL('../', import.meta.url))
+const ALLOWED_ROOT_MARKDOWN = new Set(['README.md', 'PILOT.md'])
 
 const ALLOWED_LEGACY_ROOT_ASSETS = new Set([
-  '1.svg',
-  '2.svg',
-  '3.svg',
-  '4.svg',
   'ATLAS_LOGO_final_white_bkg.png',
   'CONCEPT.svg',
-  'Ellipse 1.svg',
-  'Ellipse 2.svg',
-  'Ellipse 3.svg',
-  'Ellipse 4.svg',
   'Kolbi Christianson-lt.png',
-  'Line 1.svg',
-  'Line 2.svg',
-  'Line 3.svg',
-  'Line 4.svg',
-  'Line 5.svg',
-  'Line 6.svg',
-  'Line 7.svg',
-  'Line 8.svg',
   'portraits/elena-rodriguez.jpeg'
 ])
 
@@ -44,7 +16,7 @@ const GENERIC_ASSET_NAME = /^(?:\d+|line \d+|ellipse \d+)\.(?:svg|png|jpe?g|webp
 
 function walkFiles(directory) {
   const results = []
-  if (!pathExists(directory)) return results
+  if (!existsSync(directory)) return results
 
   for (const entry of readdirSync(directory)) {
     const fullPath = path.join(directory, entry)
@@ -56,15 +28,6 @@ function walkFiles(directory) {
     }
   }
   return results
-}
-
-function pathExists(targetPath) {
-  try {
-    statSync(targetPath)
-    return true
-  } catch {
-    return false
-  }
 }
 
 function checkRootMarkdown(violations) {
@@ -127,8 +90,6 @@ function checkSharedImportBoundaries(violations) {
     const content = readFileSync(filePath, 'utf8')
     for (const blockedImport of blockedImports) {
       if (content.includes(blockedImport)) {
-        // Keep imports aligned with product-level shared modules so cross-surface
-        // boundaries remain explicit as contracts evolve.
         violations.push(`Blocked shared import in ${relativePath}: ${blockedImport}`)
       }
     }

@@ -1,5 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import AdminPersonNameButton from '@/features/atlas2026/admin/components/AdminPersonNameButton'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type {
@@ -9,17 +10,7 @@ import type {
   StatusPillComponentType
 } from '@/features/atlas2026/admin/components/types'
 
-interface AdminOrganizationsSectionProps {
-  setOrganizationDraft: AdminOrganizationsSectionDataProps['setOrganizationDraft']
-  buildBlankOrganization: AdminOrganizationsSectionDataProps['buildBlankOrganization']
-  combinedOrganizations: AdminOrganizationsSectionDataProps['combinedOrganizations']
-  selectedOrganizationId: AdminOrganizationsSectionDataProps['selectedOrganizationId']
-  setSelectedOrganizationId: AdminOrganizationsSectionDataProps['setSelectedOrganizationId']
-  combinedPeople: AdminOrganizationsSectionDataProps['combinedPeople']
-  organizationDraft: AdminOrganizationsSectionDataProps['organizationDraft']
-  handleSaveOrganizationDraft: AdminOrganizationsSectionDataProps['handleSaveOrganizationDraft']
-  handleDeleteOrganization: AdminOrganizationsSectionDataProps['handleDeleteOrganization']
-  onOpenPerson: (personId: string) => void
+interface AdminOrganizationsSectionProps extends Omit<AdminOrganizationsSectionDataProps, 'organizationTypeOptions'> {
   ORG_TYPE_OPTIONS: AdminOrganizationsSectionDataProps['organizationTypeOptions']
   RecordTableComponent: RecordTableComponentType
   StatusPillComponent: StatusPillComponentType
@@ -42,8 +33,6 @@ export default function AdminOrganizationsSection({
   StatusPillComponent,
   FieldComponent
 }: AdminOrganizationsSectionProps) {
-  // Organization CRUD remains grouped to preserve contact ownership workflows
-  // while the parent component focuses on cross-section orchestration.
   return (
     <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
@@ -117,22 +106,11 @@ export default function AdminOrganizationsSection({
             </FieldComponent>
             <div className="grid gap-3 md:grid-cols-2">
               <FieldComponent label="type">
-                <select
+                <OptionSelect
                   value={organizationDraft.type}
-                  onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
-                    setOrganizationDraft({
-                      ...organizationDraft,
-                      type: event.target.value
-                    })
-                  }
-                  className="atlas-admin-input"
-                >
-                  {ORG_TYPE_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
+                  options={ORG_TYPE_OPTIONS}
+                  onChange={(type) => setOrganizationDraft({ ...organizationDraft, type })}
+                />
               </FieldComponent>
               <FieldComponent label="county">
                 <input value={organizationDraft.countyName} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setOrganizationDraft({ ...organizationDraft, countyName: event.target.value })} className="atlas-admin-input" />
@@ -153,20 +131,11 @@ export default function AdminOrganizationsSection({
               </select>
             </FieldComponent>
             <FieldComponent label="status">
-              <select
+              <OptionSelect
                 value={organizationDraft.status}
-                onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
-                  setOrganizationDraft({
-                    ...organizationDraft,
-                    status: event.target.value
-                  })
-                }
-                className="atlas-admin-input"
-              >
-                <option value="active">active</option>
-                <option value="draft">draft</option>
-                <option value="inactive">inactive</option>
-              </select>
+                options={['active', 'draft', 'inactive']}
+                onChange={(status) => setOrganizationDraft({ ...organizationDraft, status })}
+              />
             </FieldComponent>
             <FieldComponent label="notes">
               <textarea

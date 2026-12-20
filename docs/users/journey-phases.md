@@ -1,62 +1,22 @@
-# Journey Phases (Users)
+# Follow an enrollee's journey
 
-Atlas enrollee journeys move through **Regulation → Readiness → Renewal**. The strip map is the visible memory of that journey: history is kept even when progress regresses.
+The navigator strip shows regulation, readiness and renewal for the selected enrollee. A change in the current gate changes what the strip shows; it does not erase the underlying history.
 
-## Regulation (gate)
+## Regulation: two checks
 
-Regulation must be cleared before readiness work counts as active.
+- **Current result:** Open the enrollee's assessments. The latest **completed** Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS) results must both pass for the regulation clearance indicator. A draft does not count. A subsequent failing result removes clearance and hides readiness progress in the navigator view until both latest results pass again.
+- **Review due date:** For an enrollee with forced regulation review enabled, both instruments need a completed submission inside the configured rolling window (weekly by default). Completing one does not satisfy the other. The wallet shows which instrument is missing; the route-planning action can send you back to that assessment. A recent failure can satisfy the timing requirement **without** clearing regulation. A pair of old passing results can still leave a review overdue.
 
-### Instruments
+When both latest results pass, Atlas also attempts to log the local Lucid regulation milestone under `Z75.4`. It is a record of that stabilization, not a third instrument.
 
-- Mental Health Self-Care Agency (MH-SCA)
-- Stress Vulnerability Scale (SVS)
+**Clinical scope:** The [assessment catalog](../../src/features/atlas2026/singlepane/data/assessmentCatalog.ts) labels both regulation forms as placeholders with internal Atlas thresholds. An Atlas “pass” is not a validated clinical assessment. See the [production go-live criteria](../production-go-live-hard-gates.md) for approved instruments or an explicit placeholder waiver.
 
-### Rules
+## Readiness: plan and resolve
 
-- Both assessments can be administered many times; attempts are stored as history (never overwritten).
-- Both instruments remain available through readiness and renewal.
-- A failed result on either assessment resets the enrollee to the start of the journey flow; prior readiness progress is treated as inactive until regulation is re-cleared.
-- Navigators cannot skip the weekly SVS / MH-SCA review cycle. A cycle is satisfied only when **both** instruments have a completed submission in the active cadence window (default: weekly).
-- Completing one instrument alone never clears the due item.
-- Administrators can edit cadence or disable review per enrollee; new enrollees inherit review as active by default.
-- Open due items surface on navigator My Profile and block route planning until both instruments are current.
+With clearance, open **route planning** for the selected enrollee. Review partner candidates against the enrollee's active Z-codes. Assign a station, then open its completion/resolution control to mark the codes actually resolved and record the partner and any note. Highlighting a candidate does not save an assignment. A parent-code group is complete when all its active child codes are resolved. Ongoing regulation reviews still apply.
 
-### Transition
+## Renewal: record functioning
 
-Move from `regulation` to `readiness` only when the latest MH-SCA and latest SVS are both currently passing.
+The renewal action on the strip uses evidence from journey logs, the suggested next phase, or a nonempty set of fully resolved active codes. In the assessments window, choose **renewal** and either the **Inventory of Psychosocial Functioning (IPF)** or its **Brief Inventory of Psychosocial Functioning (B-IPF)**. Answer the applicable prompts; save a draft to return later, or complete the form and reopen the saved result in history.
 
-### Z75 / local regulation milestone
-
-When both latest results are passing, clearance can also be logged as a verified route-log stop under parent Z75 (local regulation provider attribution — Lucid / `Z75.4` in Tacoma installs).
-
-## Readiness (remediation loop)
-
-Once in readiness, the persistent quick action is **route planning**.
-
-- Route planning opens a ranked partner list (partner Z-burden vs enrollee Z-code profile).
-- Completing routed partner steps uses a simple completion checkbox.
-- Each successful remediation adds a circular Z-code token on the readiness strip (permanent journey log).
-- MH-SCA and SVS remain active checks. If either fails after readiness began:
-  - regulation clearance disappears
-  - readiness visuals hide (history is **not** deleted)
-  - route planning is unavailable until both tests pass again
-
-### Exit
-
-Readiness completes when all active Z-codes are remediated **or** an administrator grants “OK to proceed,” then transitions to renewal.
-
-## Strip map behavior
-
-| State | What you see |
-|-------|----------------|
-| Assessment attempt | Labeled circle on regulation segment (`MH-SCA` / `SVS`) |
-| Pass | Green circle |
-| Fail | Red circle |
-| Regulation cleared | White checkmark treatment; readiness unlocked |
-| Regression | Clearance removed; readiness hidden until re-cleared |
-
-Design intent: make regression legible without erasing what happened.
-
-## Renewal
-
-Renewal User Interface (UI) renders as the onward phase after readiness completes. Treat detailed renewal instruments as evolving product surface — follow in-app prompts and administrator guidance.
+The official impairment score and the Atlas functioning score are separate. A higher official impairment score means **more** impairment; the Atlas gate uses a functioning mean of at least 4 on a 0–6 scale. Do not interpret that gate as an official clinical cutoff.

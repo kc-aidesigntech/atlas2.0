@@ -1,73 +1,40 @@
-# Singlepane Persistence Matrix
+# Single-pane persistence: what survives a reload
 
-This matrix documents every major visible control in singlepane, its write contract, and reload path.
+This reference covers the web workspace's referral, partner survey, journey, assignment and account controls. Opening a panel, highlighting a candidate or typing an answer does not by itself confirm a save. Database objects are in the `atlas` schema unless noted.
 
-## Screen: Partner `referral portal`
+## Referrals and the partner station
 
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| `open atlas referral portal` external link | none (external destination) | n/a | no write | n/a | no in-app persistence required |
+| Action | What changes | What to check on return |
+|---|---|---|
+| **refer** / **referral portal → submit referral** | The in-app form sends `fn_submit_public_referral`. A referral creates a `public_referral_intake_events` row and an unowned `leads` row; a partner inquiry creates no lead. The same receipt and unchanged submission do not create a second lead. Submitting is not enrollment or navigator assignment. | The [referral repository](../src/features/atlas2026/singlepane/data-access/publicReferralRepository.ts) reads the viewer's permitted pickup cards through `fn_referral_pickup_cards`, not a list of full intake records. |
+| Open **my station** or a specialty circle | The [station lookup](../src/features/atlas2026/singlepane/data-access/partnerStationRepository.ts) reads `v_partner_station_directory` by normalized organization name. It can ensure a missing partner identifier before retrying; an account-based fallback display is not proof that a station row exists. Opening a specialty shows its child codes without writing an answer. | The partner menu [debut check](../src/features/atlas2026/singlepane/data-access/partnerMyStationDebut.ts) needs an organization and partner identifier, a scored answer in the latest completed burden form, and at least one child score above 6. The domain-spectrum form does not satisfy this gate. |
+| **service capacity**: identify the respondent | On the burden form, first and last name search `v_partner_identifier_records`. With no match and an organization supplied, the form can call `fn_ensure_partner_identifier`. Domain spectrum does not perform that lookup. | Selecting a match fills in the respondent and organization. The partner's [survey history](../src/features/atlas2026/singlepane/data-access/partnerServiceCapacityRepository.ts) loads submissions by normalized organization and their answers by submission identifier. |
+| Answer, resume or complete a survey | `fn_save_partner_service_capacity` saves `partner_service_capacity_submissions` by `draft_key` and replaces that submission's `partner_service_capacity_answers`. **Complete submission** uses the same key. Completed burden forms with a partner also update `partner_z_code_burden_scores` and `partner_z_code_capabilities`. | On `/z-code-surveys`, **Resume draft** opens the most recently updated saved draft for the selected form version. Individual drafts have **Edit draft**; completed entries are read-only here. Unsaved input is not a browser recovery copy. See the [survey guide](./ZCODE_Master.md) for conditional and unscored answers. |
+| **Delete draft** | The partner history calls `fn_delete_partner_service_capacity_draft` by submission identifier; it does not offer this action on completed records. | The draft disappears after the delete succeeds. Administrative deletion is a separate, reason-logged command (`fn_admin_delete_partner_service_capacity_submission`), not the partner delete action. |
 
-## Screen: Partner `my station`
+## Enrollee journey and staff controls
 
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| Station identity (name/org/county/contact) display | `atlas.partners` + `atlas.partner_stations` + `atlas.counties` | `organization_name_normalized` from account settings | read-only join lookup | `loadPartnerStationProfile()` during bootstrap and settings save | persisted read contract active |
-| `refer` button | disabled intentionally | n/a | blocked until explicit referral write contract exists | n/a | guarded (non-persistent action removed) |
-| Badge circles (`56`/`57` etc.) | derived from persisted burden breakdown | partner burden breakdown subject id | read-only derived values | `fetchPartnerLoadBreakdown()` -> `partnerLoadBreakdown` | persisted read contract active |
+For the config keys below, the [config document store](../src/features/atlas2026/singlepane/data-access/configDocumentPersistence.ts) uses `app_config_documents` with surface `singlepane` and version `runtime-v1`. Do not confuse an **enrollee** (whose route or intake is saved) with an **enrollment** (whose station candidates and navigator assignments are read).
 
-## Screen: Partner `service capacity`
+| Action | What changes | What to check on return |
+|---|---|---|
+| Complete a regulation assessment | `fn_save_regulation_test_submission` saves `navigator_regulation_test_submissions` and `navigator_regulation_test_answers` together. The draft key identifies the attempt; a new attempt is separate history. | [History](../src/features/atlas2026/singlepane/data-access/regulationTestsRepository.ts) loads by enrollee and instrument. The latest completed Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS) results must both pass for clearance. The navigator's route-planning menu action also checks whether both reviews are current; the strip-map shortcut checks clearance. Drafts do not satisfy either review. |
+| Open **route planning**; highlight or **assign** a station | Reading `v_navigator_route_candidates` by enrollment does not write. The [board's assign action](../src/features/atlas2026/singlepane/shell/SinglePaneWorkspace.tsx) saves the choice to `route_assignment:<enrolleeId>` with `route_plan.write` and the workspace write policy. Without the tier permission it only highlights the candidate. | `loadRouteAssignments()` restores the assigned station; the [candidate reader](../src/features/atlas2026/singlepane/data-access/journeyRouteRepository.ts) separately loads the ranking. **Done** opens the code-resolution panel for an assigned station; opening it does not resolve a code. |
+| Open a Z-code; change the code set or record a resolution | Opening the parent or child inspector only changes panel state. Authorized changes use `fn_override_enrollee_z_codes` for an enrollment's active set or `fn_set_enrollee_z_code_resolution_context` for an individual enrollee-code record. The navigator controls use `z_burden.resolve`. | Check the [profile's active codes and resolution details](../src/features/atlas2026/singlepane/data-access/enrolleeMediaRepository.ts), not just the selected badge. |
+| Save intake or edit the timeline | [Intake](../src/features/atlas2026/singlepane/data-access/intakeLocalState.ts) writes `enrollee_intake:<enrolleeId>`. Its enrollment start date anchors the timeline. [Timeline settings](../src/features/atlas2026/singlepane/data-access/timelineLocalState.ts) use `timeline_config:enrollee:<id>` and an `enrollment` alias when known. Date, position and deletion of editable route logs rewrite the `route_logs` array. | Bootstrap reloads intake, timeline settings and [route logs](../src/features/atlas2026/singlepane/data-access/routeLogRepository.ts). Completed station markers have a separate read path; a marker is not itself a writable log entry. The primary action menu filters configured labels to **route planning** and **record navigator assessment**. |
+| **record navigator assessment** | `fn_save_navigator_competency_assessment` resolves the supervisor and navigator identities server-side and inserts the assessment and its answers. | The [assessment reader](../src/features/atlas2026/singlepane/data-access/navigatorAssessmentRepository.ts) loads `navigator_competency_assessments`, `navigator_competency_assessment_answers` and staff display names for the history. |
+| Change navigator coverage or claim an enrollment | The Coordinator matrix saves the selected set with `fn_access_matrix_save_enrollment_navigators`. Navigator self-assign and self-unassign are separate commands. Changing an intake label or selecting a route station is neither of these writes. | Check the matrix, the viewer's **my wallet → assignments** claim and, where available, the assignment board. |
 
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| Draft save | `atlas.partner_service_capacity_submissions` + answers + identifier linkage | `submission_id`/`draft_key` | upsert draft survey payload | `loadPartnerServiceCapacitySurveyHistory()` | verified persisted flow |
-| Complete survey | same as above with completed status | `submission_id` | draft -> completed transition | history reload + completed read-only mode | verified persisted flow |
-| Draft delete | `atlas.partner_service_capacity_submissions` | `submission_id` | delete draft only | history refresh | verified persisted flow |
-| Identifier match/search | `atlas.v_partner_identifier_records` | first + last name query | search-only | `searchPartnerIdentifierRecordMatches()` | persisted read contract active |
+The route-log repository writes the list to browser storage before its server write. Intake, route-assignment and timeline repositories use browser copies only when `VITE_ALLOW_SENSITIVE_LOCAL_CACHE` is `true`. A successful same-browser reload on one of those paths does not prove that another authorized device will see the change.
 
-## Screen: Navigator shell
+## Account and navigation
 
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| Action menu (`log contact`, `append route step`, `escalate risk`) | `atlas.app_config_documents` (`singlepane/route_logs/runtime-v1`) | singleton route log config row | replace payload array on append/update/delete | `loadLocalLogs()` in bootstrap | persisted contract active |
-| Timeline milestone date edit/delete/reposition | same route log config doc | log id inside payload | in-place payload rewrite | bootstrap log reload | persisted contract active |
-| Regulation test history (`MH-SCA`, `SVS`) | `atlas.navigator_regulation_test_submissions` + `atlas.navigator_regulation_test_answers` | submission id / `draft_key` | insert historical attempts and update drafts; completed rows become strip-map gate inputs | `loadRegulationTestHistory()` -> `useSinglePaneData()` | persisted contract active |
-| Regulation gate / strip-map readiness visibility | read-only derived from latest completed regulation tests per enrollee | `enrollee_id` at query time | no direct write; recomputed from persisted test history every reload | `useSinglePaneData()` -> strip map components + route-planning gate | persisted derived read contract active |
-| Route planning candidate ranking / ordering | read-only derived from `atlas.partner_z_code_burden_scores` + active `atlas.enrollee_z_codes` | `enrollment_id` at query time | no direct write; partner survey completion refreshes partner burden rows and active enrollee Z-codes change the read result | `atlas.fn_rank_route_candidates()` -> `atlas.v_navigator_route_candidates` -> `loadRouteCandidates()`; now includes per-parent summaries for the symbolic mobile route board | persisted derived read contract active |
-| Route planning `save to route context` | `atlas.app_config_documents` (`singlepane/route_assignment:{enrolleeId}/runtime-v1`) | enrollee id | per-enrollee upsert | `loadRouteAssignments()` + `useJourneyStationMarkers()` | persisted contract active |
-| Admin intake data in navigator timeline anchor | `atlas.app_config_documents` (`singlepane/enrollee_intake:{enrolleeId}/runtime-v1`) | enrollee id | per-enrollee upsert | `loadEnrolleeIntakes()` -> timeline/intake hydrate | persisted contract active |
-| Parent/child Z-code drill-in | persisted enrollee profile source | enrollee id | read-only interaction | `fetchSinglePaneEnrolleeProfiles()` + panel state | persisted read contract active |
+- **Account Settings** writes `account_settings:<signed-in user id>`, not a workspace-wide profile. [Account settings](../src/features/atlas2026/singlepane/data-access/accountLocalState.ts) reloads that user's config; a profile edit does not rename the authentication identity or grant a tier. [Profile image uploads](../src/features/atlas2026/singlepane/data-access/enrolleeMediaRepository.ts) store the image separately from those fields.
+- **People & tiers → save person** updates the `admin_portal_registry` config document. Directory role chips, linked email aliases and approval are distinct from the database tier, authentication provider links and enrollment relationships.
+- **Active experience** and menu are [session navigation hints](../src/features/atlas2026/singlepane/domain/sessionStorage.ts); the selected enrollee is held in page state. A Coordinator preview does not change the signed-in identity. Data access is enforced by database permissions and Row-Level Security (RLS).
 
-## Screen: Supervisor/Admin
+## Repeatable continuity checks
 
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| `record navigator assessment` | `atlas.navigator_competency_assessments` | assessment id | insert | `loadNavigatorCompetencyAssessments()` | persisted contract active |
-| Admin intake form | `atlas.app_config_documents` (`singlepane/enrollee_intake:{enrolleeId}/runtime-v1`) | enrollee id | upsert | `loadEnrolleeIntakes()` | persisted contract active |
-| Admin action labels without contracts (`set policy threshold`, `approve route template`, `audit event logs`) | blocked in User Interface (UI) by persisted-action filter | n/a | no write allowed | n/a | guarded (non-persistent actions removed) |
-
-## Global operator settings
-
-| Control | Write target | Record key | Write semantics | Reload/read path | Status |
-| --- | --- | --- | --- | --- | --- |
-| Account settings panel save | `atlas.app_config_documents` (`singlepane/account_settings/runtime-v1`) | fixed config key | upsert | `loadAccountSettings()` during bootstrap | persisted contract active |
-| Role switch dropdown | transient UI selection | n/a | session state only (intended view-mode switch) | n/a | intentionally non-persistent view control |
-
-## Verification Snapshot
-
-- Build verification: `npm run build` passes after persistence refactor.
-- Continuity checks run in code contracts:
-  - create/update/read path exists for account settings, intake, route assignment, route logs.
-  - partner service capacity draft/completed lifecycle remains Supabase-backed.
-  - unsupported controls are now explicitly guarded (disabled `refer`, filtered non-persistent admin action labels).
-
-## Live Browser Verification (This Session)
-
-- **Passed**
-  - Partner service capacity draft continuity: created/updated draft, returned to history, and observed persisted draft row `457d4b25-efea-4130-b00e-0eb56adec2d1`.
-  - Reload continuity for partner draft: after `reload + short wait`, same draft row rehydrated in record management and `resume draft` re-enabled.
-  - Partner `my station` guard behavior: `refer` rendered disabled as intended for no-contract action path.
-- **Blocked**
-  - Navigator, supervisor, and admin live click-through flows were not fully automatable in Model Context Protocol (MCP) snapshot mode because only `Account Settings` exposed accessible interactive refs on `/`; menu/action controls are rendered without actionable accessibility refs in this session, so deterministic click automation for those screens could not be completed via MCP interaction alone.
-- **Notes**
-  - One intermediate snapshot right after reload briefly showed no draft; data rehydrated after an additional wait interval, indicating async history hydration timing rather than data loss.
+1. In a test partner account, change a burden answer, wait for a server save and note its record identifier. In a fresh session for the same organization, open the draft from history and confirm the value. Complete it and check that the same record is read-only. On a separate draft, confirm deletion persists.
+2. With a test navigator, complete only one regulation instrument; that alone must not clear regulation. With both latest results passing and review current, open route planning. Compare highlighting a station with assigning it; only the assigned station should be restored after reload.
+3. Use a test enrollment to check assignment addition, removal and policy restrictions with the [assignment scenarios](./assignment-identity-continuity-integration-scenarios.md). Read with the affected user's session; an administrator seeing a row does not establish that the user can see it.

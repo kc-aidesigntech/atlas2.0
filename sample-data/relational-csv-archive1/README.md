@@ -1,24 +1,3 @@
-relational csv starter pack
+# Historical relational fixtures
 
-these csvs are intentionally simple, interrelated, and ready for staged supabase import.
-
-suggested import order:
-1) countries
-2) states
-3) counties
-4) addresses
-5) roles
-6) people
-7) partner-stations
-8) progress-conditions
-9) z-codes
-10) people-contactinfo
-11) partner-roles
-12) people-role-assignments
-13) referrals
-
-relationship notes:
-- `people-role-assignments` bridges people <-> roles (many-to-many).
-- `partner-roles` bridges partner_stations <-> roles (many-to-many).
-- `referrals` links a person to a station, z-code, and progress condition.
-- location hierarchy is country -> state -> county -> address.
+These comma-separated values (CSV) files use an earlier data model. They are not inputs to the active migrations. For current sample records, see the [pilot roster](../../docs/Example_records.md); for project setup, use the [commissioning runbook](../../docs/it/commissioning.md).

@@ -106,6 +106,21 @@ export function Field({ label, children }: { label: string; children: React.Reac
   )
 }
 
+export function OptionSelect<T extends string>({ value, options, onChange }: {
+  value: T
+  options: readonly T[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <select className="atlas-admin-input" value={value} onChange={(event) => {
+      const selected = options[event.currentTarget.selectedIndex]
+      if (selected !== undefined) onChange(selected)
+    }}>
+      {options.map((option) => <option key={option} value={option}>{option}</option>)}
+    </select>
+  )
+}
+
 export function StatusPill({ status }: { status: string }) {
   const normalized = status.toLowerCase()
   const color =

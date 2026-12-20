@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   CreateSessionRecord,
   CreateSessionStatus,
@@ -9,9 +10,13 @@ import type {
 } from '@/features/atlas2026/shared/contracts'
 import { LEGACY_COMPETENCY_ALIGNED_INSTRUMENT } from '@/features/atlas2026/singlepane/data/intentionalPeerSupportCatalog'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
-import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 
-// Postgres uuid columns reject seed-style ids like `ipscc-...`; only persist real UUIDs.
+function records() {
+  if (!hasSupabaseConfig || !supabase) throw new Error('Sign in to save navigator records.')
+  return (supabase as SupabaseClient<any, 'atlas'>).schema('atlas')
+}
+
+// PostgreSQL assigns a Universally Unique Identifier (UUID) to new records with temporary client ids.
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.trim())
 }
@@ -36,218 +41,128 @@ function normalizeCompetencyScores(
   ) as Partial<Record<IpsccCompetencyKey, number>>
 }
 
-export async function loadNavigatorIpsccEncounterSubmissions(
-  navigatorName: string
-): Promise<IpsccEncounterSubmissionRecord[]> {
+function mapEncounter(row: Record<string, unknown>): IpsccEncounterSubmissionRecord {
+  return {
+    id: String(row.id),
+    navigatorPersonId: String(row.navigator_person_id),
+    navigatorName: String(row.navigator_name),
+    enrolleeId: String(row.enrollee_id),
+    enrolleeName: String(row.enrollee_name),
+    enrollmentId: String(row.enrollment_id),
+    submittedAtIso: String(row.submitted_at),
+    submittedBy: String(row.submitted_by),
+    itemScores: normalizeItemScores(row.item_scores),
+    instrumentItemMeans: Array.isArray(row.instrument_item_means) ? row.instrument_item_means.map(Number) : null,
+    instrument: String(row.instrument),
+    note: String(row.note || '')
+  }
+}
+
+export async function loadNavigatorIpsccEncounterSubmissions(): Promise<IpsccEncounterSubmissionRecord[]> {
   if (!hasSupabaseConfig || !supabase) return []
-  const normalizedNavigatorName = navigatorName.trim().toLowerCase()
-  return withOptionalSupabaseFallback('singlepane.navigatorIpsccEncounterSubmissions', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('navigator_ipscc_encounter_submissions')
-      .select('*')
-      .order('submitted_at', { ascending: false })
-    if (error) throw error
-    return (data || [])
-      .map((row) => ({
-        id: String(row.id),
-        navigatorName: String(row.navigator_name || '').trim(),
-        enrolleeId: String(row.enrollee_id || '').trim(),
-        enrolleeName: String(row.enrollee_name || '').trim(),
-        enrollmentId: row.enrollment_id ? String(row.enrollment_id) : null,
-        submittedAtIso: String(row.submitted_at || row.created_at || new Date().toISOString()),
-        submittedBy: String(row.submitted_by || 'service user'),
-        itemScores: normalizeItemScores(row.item_scores),
-        instrument: String(row.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT),
-        note: String(row.note || '')
-      }))
-      .filter((row) => !normalizedNavigatorName || row.navigatorName.trim().toLowerCase() === normalizedNavigatorName)
-  }, [])
+  const { data, error } = await records().rpc('fn_my_navigator_encounters')
+  if (error) throw error
+  return (data || []).map(mapEncounter)
 }
 
 export async function saveNavigatorIpsccEncounterSubmission(
   record: IpsccEncounterSubmissionRecord
 ): Promise<IpsccEncounterSubmissionRecord> {
-  if (!hasSupabaseConfig || !supabase) {
-    return {
-      ...record,
-      itemScores: normalizeItemScores(record.itemScores),
-      instrument: record.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT
-    }
-  }
-  const hasPersistedId = isUuid(record.id)
-  const payload = {
-    ...(hasPersistedId ? { id: record.id } : {}),
-    navigator_name: record.navigatorName,
-    enrollee_id: record.enrolleeId,
-    enrollee_name: record.enrolleeName,
-    enrollment_id: record.enrollmentId,
-    submitted_at: record.submittedAtIso,
-    submitted_by: record.submittedBy,
-    item_scores: normalizeItemScores(record.itemScores),
-    instrument: record.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT,
-    note: record.note
-  }
-  // Insert when the client id is not a UUID so Postgres can allocate one; upsert only for real ids.
-  const writer = hasPersistedId
-    ? supabase.schema('atlas').from('navigator_ipscc_encounter_submissions').upsert(payload)
-    : supabase.schema('atlas').from('navigator_ipscc_encounter_submissions').insert(payload)
-  const { data, error } = await writer.select('*').single()
+  const { data: id, error } = await records().rpc('fn_submit_navigator_encounter', {
+    record_id: isUuid(record.id) ? record.id : crypto.randomUUID(),
+    target_enrollee: record.enrolleeId,
+    target_enrollment: record.enrollmentId || null,
+    scores: record.itemScores,
+    instrument_key: record.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT,
+    encounter_note: record.note
+  })
   if (error) throw error
+  const receipt = await records().rpc('fn_my_navigator_encounters').eq('id', id).single()
+  if (receipt.error) throw receipt.error
+  return mapEncounter(receipt.data as Record<string, unknown>)
+}
+
+const selfFields = 'id,navigator_person_id,navigator_name,week_start_iso,submitted_at,competency_scores,note'
+const supervisorFields = `${selfFields},supervisor_person_id,supervisor_name`
+
+function mapSelf(row: Record<string, unknown>): IpsCompetencySelfAssessmentRecord {
   return {
-    id: String(data.id),
-    navigatorName: String(data.navigator_name || '').trim(),
-    enrolleeId: String(data.enrollee_id || '').trim(),
-    enrolleeName: String(data.enrollee_name || '').trim(),
-    enrollmentId: data.enrollment_id ? String(data.enrollment_id) : null,
-    submittedAtIso: String(data.submitted_at || data.created_at || new Date().toISOString()),
-    submittedBy: String(data.submitted_by || 'service user'),
-    itemScores: normalizeItemScores(data.item_scores),
-    instrument: String(data.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT),
-    note: String(data.note || '')
+    id: String(row.id), navigatorPersonId: String(row.navigator_person_id), navigatorName: String(row.navigator_name),
+    weekStartIso: String(row.week_start_iso), submittedAtIso: String(row.submitted_at),
+    competencyScores: normalizeCompetencyScores(row.competency_scores), note: String(row.note || '')
   }
 }
 
-export async function loadNavigatorIpsSelfAssessments(
-  navigatorName: string
-): Promise<IpsCompetencySelfAssessmentRecord[]> {
+function mapSupervisor(row: Record<string, unknown>): SupervisorIpsAssessmentRecord {
+  return { ...mapSelf(row), supervisorPersonId: String(row.supervisor_person_id), supervisorName: String(row.supervisor_name) }
+}
+
+export async function loadNavigatorIpsSelfAssessments(): Promise<IpsCompetencySelfAssessmentRecord[]> {
   if (!hasSupabaseConfig || !supabase) return []
-  const normalizedNavigatorName = navigatorName.trim().toLowerCase()
-  return withOptionalSupabaseFallback('singlepane.navigatorIpsSelfAssessments', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('navigator_ips_self_assessments')
-      .select('*')
-      .order('submitted_at', { ascending: false })
-    if (error) throw error
-    return (data || [])
-      .map((row) => ({
-        id: String(row.id),
-        navigatorName: String(row.navigator_name || '').trim(),
-        weekStartIso: String(row.week_start_iso || row.submitted_at || new Date().toISOString()),
-        submittedAtIso: String(row.submitted_at || row.created_at || new Date().toISOString()),
-        competencyScores: normalizeCompetencyScores(row.competency_scores),
-        note: String(row.note || '')
-      }))
-      .filter((row) => !normalizedNavigatorName || row.navigatorName.trim().toLowerCase() === normalizedNavigatorName)
-  }, [])
+  const { data, error } = await records().from('navigator_ips_self_assessments').select(selfFields).order('submitted_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(mapSelf)
 }
 
 export async function loadSupervisorIpsAssessments(): Promise<SupervisorIpsAssessmentRecord[]> {
   if (!hasSupabaseConfig || !supabase) return []
-  return withOptionalSupabaseFallback('singlepane.supervisorIpsAssessments', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('supervisor_ips_assessments')
-      .select('*')
-      .order('submitted_at', { ascending: false })
-    if (error) throw error
-    return (data || []).map((row) => ({
-      id: String(row.id),
-      supervisorName: String(row.supervisor_name || '').trim(),
-      navigatorName: String(row.navigator_name || '').trim(),
-      weekStartIso: String(row.week_start_iso || row.submitted_at || new Date().toISOString()),
-      submittedAtIso: String(row.submitted_at || row.created_at || new Date().toISOString()),
-      competencyScores: normalizeCompetencyScores(row.competency_scores),
-      note: String(row.note || '')
-    }))
-  }, [])
+  const { data, error } = await records().from('supervisor_ips_assessments').select(supervisorFields).order('submitted_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(mapSupervisor)
 }
 
 export async function saveNavigatorIpsSelfAssessment(
   record: IpsCompetencySelfAssessmentRecord
 ): Promise<IpsCompetencySelfAssessmentRecord> {
-  if (!hasSupabaseConfig || !supabase) {
-    return {
-      ...record,
-      competencyScores: normalizeCompetencyScores(record.competencyScores)
-    }
-  }
-  const hasPersistedId = isUuid(record.id)
   const payload = {
-    ...(hasPersistedId ? { id: record.id } : {}),
-    navigator_name: record.navigatorName,
+    ...(isUuid(record.id) ? { id: record.id } : {}),
     week_start_iso: record.weekStartIso,
     submitted_at: record.submittedAtIso,
     competency_scores: normalizeCompetencyScores(record.competencyScores),
     note: record.note
   }
-  const writer = hasPersistedId
-    ? supabase.schema('atlas').from('navigator_ips_self_assessments').upsert(payload)
-    : supabase.schema('atlas').from('navigator_ips_self_assessments').insert(payload)
-  const { data, error } = await writer.select('*').single()
+  const { data, error } = await records().from('navigator_ips_self_assessments').upsert(payload).select(selfFields).single()
   if (error) throw error
-  return {
-    id: String(data.id),
-    navigatorName: String(data.navigator_name || '').trim(),
-    weekStartIso: String(data.week_start_iso || data.submitted_at || new Date().toISOString()),
-    submittedAtIso: String(data.submitted_at || data.created_at || new Date().toISOString()),
-    competencyScores: normalizeCompetencyScores(data.competency_scores),
-    note: String(data.note || '')
-  }
+  return mapSelf(data)
 }
 
 export async function saveSupervisorIpsAssessment(
   record: SupervisorIpsAssessmentRecord
 ): Promise<SupervisorIpsAssessmentRecord> {
-  if (!hasSupabaseConfig || !supabase) {
-    return {
-      ...record,
-      competencyScores: normalizeCompetencyScores(record.competencyScores)
-    }
-  }
-  const hasPersistedId = isUuid(record.id)
+  if (!record.navigatorPersonId) throw new Error('Select an assigned navigator.')
   const payload = {
-    ...(hasPersistedId ? { id: record.id } : {}),
-    supervisor_name: record.supervisorName,
-    navigator_name: record.navigatorName,
+    ...(isUuid(record.id) ? { id: record.id } : {}),
+    navigator_person_id: record.navigatorPersonId,
     week_start_iso: record.weekStartIso,
     submitted_at: record.submittedAtIso,
     competency_scores: normalizeCompetencyScores(record.competencyScores),
     note: record.note
   }
-  const writer = hasPersistedId
-    ? supabase.schema('atlas').from('supervisor_ips_assessments').upsert(payload)
-    : supabase.schema('atlas').from('supervisor_ips_assessments').insert(payload)
-  const { data, error } = await writer.select('*').single()
+  const { data, error } = await records().from('supervisor_ips_assessments').upsert(payload).select(supervisorFields).single()
   if (error) throw error
-  return {
-    id: String(data.id),
-    supervisorName: String(data.supervisor_name || '').trim(),
-    navigatorName: String(data.navigator_name || '').trim(),
-    weekStartIso: String(data.week_start_iso || data.submitted_at || new Date().toISOString()),
-    submittedAtIso: String(data.submitted_at || data.created_at || new Date().toISOString()),
-    competencyScores: normalizeCompetencyScores(data.competency_scores),
-    note: String(data.note || '')
-  }
+  return mapSupervisor(data)
 }
 
 export interface SupervisionEdge {
+  callerPersonId: string
+  assignedEnrolleeCount: number
   navigatorPersonId: string
   navigatorName: string
   supervisorPersonId: string
   supervisorName: string
 }
 
-/** Active supervisor–navigator pairs. Empty when this identity cannot read the assignment view. */
+/** Only active pairs the signed-in person participates in. */
 export async function loadSupervisionEdges(): Promise<SupervisionEdge[]> {
   if (!hasSupabaseConfig || !supabase) return []
-  try {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('v_active_supervisor_assignment_edges')
-      .select('navigator_person_id, navigator_name, supervisor_person_id, supervisor_name')
-    if (error) throw error
-    return (data || []).map((row) => ({
-      navigatorPersonId: String(row.navigator_person_id || ''),
-      navigatorName: String(row.navigator_name || '').trim(),
-      supervisorPersonId: String(row.supervisor_person_id || ''),
-      supervisorName: String(row.supervisor_name || '').trim()
-    }))
-  } catch (error) {
-    console.warn('Unable to read supervisor assignment edges for C.R.E.A.T.E.', error)
-    return []
-  }
+  const { data, error } = await records().rpc('fn_my_navigator_record_edges')
+  if (error) throw error
+  return (data || []).map((row: Record<string, unknown>) => ({
+    callerPersonId: String(row.caller_person_id),
+    assignedEnrolleeCount: Number(row.assigned_enrollee_count || 0),
+    navigatorPersonId: String(row.navigator_person_id), navigatorName: String(row.navigator_name),
+    supervisorPersonId: String(row.supervisor_person_id), supervisorName: String(row.supervisor_name)
+  }))
 }
 
 function mapCreateSessionRow(row: Record<string, unknown>): CreateSessionRecord {
@@ -255,6 +170,9 @@ function mapCreateSessionRow(row: Record<string, unknown>): CreateSessionRecord 
   const openedByRole = row.opened_by_role === 'supervisor' ? 'supervisor' : 'navigator'
   return {
     id: String(row.id || ''),
+    navigatorPersonId: String(row.navigator_person_id),
+    supervisorPersonId: String(row.supervisor_person_id),
+    createdAtIso: String(row.created_at),
     navigatorName: String(row.navigator_name || '').trim(),
     supervisorName: String(row.supervisor_name || '').trim(),
     sessionAtIso: String(row.session_at || row.submitted_at || new Date().toISOString()),
@@ -284,41 +202,20 @@ function mapCreateSessionRow(row: Record<string, unknown>): CreateSessionRecord 
   }
 }
 
-export async function loadNavigatorCreateSessions(
-  party: string | { navigatorName?: string; supervisorName?: string }
-): Promise<CreateSessionRecord[]> {
+export async function loadNavigatorCreateSessions(): Promise<CreateSessionRecord[]> {
   if (!hasSupabaseConfig || !supabase) return []
-  const navigatorName = typeof party === 'string' ? party : party.navigatorName || ''
-  const supervisorName = typeof party === 'string' ? '' : party.supervisorName || ''
-  const normalizedNavigatorName = navigatorName.trim().toLowerCase()
-  const normalizedSupervisorName = supervisorName.trim().toLowerCase()
-  return withOptionalSupabaseFallback('singlepane.navigatorCreateSessions', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('navigator_create_sessions')
-      .select('*')
-      .order('session_at', { ascending: false })
-    if (error) throw error
-    return (data || [])
-      .map((row) => mapCreateSessionRow(row as Record<string, unknown>))
-      .filter((row) => {
-        const matchesNavigator = normalizedNavigatorName && row.navigatorName.trim().toLowerCase() === normalizedNavigatorName
-        const matchesSupervisor = normalizedSupervisorName && row.supervisorName.trim().toLowerCase() === normalizedSupervisorName
-        if (!normalizedNavigatorName && !normalizedSupervisorName) return true
-        return Boolean(matchesNavigator || matchesSupervisor)
-      })
-  }, [])
+  const { data, error } = await records().from('navigator_create_sessions').select('*')
+    .not('navigator_person_id', 'is', null).order('session_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(mapCreateSessionRow)
 }
 
 export async function saveNavigatorCreateSession(record: CreateSessionRecord): Promise<CreateSessionRecord> {
-  if (!hasSupabaseConfig || !supabase) {
-    return record
-  }
-  const hasPersistedId = isUuid(record.id)
+  if (!record.navigatorPersonId || !record.supervisorPersonId) throw new Error('Select an active supervision assignment.')
   const payload = {
-    ...(hasPersistedId ? { id: record.id } : {}),
-    navigator_name: record.navigatorName,
-    supervisor_name: record.supervisorName,
+    ...(isUuid(record.id) ? { id: record.id } : {}),
+    navigator_person_id: record.navigatorPersonId,
+    supervisor_person_id: record.supervisorPersonId,
     session_at: record.sessionAtIso,
     submitted_at: record.submittedAtIso,
     supervision_mode: record.supervisionMode,
@@ -342,9 +239,8 @@ export async function saveNavigatorCreateSession(record: CreateSessionRecord): P
     closed_at: record.closedAtIso,
     closed_by_name: record.closedByName || ''
   }
-  const writer = hasPersistedId
-    ? supabase.schema('atlas').from('navigator_create_sessions').upsert(payload)
-    : supabase.schema('atlas').from('navigator_create_sessions').insert(payload)
+  const table = records().from('navigator_create_sessions')
+  const writer = record.createdAtIso ? table.update(payload).eq('id', record.id) : table.insert(payload)
   const { data, error } = await writer.select('*').single()
   if (error) throw error
   return mapCreateSessionRow(data as Record<string, unknown>)
@@ -363,6 +259,8 @@ function mapCreateReflectionRow(row: Record<string, unknown>): NavigatorCreateRe
     : null
   return {
     id: String(row.id || ''),
+    navigatorPersonId: String(row.navigator_person_id),
+    supervisorPersonId: String(row.supervisor_person_id),
     navigatorName: String(row.navigator_name || '').trim(),
     reflectionText,
     generatedReflectionText,
@@ -377,67 +275,36 @@ function mapCreateReflectionRow(row: Record<string, unknown>): NavigatorCreateRe
 }
 
 export async function loadNavigatorCreateReflection(
-  navigatorName: string
+  navigatorPersonId: string,
+  supervisorPersonId?: string
 ): Promise<NavigatorCreateReflectionRecord | null> {
-  if (!hasSupabaseConfig || !supabase) return null
-  const normalizedNavigatorName = navigatorName.trim().toLowerCase()
-  if (!normalizedNavigatorName) return null
-  return withOptionalSupabaseFallback('singlepane.navigatorCreateReflection', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('navigator_create_reflections')
-      .select('*')
-      .order('generated_at', { ascending: false })
-    if (error) throw error
-    const match = (data || []).find(
-      (row) => String(row.navigator_name || '').trim().toLowerCase() === normalizedNavigatorName
-    )
-    return match ? mapCreateReflectionRow(match as Record<string, unknown>) : null
-  }, null)
+  if (!hasSupabaseConfig || !supabase || !isUuid(navigatorPersonId)) return null
+  let query = records().from('navigator_create_reflections').select('*').eq('navigator_person_id', navigatorPersonId)
+  if (supervisorPersonId) query = query.eq('supervisor_person_id', supervisorPersonId)
+  const { data, error } = await query.order('generated_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  return data ? mapCreateReflectionRow(data) : null
 }
 
 /** Load current reflections for a set of navigators (supervisor review surface). */
 export async function loadNavigatorCreateReflections(
-  navigatorNames: string[]
+  supervisorPersonId: string, navigatorPersonIds: string[]
 ): Promise<NavigatorCreateReflectionRecord[]> {
-  if (!hasSupabaseConfig || !supabase) return []
-  const normalized = Array.from(
-    new Set(navigatorNames.map((name) => name.trim().toLowerCase()).filter(Boolean))
-  )
-  if (!normalized.length) return []
-  return withOptionalSupabaseFallback('singlepane.navigatorCreateReflections', async () => {
-    const { data, error } = await supabase
-      .schema('atlas')
-      .from('navigator_create_reflections')
-      .select('*')
-      .order('generated_at', { ascending: false })
-    if (error) throw error
-    return (data || [])
-      .map((row) => mapCreateReflectionRow(row as Record<string, unknown>))
-      .filter((row) => normalized.includes(row.navigatorName.trim().toLowerCase()))
-  }, [])
+  if (!hasSupabaseConfig || !supabase || !isUuid(supervisorPersonId) || !navigatorPersonIds.length) return []
+  const { data, error } = await records().from('navigator_create_reflections').select('*')
+    .eq('supervisor_person_id', supervisorPersonId).in('navigator_person_id', navigatorPersonIds)
+    .order('generated_at', { ascending: false })
+  if (error) throw error
+  return (data || []).map(mapCreateReflectionRow)
 }
 
 export async function saveNavigatorCreateReflection(
   record: Omit<NavigatorCreateReflectionRecord, 'id'> & { id?: string }
 ): Promise<NavigatorCreateReflectionRecord> {
-  if (!hasSupabaseConfig || !supabase) {
-    return {
-      id: record.id || `local-create-reflection-${Date.now()}`,
-      navigatorName: record.navigatorName,
-      reflectionText: record.reflectionText,
-      generatedReflectionText: record.generatedReflectionText,
-      sourceSessionIds: record.sourceSessionIds,
-      sourceLatestSessionId: record.sourceLatestSessionId,
-      model: record.model,
-      generatedAtIso: record.generatedAtIso,
-      usedFallback: record.usedFallback,
-      supervisorOverriddenAtIso: record.supervisorOverriddenAtIso,
-      supervisorOverriddenBy: record.supervisorOverriddenBy
-    }
-  }
+  if (!record.navigatorPersonId || !record.supervisorPersonId) throw new Error('Select an active supervision assignment.')
   const payload = {
-    navigator_name: record.navigatorName,
+    navigator_person_id: record.navigatorPersonId,
+    supervisor_person_id: record.supervisorPersonId,
     reflection_text: record.reflectionText,
     generated_reflection_text: record.generatedReflectionText,
     source_session_ids: record.sourceSessionIds,
@@ -448,11 +315,8 @@ export async function saveNavigatorCreateReflection(
     supervisor_overridden_by: record.supervisorOverriddenBy,
     updated_at: new Date().toISOString()
   }
-  // Upsert on navigator_name so each navigator keeps one current reflection row.
-  const { data, error } = await supabase
-    .schema('atlas')
-    .from('navigator_create_reflections')
-    .upsert(payload, { onConflict: 'navigator_name' })
+  const { data, error } = await records().from('navigator_create_reflections')
+    .upsert(payload, { onConflict: 'navigator_person_id,supervisor_person_id' })
     .select('*')
     .single()
   if (error) throw error

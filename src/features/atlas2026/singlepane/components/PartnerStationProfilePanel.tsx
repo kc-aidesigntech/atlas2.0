@@ -1,6 +1,6 @@
 import React from 'react'
 import { getZCodeParentColor, usesLightTextOnZCodeColor } from '@atlas/shared'
-import AtlasImageUploadTile from '../../components/AtlasImageUploadTile'
+import PrivateProfileImageTile from './PrivateProfileImageTile'
 import { createFallbackAvatarDataUrl } from '../../components/avatarFallback'
 import type { AccountSettings, PartnerStationProfile, PartnerStationSpecialtyGroup } from '../types'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
@@ -30,15 +30,15 @@ export default function PartnerStationProfilePanel({
 }: PartnerStationProfilePanelProps) {
   const stationName = partnerStationProfile?.stationName || accountSettings.organization?.trim() || '[My Station]'
   const fallbackAvatarSrc = React.useMemo(() => createFallbackAvatarDataUrl(stationName), [stationName])
-  const avatarSrc = accountSettings.avatarUrl || fallbackAvatarSrc
 
   return (
     <div className="min-w-0 flex-1 basis-[520px]">
       <div className="flex flex-col gap-4 pt-0.5">
         <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap">
           <div className="shrink-0">
-          <AtlasImageUploadTile
-            imageSrc={avatarSrc}
+          <PrivateProfileImageTile
+            subject={onReplaceAvatar ? 'account' : null}
+            fallbackSrc={fallbackAvatarSrc}
             alt={`${stationName} profile`}
             onSelectFile={onReplaceAvatar}
             disabled={!onReplaceAvatar}
@@ -46,11 +46,6 @@ export default function PartnerStationProfilePanel({
             ctaLabel="replace image"
             statusText={isUploadingAvatar ? 'uploading image...' : null}
             errorText={avatarUploadError}
-            onImageError={(event) => {
-              if (event.currentTarget.src !== fallbackAvatarSrc) {
-                event.currentTarget.src = fallbackAvatarSrc
-              }
-            }}
           />
           </div>
           <div className="min-w-[220px] flex-1 space-y-0.5 pt-[2px] text-white" style={{ textTransform: 'none' }}>

@@ -198,11 +198,7 @@ export function mapClientToEnrollee(alayaCareClient) {
       firstName: alayaCareClient.firstName || alayaCareClient.first_name,
       lastName: alayaCareClient.lastName || alayaCareClient.last_name,
       dob: alayaCareClient.dateOfBirth || alayaCareClient.date_of_birth,
-      // Placeholder image ensures roster cards render even when upstream profile photos are missing.
-      photoUrl: alayaCareClient.photoUrl || generatePlaceholderPhoto(
-        alayaCareClient.firstName, 
-        alayaCareClient.lastName
-      ),
+      photoUrl: null,
       phone: alayaCareClient.phone,
       email: alayaCareClient.email,
       address: {
@@ -234,11 +230,6 @@ export function mapClientToEnrollee(alayaCareClient) {
     },
     lastSyncedAt: new Date().toISOString()
   }
-}
-
-function generatePlaceholderPhoto(firstName, lastName) {
-  const initials = `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase()
-  return `https://placehold.co/100x100/E2E8F0/64748B?text=${initials}`
 }
 
 // ============================================================================

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Demo phenotype seed verification.
 --
--- Asserts the state documented in demo.md after applying
+-- Checks the fixture after applying
 -- supabase/migrations/20260715180000_demo_partner_phenotype_seed.sql and
 -- running verification/demo_partner_setup.sql. Every row must report 'pass'.
 --
@@ -83,7 +83,7 @@ with checks(check_name, ok) as (
   ) = 5),
 
   -- ---------------------------------------------------------------------
-  -- Regulation gates (SVS / MH-SCA) per demo.md.
+  -- Regulation gates (SVS / MH-SCA).
   -- ---------------------------------------------------------------------
   ('SV both gates passed', (
     select count(*) from atlas.navigator_regulation_test_submissions
@@ -119,7 +119,7 @@ with checks(check_name, ok) as (
   ) = 30),
 
   -- ---------------------------------------------------------------------
-  -- Z-code burden status counts per demo.md mapping tables.
+  -- Z-code burden status counts by enrollee.
   -- ---------------------------------------------------------------------
   ('SV: 10 codes, all resolved with Harborview attribution', (
     select count(*) from atlas.enrollee_z_codes ez

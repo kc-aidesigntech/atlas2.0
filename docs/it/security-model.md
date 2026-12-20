@@ -1,264 +1,40 @@
-# Atlas Security Model
+# Atlas security model
 
-This document describes the database-first access-control model for the Atlas
-application (Supabase project `qjsaedamqaqxobslboni`). It is the source of truth
-for how identity maps to data and must be updated whenever grants, Row-Level
-Security (RLS) policies, command Remote Procedure Calls (RPCs), or view security
-modes change.
+The database, not the workspace role switcher, decides which rows a caller can read or change. This describes the [local migration contracts](../../supabase/migrations/). Use the [inventory queries](./rls-inventory.md) to check which contracts and grants are installed in an environment.
 
-## Principles
+## Identity and permission
 
-1. **Database-first, no silent fallbacks.** The application renders exactly what
-   the signed-in identity is authorized to read. A permission/RLS denial is a
-   configuration error and is surfaced loudly, never disguised as an empty list.
-2. **Reads via scoped RLS.** Base tables enforce RLS; reporting views are
-   `security_invoker` so they inherit those policies.
-3. **Writes via validated command RPCs.** Multi-step submission flows write only
-   through `SECURITY DEFINER` command RPCs. Direct `INSERT/UPDATE/DELETE` grants
-   are revoked from `authenticated` on those tables.
-4. **Anonymous surface is minimal.** `anon` may read public reference data
-   (`z_codes`, `z_code_headers`) and insert into `public_referral_intake_events`.
-   Everything else requires authentication.
-5. **Warehouse/internal data is service-role-only.**
+- `fn_current_person_id()` resolves the signed-in account to an Atlas person, preferring its external reference and falling back to email. The navigator-record actor check additionally requires an active person linked by external reference to the signed-in account identifier.
+- `fn_is_system_admin()` recognizes a `t4plus` claim (including legacy `administrator`) or an active `t4plus` assignment. `fn_has_permission(key)` checks this bypass first. Otherwise, a missing person fails; an active deny exception takes precedence over an allow, then role-derived grants decide. Tier assignments count through `ends_on`. See [identity](./auth-and-identity.md) and [tiers](../tiers.md).
+- A permission key is not a relationship. `fn_can_access_enrollment_as_staff` allows a system administrator, the assigned navigator or a supervisor over that navigator. A Peer Resident (`t2b`) can work leads but does not acquire an enrollee caseload. The [active roster](../../supabase/migrations/20261218200000_pilot_roster.sql) filters inactive enrollee people and applies staff scope in a set-based function.
 
-## Critical invariant: invoker views require base-table SELECT grants
+## Grants, policies and views
 
-`security_invoker` views execute with the *caller's* privileges and RLS context.
-Therefore every base table a view reads MUST grant `SELECT` to `authenticated`
-(rows are then scoped by the table's RLS policy). If the grant is missing, the
-view fails with `42501 permission denied` for the underlying table.
+A table privilege permits an operation; Row-Level Security (RLS) limits rows for that operation. Missing `SELECT` on a base relation can produce `42501` before a `security_invoker` view can return any rows. A valid scoped read can instead succeed with zero rows. The [client's optional-data helper](../../src/features/atlas2026/singlepane/data-access/supabaseOptionalData.ts) distinguishes a missing optional relation from an explicit permission denial.
 
-Conversely, a `SECURITY DEFINER` view executes as its owner and **bypasses RLS**.
-Definer views must therefore either (a) be confined to `service_role`, or (b)
-carry their own internal scoping predicates. Person-level Protected Health
-Information (PHI) views were converted to `security_invoker` so base-table RLS
-governs them.
+Invoker views use the caller's privileges. Owner-rights views use the owner's privileges on underlying relations, which can bypass their RLS. A `SECURITY DEFINER` function likewise runs with its owner's privileges; check both who can execute it and how its body scopes the result. For example, `v_active_enrollment_roster` wraps a staff-scoped function; declaring the outer view invoker does not replace the function's identity check. The revision reader and filtered roster overload let the workspace refresh changed enrollments without expanding its scope.
 
-## Access scoping helper functions (SECURITY DEFINER)
+## Writes and sensitive reads
 
-- `atlas.fn_current_person_id()` — resolves the caller's `people.id` from
-  `auth.uid()`.
-- `atlas.fn_is_system_admin()` — true when the JavaScript Object Notation (JSON) Web Token (JWT) claim
-  `app_metadata.atlas_role` normalizes to `t4plus` (legacy `administrator` is
-  accepted) or the caller holds an active `t4plus` assignment. Every admin
-  predicate in policies and functions calls this one function
-  (`20261104190100_tier_admin_fastpath.sql`).
-- `atlas.fn_can_access_enrollment_as_staff(enrollment_id)` — true for a system
-  administrator, the assigned navigator, or a supervisor over that navigator. The
-  body returns on `fn_is_system_admin()` first so admin callers skip the per-row
-  assignment/supervisor lookups.
+- **Partner, enrollee and regulation surveys:** signed-in clients use command Remote Procedure Calls (RPCs), including `fn_save_partner_service_capacity`, `fn_save_enrollee_burden_submission`, `fn_save_regulation_test_submission` and their draft-delete counterparts. The capacity save checks authentication and returns identifiers without a second scoped read. The regulation command checks score, threshold and pass consistency on completion. Competency assessments and Z-code intake have their own guarded commands. The old public capacity flags are not a commissioning path.
+- **Referrals and leads:** in the [referral privacy contract](../../supabase/migrations/20261220194814_privacy_referral_intake.sql), the public command `fn_submit_public_referral` records the event and opens an unowned lead for a referral, not a partner inquiry. It returns confirmation, not the payload or lead. `anon` has no intake-table grant. Authorized staff see limited pickup cards; editing and admission require the appropriate lead relationship. Picking up a lead and admitting an enrollee are separate operations.
+- **Navigator assessments, encounters and sessions:** in the [navigator records contract](../../supabase/migrations/20261220194810_privacy_navigator_records.sql), self-assessments are personal; shared sessions, assessments and reflections are scoped by the identified navigator/supervisor pair. Encounters use an assignment-checked submission command and a scoped reader. Sponsorship grants eligible sponsors activity timestamps, not the underlying notes. Old name-only records are not reassigned by matching display names.
+- **Photographs:** the [profile media contract](../../supabase/migrations/20261220194821_privacy_profile_media.sql) retains object keys in a private `profile-images` bucket. Account media is scoped to the signed-in account; enrollee reads and writes check enrollee scope, and staff writes require write authority. The roster no longer stores a public picture address. Unmappable legacy values are retained privately rather than published or attributed by guesswork.
+- **Direct table writes also exist.** `scribe_encounters` is scoped to its creator. `wallet_task_checks` requires `wallet.access` and ownership even for administrators; the client may reopen an open row with a nonblank reason, or delete an open check less than 24 hours old. `form_schedules` and `card_aging_thresholds` are shared configuration: authenticated read, system-administrator update of the rule columns. Scope for `app_config_documents` depends on the key, not merely the fact that the browser is signed in.
+- **Warm line and fleet:** `fn_can_access_warmline_agent()` checks `warmline_agent.access`. Staff create a single-use handoff; only the service consumes it. Staff reads of rings do not grant writes to the inbound relay or direct access to private device network configuration. See the [warm-line](./prayphone.md) and [fleet](./fleet.md) runbooks.
+- **Calendar feeds:** a private subscription is distinct from an app session. Browser users manage their own link; only the service calls `fn_read_calendar_feed`. Its current owner/permission checks apply at fetch time. See [calendar subscriptions](./calendar-subscriptions.md).
 
-Staff roles are the seven Residency tiers (`t1` … `t4plus`); `partner` and
-`enrollee` remain. "Supervisor" in the functions below is `t4` / `t4plus` and
-"navigator" is `t3a` for enrollee work and `t3a` / `t2b` for the people a
-supervisor claims (`20261104190200_tier_role_literals.sql`,
-`20261115183000_t2b_no_enrollee_access.sql`). Peer Resident (`t2b`) holds no
-enrollee access. Keys and tiers are listed in [../tiers.md](../tiers.md).
+## Production review
 
-These are `SECURITY DEFINER` so they can read assignment tables without being
-re-subjected to the RLS policies that call them (prevents recursion). They are
-declared `STABLE` so the planner can cache argument-free calls
-(`fn_current_person_id()`) per statement.
+1. Use [production preflight](../../verification/prod_commission_verify.sql) D–F for selected RLS flags, command signatures and view modes; I–L screen effective navigator/configuration/media access, the bucket's public flag, Transport Layer Security (TLS) and log settings. The queries do not download media, certify every policy or identify every executable definer function. Review default-owner reporting views and function privileges for the installed version, including inherited `PUBLIC` privileges. Do not assume every definer routine rejects signed-out requests: the public referral command deliberately accepts them.
+2. Verify that app roles cannot select warehouse `v_dw_*` exports or `dw_export_watermarks`. **Check the watermark function separately:** the [original grant](../../supabase/migrations/20260504000500_phase5_warehouse_contract_expansion.sql) explicitly allowed `authenticated` to execute `fn_dw_mark_pipeline_success`; the [warehouse lockdown](../../supabase/migrations/20260530128000_security_phase4_lock_warehouse_to_service_role.sql) revokes `PUBLIC` on that function, not the earlier explicit grant. The [warehouse runbook](./warehouse-and-powerbi.md) shows a read-only privilege check. The pipeline is the intended caller.
+3. Check platform controls (including leaked-password protection), the privacy versions in the database **and** the matching web client. Test referral submission and pickup, own versus unrelated navigator records, and authorized versus signed-out media reads. Do not restore broad grants or make the photo bucket public to support an old client.
+4. Verify the [production gates](../production-go-live-hard-gates.md) with real scope and record the result for that environment. The [privacy evidence and recovery guide](./privacy-evidence-and-recovery.md) distinguishes catalog evidence from synthetic cross-person tests and operator checks. No pilot counts or past timing measurements establish current access.
 
-## Layered phases (applied)
+## Evidence boundary
 
-- **Phase 1** — `SELECT` grants + staff-scoped RLS on core domain tables
-  (`enrollments`, `enrollees`, `people`, `partner_stations`, `enrollee_z_codes`).
-- **Phase 2** — revoked `anon` from PHI definer views and config/assessment/
-  partner base tables; enabled RLS on config tables.
-- **Phase 3** — moved every submission flow behind validated command RPCs and
-  locked the tables to RPC-only writes with scoped-read RLS:
-  - Enrollee burden survey — `fn_save_enrollee_burden_submission`, `fn_delete_enrollee_burden_draft`
-  - Regulation/renewal tests — `fn_save_regulation_test_submission`, `fn_delete_regulation_test_draft`
-  - Navigator competency — `fn_save_navigator_competency_assessment` (+ `fn_ensure_staff_person`)
-  - Z-code intake — `fn_intake_enrollment_inferred_z_codes`
-  - Partner service capacity — `fn_save_partner_service_capacity` (returns the id
-    packet so survey-only users need no scoped read-back), `fn_ensure_partner_identifier`,
-    `fn_delete_partner_service_capacity_draft`, `fn_set_partner_survey_answer_nullification`
-  - Warm-line agent console — `fn_can_access_warmline_agent` (permission
-    `warmline_agent.access`; seeded on `t2b`, `t3a`, `t4`, `t4plus`; `t4plus`
-    also passes through `fn_is_system_admin()`; other tiers only with an allow
-    exception). The Raspberry Pi kiosk is not authenticated through Atlas.
-    `atlas.prayphone_inbound_rings` (`20261004200000_prayphone_inbound_rings.sql`)
-    is the header call relay: the prayphone-server service role inserts a ringing
-    row when a kiosk opens a call, and authenticated warm-line staff may select it.
-    Supabase Realtime is enabled on that table and on `atlas.prayphone_devices`
-    (`20261009150000_prayphone_devices_realtime.sql`). The header green number
-    counts waiting rows on `atlas.prayphone_call_sessions` (`initiated`,
-    `dialing`, `ringing`). Authenticated callers have no insert or update.
-  - Assignment tables (`navigator_assignments`, `supervisor_navigator_assignments`)
-    got scoped-read RLS (writes already flow through assignment RPCs).
-- **Phase 4** — locked the data-warehouse export contract (`v_dw_*`) and pipeline
-  state (`dw_export_watermarks`, `fn_dw_mark_pipeline_success`) to `service_role`.
-  The warehouse/Power BI connects as `service_role` (`rolbypassrls = true`).
-- **Phase 5** — frontend fail-loud: `isOptionalSupabaseDataError` no longer
-  classifies permission errors (`42501` / 401 / 403) as optional, so they are not
-  swallowed; the single-pane bootstrap exposes an `error` surfaced as a loud
-  banner instead of an empty workspace.
-- **Phase 6** — converted enrollee-PHI definer views
-  (`v_singlepane_enrollee_profiles`, `v_singlepane_enrollee_domain_loads`,
-  `v_singlepane_enrollee_domain_load_breakdown`, `v_people_directory`) to
-  `security_invoker`; enabled RLS on previously unprotected tables
-  (`assessment_submissions/answers/participants` scoped to enrollment access;
-  `people_role_assignments` directory-read; `counties`/`z_codes` reference read;
-  `legacy_decommission_registry` service-role-only; `demo_record_tags` read-only).
+On **2026-12-20**, before the privacy release was commissioned, **target metadata** showed two unconditional permissive policies on each of the five navigator workflows, a blanket configuration read plus key-only writes, and a public `profile-images` bucket. Effective signed-in grants were present on the sampled encounter/config tables. The backend reported TLS enabled with a minimum of 1.2, `log_statement=ddl`, `log_min_error_statement=error`, `log_parameter_max_length=-1` and `pgaudit.log=none` for the inspection session. A separate [provider settings check](./privacy-evidence-and-recovery.md#target-checks-without-collecting-clinical-records) reported database connection enforcement **off**. These observations do not establish actual traffic, who accessed anything or audit coverage. No clinical record, object or log body was read. Rerun after release.
 
-- **Phase 7** — bootstrap performance + contract integrity (surfaced once a real
-  browser sign-in exercised the fail-loud path):
-  - **Admin RLS fast-path** (`20260530130000`): the Phase 6 `people_directory_select`
-    policy calls `fn_can_access_enrollment_as_staff` per candidate person row, so
-    RLS-heavy bootstrap views (`v_active_enrollment_roster`,
-    `v_enrollment_assignment_board`) invoked it O(people × enrollments) times and
-    exceeded the `authenticated` role's 8s `statement_timeout` (PostgREST returned
-    HTTP 500, Postgres `57014`). The helper now short-circuits administrators via a
-    `CASE` branch — semantics-preserving, since admins already have full staff
-    access.     Measured admin roster runtime fell from ~2223ms to ~33ms; all four
-    pilot roles complete within 8s with correct scope (admin 4 / navigator 2 /
-    supervisor 4 / partner 0).
-  - **Roster set-scope definer** (`20260720034500`): nested invoker RLS on
-    `v_active_enrollment_roster` still timed out for authenticated bootstrap
-    (HTTP 500 / `57014`) even after the admin CASE short-circuit. The view now
-    wraps `fn_list_active_enrollment_roster()` (SECURITY DEFINER, set-based staff
-    scope). Verified ~26ms for admin (11 rows), scoped navigator/supervisor rows,
-    and 0 partner rows.
-  - **Station-context contract** (`20260530131000`): the single-pane bootstrap
-    calls `fn_get_my_navigator_station_context()`, which (with its backing
-    `navigator_partner_assignments` table) had never reached this project — the RPC
-    404'd (`PGRST202`) and blocked the workspace. Recreated the table (RLS: admin or
-    self read; writes via the access-matrix definer RPC only) and the read-only
-    `SECURITY DEFINER` resolver. The pre-existing hardened `fn_can_access_partner_scope`
-    was intentionally left untouched.
+The original `fn_log_audit` and `fn_log_audit_with_actor` wrote row snapshots to `atlas.audit_events`; retained historical payloads may themselves need protection. A write-trigger record does not attest to read/download coverage. Security verifies actual sinks, access, retention, alteration protection and redaction using synthetic events. Keep evidence references, not raw payloads, in the release packet.
 
-- **Phase 8** — continuity hardening for cross-screen write/read parity:
-  - **Config-document write scope tightening**: `app_config_documents` no longer uses
-    a blanket authenticated all-write policy. Authenticated writes are constrained to
-    explicit single-pane keys/prefixes, while administrators retain full write
-    coverage for governed operations.
-  - **Canonical referral status updates**: system administrators and `t3a` /
-    `t4` / `t4plus` callers (`public_referral_intake_events_update_staff`,
-    `20261115183000`) can update `public_referral_intake_events` status payloads
-    for `public_landing` referral and partner-inquiry events, so queue state changes
-    are persisted in the durable intake source rather than only local/session state.
-  - **Regulation command validation**: `fn_save_regulation_test_submission` now
-    rejects inconsistent score/threshold/pass payloads and requires score+pass on
-    completed submissions, preventing contradictory test records from being stored.
-  - **My Wallet task checks** (`20261116090000_wallet_task_checks.sql`,
-    `20261116091000_wallet_task_checks_reason_required.sql`):
-    `atlas.wallet_task_checks` is read and written directly under RLS, with no
-    RPC. All four policies require `person_id = fn_current_person_id()` and
-    `fn_has_permission('wallet.access')`; there is no administrator policy, so
-    no signed-in user reads another person's checks. `authenticated` is granted
-    `select` and `delete` on the table, `insert` on `task_key` and `task` only
-    (`person_id` and `done_at` come from column defaults), and `update` on
-    `reopened_at` and `reopen_reason` only. The update policy accepts open rows;
-    the delete policy accepts open rows whose `done_at` is under 24 hours old. A
-    check constraint rejects a reopened row with a null or blank reason.
-  - **Form schedules** (`20261124060000_form_schedules.sql`):
-    `atlas.form_schedules` holds the repeat rule of each form the My Wallet
-    task pad schedules and no personal data. It is read and written directly
-    under RLS, with no RPC. The select policy accepts every `authenticated`
-    caller; the update policy requires `atlas.fn_is_system_admin()`.
-    `authenticated` is granted `select`, and `update` on the nine rule columns
-    only (`is_active`, `frequency`, `interval_count`, `weekdays`,
-    `monthly_mode`, `month_days`, `nth_week`, `nth_weekday`, `anchor_date`);
-    `form_key`, `label`, `updated_at` and `updated_by_person_id` are not
-    granted, and there is no insert or delete grant. A trigger writes
-    `updated_at` and `updated_by_person_id` on each update. `anon` has no
-    grant.
-  - **Card aging** (`20261218130000_card_aging_thresholds.sql`):
-    `atlas.card_aging_thresholds` holds the event counts that move wallet
-    cards `nav-001`, `nav-002`, and `nav-003` from new to used to tattered.
-    It holds no personal data. It is read and written directly under RLS,
-    with no RPC. The select policy accepts every
-    `authenticated` caller; the update policy requires
-    `atlas.fn_is_system_admin()`. `authenticated` is granted `select`, and
-    `update` on `used_after` and `tattered_after` only. A trigger writes
-    `updated_at` and `updated_by_person_id` on each update. `anon` has no
-    grant.
-  - **Sponsee rows on My Wallet**: the sponsees tab adds no policy and no RPC.
-    It reads the caller's own `fn_wallet_overview.sponsorships_given`, then
-    `people_tiers` and `tier_designations` (readable by every signed-in user)
-    and `navigator_ips_self_assessments` / `navigator_create_sessions` filtered
-    by the sponsee's `display_name`. Those two record tables already carry
-    `true` read policies for `authenticated`, so the tab reads nothing a
-    signed-in user could not read before. A later change that narrows those
-    two policies has to keep a read path for the sponsor, or the tab prints
-    `records not read`.
-
-## Verified behavior
-
-- Navigator `kchristiansoncallisons@gmail.com` sees their assigned enrollee
-  (Elena Rodriguez, ATLAS-EX-003) and only their accessible enrollees
-  (e.g. enrollee profiles scoped 4 → 2); an unrelated authenticated user sees
-  zero assignment rows and no enrollee PHI.
-- Administrators retain full visibility.
-- `atlas.wallet_task_checks` (2026-11-16, three temporary people inside a
-  transaction that was rolled back): a person with `wallet.access` inserts,
-  reads, same-day deletes, and reopens with a reason their own rows only; a
-  second open check of the same task, a forged `person_id`, a backdated
-  `done_at`, an edit of `done_at`, a reopen with a null or blank reason, an edit
-  or delete of a reopened row, and a delete of a two-day-old check are all
-  refused or match zero rows; a person without `wallet.access` reads zero rows
-  and cannot insert; `anon` is refused.
-- `atlas.form_schedules` (2026-11-24, inside a transaction that was rolled
-  back): a `t3a` caller reads the four rows, updates zero rows, and is refused
-  insert and delete; `anon` is refused select; a system administrator updates
-  a weekly, a monthly by day, a monthly by weekday, an hourly and an inactive
-  rule, and is refused a weekly rule with no weekday, a weekday of 7, an
-  interval of 0 or 100, an unknown frequency, a monthly rule with a null mode,
-  with no month day, with day 32, or with a null or out-of-range week or
-  weekday, a null start date, an edit of `label`, `form_key` or
-  `updated_by_person_id`, and insert and delete.
-- Sponsee read path (2026-11-24, three temporary people inside a transaction
-  that was rolled back): a `t3a` sponsor's `fn_wallet_overview` returns their
-  active and ended sponsorships with the sponsored person's id and name, and
-  the sponsor reads the sponsee's `people_tiers` row and the sponsee's saved
-  self-reflection and supervisor session by name.
-
-## Known remaining hardening (follow-up)
-
-These are tracked improvements; the app is functional and the high-severity PHI
-exposures above are closed. Production go-live reviews this section explicitly —
-see [production-go-live-hard-gates.md](./production-go-live-hard-gates.md) gate 3
-and the inventory query in `verification/prod_commission_verify.sql` section F.
-
-1. **Remaining `SECURITY DEFINER` reporting/ranking views** (13) — e.g.
-   `v_navigator_route_candidates`, `v_county_z_code_heatmap`, `v_admin_data_quality`,
-   `v_partner_station_directory`, `v_partners_page_records`,
-   `v_supervisor_navigator_competency_rollup`, `v_partner_z_code_burden`,
-   `v_navigator_enrollment_requests`, `v_enrollment_station_markers`. Converting
-   these to `security_invoker` requires adding base-table `SELECT` grants/RLS for
-   their underlying relations and reviewing scoping semantics, because some feed
-   cross-partner route ranking and admin dashboards whose result sets would change.
-2. **Definer functions executable by `anon`/`PUBLIC`** — command RPCs and trigger/
-   sync helpers were created with the Postgres default `EXECUTE` grant to `PUBLIC`.
-   Each already self-denies anonymous callers (`auth.uid()` is null), so this is
-   defense-in-depth: revoke `EXECUTE` from `PUBLIC`, re-grant only to
-   `authenticated` for the functions it needs (taking care to preserve grants for
-   functions referenced inside RLS policy `USING` clauses).
-3. **Supabase auth/storage toggles** — enable leaked-password protection; keep
-   `profile-images` public listing limited to `enrollees/%` and `accounts/%`
-   object prefixes (account avatars require the `accounts/%` read path).
-4. **Navigator My Profile workflow grants** — tables
-   `navigator_ipscc_encounter_submissions`, `navigator_ips_self_assessments`,
-   `supervisor_ips_assessments`, and `navigator_create_sessions` require both
-   Row-Level Security (RLS) policies **and** `GRANT` to `authenticated`. Missing
-   grants surface as HTTP 403 / Postgres `42501` in the browser before RLS runs
-   (fixed by `20260720010808_navigator_profile_workflow_authenticated_grants.sql`).
-5. **Enrollment roster view timeouts** — `v_active_enrollment_roster` previously
-   timed out under nested invoker Row-Level Security (RLS) (HTTP 500 / Postgres
-   `57014`). Fixed by `20260720034500_perf_roster_security_definer_setscope.sql`:
-   the view now wraps `atlas.fn_list_active_enrollment_roster()`, a STABLE
-   SECURITY DEFINER function that applies administrator / navigator / supervisor
-   scope set-based once instead of re-evaluating `fn_can_access_enrollment_as_staff`
-   per joined row. `20261218200000_pilot_roster.sql` also keeps a roster row only
-   when the enrollee's `atlas.people.status` is `active`, so a disabled pilot
-   person leaves the roster. Dependent assignment/load views may still need the same pattern
-   if they show the same timeout signature.
-6. **Remembered workspace loads** — `20261004040625_workspace_record_revisions.sql`
-   adds `atlas.fn_workspace_record_revisions()` (same staff scope as the roster,
-   ids and revision hashes only) and `atlas.fn_list_active_enrollment_roster(uuid[])`
-   for enrollments whose hash changed. The shell keeps the last load for the
-   signed-in browser tab and skips a collection when its revisions match. Until
-   that migration is applied, a refresh still paints the remembered screen and
-   then runs a full reload.
+The [local recovery rehearsal](./privacy-evidence-and-recovery.md#reproducible-local-rehearsal) restored database rows and separately backed-up private file bytes, with scoped row access. It did not use a provider backup or establish production recovery time. See the [provider drill](./privacy-evidence-and-recovery.md#provider-restore-drill--operator-only) and [incident/cleanup procedure](./privacy-evidence-and-recovery.md#suspected-exposure-and-safe-cleanup) for old links, exports, caches and historical materials.

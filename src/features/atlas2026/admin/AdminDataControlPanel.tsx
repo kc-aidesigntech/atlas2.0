@@ -16,18 +16,18 @@ import type { CombinedEnrolleeRow } from '@/features/atlas2026/admin/components/
 import {
   ADMIN_ACTIVE_SECTION_KEY, ADMIN_PERMISSION_INTERACTION_KEY, ADMIN_PERMISSION_RECORD_KIND_KEY,
   ADMIN_SELECTED_ENROLLEE_KEY, ADMIN_SELECTED_ORGANIZATION_KEY, ADMIN_SELECTED_PERMISSION_ROLE_KEY,
-  ADMIN_SELECTED_PERSON_KEY, ADMIN_Z_CODE_OPTIONS, ADMIN_Z_CODE_PARENT_CODES,
+  ADMIN_SELECTED_PERSON_KEY, ADMIN_Z_CODE_OPTIONS,
   CUSTOM_ENROLLEE_STATUS_OPTIONS, ORG_TYPE_OPTIONS, ROLE_OPTIONS, buildBlankCustomEnrollee,
   buildBlankIntervalAssessmentRule, buildBlankOrganization, buildBlankPerson,
-  createDefaultFeaturePolicy, createPortalId, formatDateLabel, formatMetricLabel,
+  createPortalId, formatDateLabel, formatMetricLabel,
   isAdminMatrixSection, readAdminSessionValue, readPermissionInteraction, readPermissionRecordKind,
-  readStoredAdminPortalSection, toAtlasRoles, writeAdminSessionValue,
+  readStoredAdminPortalSection, writeAdminSessionValue,
   type AdminDataControlPanelProps, type AdminMatrixSection,
 } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 import { Field, RecordTable, StatusPill, ZCodeParentFilterCircle } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import LiveAccessMatrixPanel, { type LiveAccessMatrixSection } from '@/features/atlas2026/singlepane/components/LiveAccessMatrixPanel'
-import type { AdminPortalOrganizationRecord, AdminPortalPersonRecord, AdminPortalRegistry, AtlasRole, IntervalAssessmentRule, RegulationReviewSettings } from '@/features/atlas2026/shared/contracts'
-import { ATLAS_PERMISSION_ROLES, isCapabilityAllowedForAnyRole } from '@/features/atlas2026/shared/roleCapabilityPolicy'
+import type { AdminPortalOrganizationRecord, AdminPortalPersonRecord, AtlasRole, IntervalAssessmentRule, RegulationReviewSettings } from '@/features/atlas2026/shared/contracts'
+import { ATLAS_PERMISSION_ROLES } from '@/features/atlas2026/shared/roleCapabilityPolicy'
 import { normalizeAtlasRoleKey } from '@/features/atlas2026/singlepane/domain/roles'
 
 function toLiveAccessMatrixSection(section: AdminMatrixSection): LiveAccessMatrixSection {
@@ -252,12 +252,11 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     effectiveRegistry, onSaveRegistry, setPortalMessage, setEnrolleeDraft, selectedDraftZCodes,
     selectedDraftParentCodes, setActiveZCodeParentFilters, previousZCodeOverlayHeightRef,
     setIsZCodePickerOpen, enrolleeDraft, setIsSubmittingEnrollee, onOverrideEnrolleeZCodes,
-    onSaveIntake, personDraft, setPersonDraft, selectedPersonId, organizationDraft,
+    onSaveIntake, personDraft, setPersonDraft, organizationDraft,
     setOrganizationDraft, navigatorCoverageOptions, onSaveEnrollmentNavigators, combinedPeople,
     intervalRuleDraft, onSaveIntervalAssessmentRule, regulationReviewDraft, regulationReviewSettings,
     visibleEnrollees, setRegulationReviewDraft, setIsSavingRegulationReview,
-    onSaveRegulationReviewSettings, ADMIN_Z_CODE_PARENT_CODES, isCapabilityAllowedForAnyRole,
-    toAtlasRoles, createDefaultFeaturePolicy,
+    onSaveRegulationReviewSettings,
   })
 
   function openPersonPermissionRecord(personId: string) {
@@ -314,13 +313,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
 
   async function handleSetDomainSurveyNullification(answerId: string, isNullified: boolean) {
     const reason = nullificationReasonByAnswerId[answerId]?.trim() || null
-    await Promise.resolve(
-      onSetZCodeDomainSurveyAnswerNullification({
-        answerId,
-        isNullified,
-        nullifiedReason: reason,
-      }),
-    )
+    await onSetZCodeDomainSurveyAnswerNullification({ answerId, isNullified, nullifiedReason: reason })
     setPortalMessage(isNullified ? 'Answer has been nullified from the aggregate average.' : 'Answer has been restored to the aggregate average.')
   }
 

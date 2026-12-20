@@ -1,8 +1,8 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { enqueuePublicReferralQueueRecord, loadPublicReferralQueueRecords } from '@/features/atlas2026/singlepane/data-access/publicReferralRepository'
-import { buildReferralQueueUpdate } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
-import type { NavigatorProgramState, PartnerReferralSubmissionInput, UnassignedEnrolleePickupRecord } from '@/features/atlas2026/shared/contracts'
+import { enqueuePublicReferralQueueRecord } from '@/features/atlas2026/singlepane/data-access/publicReferralRepository'
+import { buildReferralRecord } from '@/features/atlas2026/singlepane/referralWorkflowUtils'
+import type { PartnerReferralSubmissionInput } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { useSupabaseAuth } from '@/auth/SupabaseAuthProvider'
 
@@ -12,44 +12,18 @@ const PartnerReferralWorkflowPanel = React.lazy(
   () => import('@/features/atlas2026/singlepane/components/PartnerReferralWorkflowPanel')
 )
 
-const EMPTY_PROGRAM_STATE: NavigatorProgramState = {
-  pickupQueue: [],
-  selfAssessments: [],
-  supervisionSessions: [],
-  intervalAssessmentRules: [],
-  updatedAtIso: new Date().toISOString()
-}
-
 export default function PublicAtlasLandingPage() {
   const { session, signOut } = useSupabaseAuth()
-  const [recentPublicReferrals, setRecentPublicReferrals] = React.useState<UnassignedEnrolleePickupRecord[]>([])
-
-  React.useEffect(() => {
-    let isMounted = true
-    void loadPublicReferralQueueRecords().then((records) => {
-      if (!isMounted) return
-      setRecentPublicReferrals(records)
-    })
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  async function enqueueRecord(record: UnassignedEnrolleePickupRecord) {
-    await enqueuePublicReferralQueueRecord(record)
-    setRecentPublicReferrals((current) => [record, ...current.filter((item) => item.id !== record.id)])
-  }
 
   async function submitPublicReferral(input: PartnerReferralSubmissionInput) {
-    const { nextRecord } = buildReferralQueueUpdate(input, EMPTY_PROGRAM_STATE, {
+    const nextRecord = buildReferralRecord(input, {
       accountFullName: session?.user.user_metadata?.full_name || 'public referral intake',
       accountOrganization: 'atlas public portal',
       partnerStationOrganizationName: input.partnerOrganizationName.trim() || null,
       actorRoleLabel: session ? 'authenticated website user' : 'public website visitor',
       sourceLabel: 'public website referral form'
     })
-    await enqueueRecord(nextRecord)
-    return nextRecord
+    return enqueuePublicReferralQueueRecord(nextRecord, input)
   }
 
   return (
@@ -111,7 +85,6 @@ export default function PublicAtlasLandingPage() {
             <PartnerReferralWorkflowPanel
               defaultReferrerName={session?.user.user_metadata?.full_name || ''}
               defaultPartnerOrganizationName=""
-              recentReferrals={recentPublicReferrals}
               onSubmit={submitPublicReferral}
               accentColor="var(--atlas-signal-lucid-green)"
             />

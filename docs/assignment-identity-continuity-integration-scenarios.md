@@ -1,65 +1,30 @@
-# Assignment And Identity Continuity Integration Scenarios
+# Assignment and identity continuity checks
 
-This checklist validates continuity across assignment governance, identity linkage, signup approval, and policy-gated runtime behavior.
+Use a test workspace, an active enrollment, two Peer Navigator accounts (`t3a`) and a Coordinator account (`t4plus`) with **admin controls**. Use separate signed-in sessions: previewing a role does not change the database identity. Note the starting assignments and person exceptions so they can be restored.
 
-## Scenario 1: Multi-Select Assign And Unassign Parity
+## Coverage across the matrix, board and wallet
 
-1. Sign in as an administrator and open `governance` -> `Navigator to enrollee coverage`.
-2. For one active enrollee, select two navigators in the multi-select control.
-3. Confirm both assignments appear in `Live access matrix` for the same enrollment.
-4. Switch to a navigator account and open `enrollees` -> `add enrollees`.
-5. Confirm the card shows:
-   - `assignment: assigned`
-   - `[2] navigators`
-   - `already assigned to a navigator` (unless assigned to viewer).
-6. Return to admin and remove one navigator from the same enrollee.
-7. Confirm the matrix, navigator assignment board, and navigator `my profile` queue all refresh to the new count without manual reload.
+1. As Coordinator, open **admin controls → Assignments → Navigator to enrollee coverage**. Use an existing enrollment, not a directory-only enrollee draft. Hold Command or Control in its multi-select to select both navigators. Expand **Assignments → Navigator-to-enrollee matrix**. With **single choice** off, both should be selected for that enrollment.
+2. In each navigator's **my wallet**, use the plus beside the person circles to open **assignments**. Open the enrollee's circle: it should say **assigned to you** for each navigator. This is a check on the viewer's own assignment, not a count of all owners.
+3. If the navigator's first top menu is **enrollees**, its selector offers **add enrollees**. Choose it and expand **assigned** on the navigator assignment board. A visible row should show `assignment: assigned`, `[2] navigators` and `assigned to you` for an owner. The count is text unless the viewer may reveal names. A menu configuration starting with **refer** does not show this selector; use the matrix for the full count and the wallet for the viewer's claim.
+4. Remove one navigator in the matrix. Reopen the coverage panel: only the remaining navigator should be selected. Reopen or reload each navigator's session and compare their wallet claim states. A visible board row now says `[1] navigator`. The save refreshes the matrix and assignment reads in the saving workspace; it does not promise a push to a different browser.
+5. Remove the last selection. The existing enrollment's multi-select should be empty. Neither navigator should own the claim. If the board still lists the row, expect `assignment: unassigned`, `not yet assigned` and no navigator count or names. A scoped roster may instead stop listing that enrollee. Restoring the original selection should also survive a reload.
 
-Expected result: assignment edge writes remain in sync across governance card, matrix, navigator board, and profile view.
+The [matrix repository](../src/features/atlas2026/singlepane/data-access/accessMatrixRepository.ts) saves the selected set with `fn_access_matrix_save_enrollment_navigators` and loads it from `v_active_enrollment_roster`. The [board repository](../src/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository.ts) counts assignment relationships; an intake's free-text navigator label is not evidence of ownership.
 
-## Scenario 2: De-Assignment Propagation
+## Signup, approval and email aliases
 
-1. In `Live access matrix`, remove all navigators from one enrollment.
-2. Confirm the same enrollment immediately reads `Unassigned` in admin coverage card.
-3. Open navigator assignment board and verify the card reads:
-   - `assignment: unassigned`
-   - no navigator chips
-   - `not yet assigned`.
+1. Sign up with a new test email, confirm it if required and open the signed-in workspace. The [database bridge](../supabase/migrations/20261104190200_tier_role_literals.sql) creates the `atlas.people` row using the authentication user's identifier and defaults a new person without an open role assignment to Candidate (`t1`).
+2. Separately, under **admin controls → People & tiers**, select the new **directory** entry. On first workspace use, [signup continuity](../src/features/atlas2026/singlepane/hooks/useAdminAccessMatrixState.ts) creates a registry entry when no primary or linked email matches. Expect `pending approval`, a linked email normalized to lowercase and `identityGroupId` of `identity-<normalized email>` in that registry entry. The directory can also display rows assembled from the access matrix; a row's presence alone does not establish that the signup entry was saved.
+3. In **Directory editor → signup approval**, press **pending approval** so it reads **approved ✓**, then **save person**. Reopen the record to check the saved state. Approval is a registry field: this check does not demonstrate a sign-in gate, change tier standing or assign an enrollment.
+4. To check aliases, use two test sign-ins with the same workspace experience. Before the second address's first workspace visit, add it to the first person's **linked emails (comma separated)**; **save person** and reopen. Both addresses should appear once and the group should be unchanged. Set a visible person exception, such as **View navigator names** for a Peer Navigator, and compare the result in both signed-in sessions. It should follow the same directory record. Adding an alias does not create credentials, merge authentication accounts or grant the other account's database access. For linking actual sign-in providers, see [auth and identity](./it/auth-and-identity.md).
 
-Expected result: occupancy derives from assignment edges/counts only, not stale roster labels.
+## Assignment policy with a real navigator session
 
-## Scenario 3: Signup Continuity And Pending Approval
+Use the board configuration from step 3 above and a visible enrollment with at least one navigator. As Coordinator, open the target navigator's **open permission record → Edit**. Use the **People** record, not the role record. Change one setting at a time, **save person** and reopen the navigator's workspace to read the saved policy:
 
-1. Sign in with a brand-new email that has no prior directory record.
-2. Open admin `People and role directory`.
-3. Verify a person record exists for that email with:
-   - `approvalState: pending`
-   - deterministic `identityGroupId`
-   - `linkedEmails` containing the signup email.
-4. Click `approved ✓` in the directory editor and save.
+- Leave **Assignment board** allowed. Set **Assign self from the board** to **Block**. A standard enrollment row shows **action disabled by policy**; no assignment changes. Allowing the action only makes it usable if the viewer also holds `pickup.claim`.
+- With the board visible, block **View navigator names**. The count remains, but cannot expand into names. Allow it and save to confirm an authorized viewer can expand a populated count. Use a navigator for this check: system administrators can see names independently of that toggle.
+- Block **Assignment board**. The board supplies no rows and displays **Assignment board is hidden by administrator policy.** This tests the board screen, not every other place a navigator sees their own claims.
 
-Expected result: new auth signups auto-link to a durable person record; admin can approve via checkmark workflow.
-
-## Scenario 4: Email Linking To One Identity Group
-
-1. Open one person in `Directory editor`.
-2. Add a second email in `linked emails` and save.
-3. Sign in with that second email.
-4. Confirm runtime policy resolution and directory lookups map to the same person identity group.
-
-Expected result: multiple emails can represent one individual identity while preserving a single policy/approval source.
-
-## Scenario 5: Policy-Gated Runtime Access
-
-1. In admin directory, edit a target person and set these toggles to `block`:
-   - `screen`: `assignmentBoard`
-   - `action`: `assignmentBoard.assignSelf`
-   - `action`: `assignmentBoard.viewNavigatorNames`
-2. Impersonate/sign in as that user.
-3. Confirm:
-   - assignment board surface is hidden or shows policy-blocked message,
-   - assign/unassign button is disabled with policy messaging,
-   - navigator-name reveal is unavailable from assignment count link.
-4. Re-enable toggles and confirm behavior is restored without data loss.
-
-Expected result: policy controls enforce screen/card/action capabilities consistently at runtime.
+Restore each original setting (**Use role** for an inherited value) and reload. The board's visibility, claim action and name reveal should match the starting policy without changing the saved assignments. [Viewer policy resolution](../src/features/atlas2026/singlepane/hooks/useSinglePaneViewerState.ts) and the [workspace gates](../src/features/atlas2026/singlepane/shell/SinglePaneWorkspace.tsx) distinguish these interface checks from database authorization.

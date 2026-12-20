@@ -1,6 +1,7 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import AdminPersonNameButton from '@/features/atlas2026/admin/components/AdminPersonNameButton'
 import TierStandingEditor, { type TierStandingEditorProps } from '@/features/atlas2026/admin/components/TierStandingEditor'
 import WarmLineAccessToggle from '@/features/atlas2026/singlepane/components/WarmLineAccessToggle'
@@ -13,18 +14,7 @@ import type {
 import type { PersonTierRecord } from '@/features/atlas2026/shared/contracts'
 import { isTierKey, tierDisplayLabel } from '@/features/atlas2026/shared/tiers'
 
-interface AdminDirectorySectionProps {
-  setPersonDraft: AdminDirectorySectionDataProps['setPersonDraft']
-  buildBlankPerson: AdminDirectorySectionDataProps['buildBlankPerson']
-  combinedPeople: AdminDirectorySectionDataProps['combinedPeople']
-  selectedPersonId: AdminDirectorySectionDataProps['selectedPersonId']
-  setSelectedPersonId: AdminDirectorySectionDataProps['setSelectedPersonId']
-  combinedOrganizations: AdminDirectorySectionDataProps['combinedOrganizations']
-  personDraft: AdminDirectorySectionDataProps['personDraft']
-  supervisors: AdminDirectorySectionDataProps['supervisors']
-  onOpenPerson: (personId: string) => void
-  handleSavePersonDraft: AdminDirectorySectionDataProps['handleSavePersonDraft']
-  handleDeletePerson: AdminDirectorySectionDataProps['handleDeletePerson']
+interface AdminDirectorySectionProps extends Omit<AdminDirectorySectionDataProps, 'roleOptions'> {
   ROLE_OPTIONS: AdminDirectorySectionDataProps['roleOptions']
   /** `atlas.people_tiers` rows from the access matrix dataset, one per person. */
   tierRecords: PersonTierRecord[]
@@ -317,20 +307,11 @@ export default function AdminDirectorySection({
               </div>
             </FieldComponent>
             <FieldComponent label="status">
-              <select
+              <OptionSelect
                 value={personDraft.status}
-                onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
-                  setPersonDraft({
-                    ...personDraft,
-                    status: event.target.value
-                  })
-                }
-                className="atlas-admin-input"
-              >
-                <option value="active">active</option>
-                <option value="invited">invited</option>
-                <option value="inactive">inactive</option>
-              </select>
+                options={['active', 'invited', 'inactive']}
+                onChange={(status) => setPersonDraft({ ...personDraft, status })}
+              />
             </FieldComponent>
             <FieldComponent label="notes">
               <textarea

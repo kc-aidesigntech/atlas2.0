@@ -1,39 +1,17 @@
-# Atlas IT / Information Systems Documentation
+# Information Technology (IT) runbooks
 
-Start here if you commission environments, manage identity and access, enforce security, operate integrations, or run analytics extracts.
+## Set up and release
 
-## Operating path (recommended order)
+1. [Commission the project](./commissioning.md). Use the [environment template](../../env.template) for build settings and the [commissioning appendix](../HOW_TO_COMMISSION_SYSTEM.md) for troubleshooting.
+2. [Configure sign-in and identity](./auth-and-identity.md). The [tier reference](../tiers.md) lists staff permission keys; changing a menu does not grant data access.
+3. Check the [database and migration contracts](./database.md) and [security model](./security-model.md). The [Row-Level Security (RLS) inventory](./rls-inventory.md) covers database policies.
+4. For a pilot, follow the [facilitator guide](../users/pilot-guide.md). For production, use the [go-live gates](../production-go-live-hard-gates.md) and [partner checklist](../partner-go-live-checklist.md). [Security and compliance](./security.md) links to the policies and control owners.
 
-1. [Commissioning](./commissioning.md) — bring Supabase + the web app up (survey-first or full shell).
-2. [Auth and identity](./auth-and-identity.md) — providers, `atlas.people` bridge, role assignment. Role keys are the Residency tiers: [../tiers.md](../tiers.md).
-3. [Security](./security.md) — database-first model, Row-Level Security (RLS), compliance, production gates.
-4. [Database](./database.md) — schema map, RPCs, source-of-truth matrix.
-5. [MCP consumer](./mcp-consumer.md) — Atlas ↔ Model Context Protocol (MCP) handshake (inference / reflection).
-6. [Pray Phone warm line](./prayphone.md) — staff menu and header phone icon into the SignalWire agent console (the Raspberry Pi kiosk stays on `prayphone-server`). The icon shows how many calls are waiting in the conferencer queue and turns red when a call starts. [Fleet](./fleet.md) is the `t4` / `t4plus` screen for which phones are online. Canonical set for customers, design, training, and operators: [../prayphone/README.md](../prayphone/README.md).
-7. [Warehouse and Power BI](./warehouse-and-powerbi.md) — extract contracts and semantic model.
-8. Go-live: [production-go-live-hard-gates.md](../production-go-live-hard-gates.md) and [partner-go-live-checklist.md](../partner-go-live-checklist.md).
+## Operate a feature
 
-## Quick reference
-
-| Need | Document |
-|------|----------|
-| Env vars template | [`env.template`](../../env.template) |
-| Full commissioning deep-dive | [HOW_TO_COMMISSION_SYSTEM.md](../HOW_TO_COMMISSION_SYSTEM.md) |
-| Live RLS inventory | [rls-inventory.md](./rls-inventory.md) |
-| Authoritative security model | [security-model.md](./security-model.md) |
-| Tiers, permission keys, tier RPCs | [../tiers.md](../tiers.md) |
-| Compliance policy (full) | [executive-compliance-security-policy.md](../executive-compliance-security-policy.md) |
-| Control owners | [compliance-control-owner-checklist.md](../compliance-control-owner-checklist.md) |
-| Atlas Scribe (point-of-care notes) | [scribe.md](./scribe.md) |
-| Pray Phone warm line and header icon | [prayphone.md](./prayphone.md) |
-| Pray Phone canonical set | [../prayphone/README.md](../prayphone/README.md) |
-| Pray Phone fleet | [fleet.md](./fleet.md) |
-| Pilot accounts (non-production only) | [../users/pilot-guide.md](../users/pilot-guide.md) |
-| Supabase migration notes | [`supabase/README.md`](../../supabase/README.md) |
-
-## Principles
-
-- **Database-first access.** The User Interface (UI) role switcher does not grant data. RLS and command Remote Procedure Calls (RPCs) do.
-- **No pilot identities in production.** `@atlas.test` accounts and shared pilot passwords fail go-live gates.
-- **Never put service-role or secret keys in `VITE_*` variables.**
-- **Update this tree when infrastructure behavior changes** (see `.cursor/rules/documentation-sync-on-infra-change.mdc`).
+- [Personal work calendars](./calendar-subscriptions.md): deploy the feed, connect an external calendar, and diagnose missing or stale shifts.
+- [Pray Phone warm line](./prayphone.md): Atlas access, header queue count and agent sign-in. [Fleet](./fleet.md) covers device status and call sessions; [Pray Phone procedures](../prayphone/README.md) cover callers, agents and kiosk operators.
+- [Atlas Scribe](./scribe.md): point-of-care note capture.
+- [Profile media](./profile-media.md): migrate and verify private account and enrollee photographs.
+- [Model Context Protocol (MCP) consumer](./mcp-consumer.md): inference and reflection service configuration.
+- [Warehouse and Power BI](./warehouse-and-powerbi.md): reporting extracts and the semantic model.
