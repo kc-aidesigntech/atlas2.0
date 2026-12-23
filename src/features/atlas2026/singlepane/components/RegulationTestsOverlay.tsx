@@ -175,7 +175,8 @@ export default function RegulationTestsOverlay(props: RegulationTestsOverlayProp
   }
 
   return (
-    <div className="absolute inset-0 z-40 flex items-start justify-center bg-black/70 px-5 py-6 backdrop-blur-[2px]">
+    // The overlay covers the viewport and centers the assessment panel on the page.
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 px-5 py-6 backdrop-blur-[2px]">
       <div className="atlas-surface-shell max-h-[calc(100vh-72px)] w-full max-w-[1220px] overflow-y-auto px-5 py-5" style={{ borderColor: SP_COLORS.white, backgroundColor: '#030303' }}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

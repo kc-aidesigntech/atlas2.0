@@ -97,7 +97,8 @@ export default function RadialLoadTableOverlay({
   }
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/65 px-5 py-6 backdrop-blur-[2px]" onClick={onClose}>
+    // The overlay covers the viewport and centers the load table on the page.
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 px-5 py-6 backdrop-blur-[2px]" onClick={onClose}>
       {onSelectPreviousPartner ? (
         <button
           type="button"

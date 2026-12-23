@@ -232,8 +232,9 @@ export function PlannerField({ label, children }: { label: string; children: Rea
 
 export function PlannerOverlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/75 p-1 sm:p-4">
-      <div className="w-full min-w-0 max-w-md rounded-2xl border border-white/15 bg-[#141414] p-2 text-white sm:p-4">
+    // The overlay covers the viewport and centers the planner dialog on the page.
+    <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/75 p-1 sm:p-4">
+      <div className="max-h-[90vh] w-full min-w-0 max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-[#141414] p-2 text-white sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="text-base font-semibold">{title}</h3>
           <button type="button" onClick={onClose} className="text-sm text-white/60">
