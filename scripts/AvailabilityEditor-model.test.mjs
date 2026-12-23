@@ -32,7 +32,7 @@ test('mixed starting dates, exact minutes and overlapping intervals survive proj
   assert.deepEqual(blocksOnDay(s, mon).map(p => p.index), [0])
   assert.deepEqual(lanes(blocksOnDay(s, addDays(mon, 7))).map(p => p.lane), [0, 1])
   assert.deepEqual(blocksOnDay(s, addDays(wed, 1)), [])
-  assert.equal(blockLabel(blocks[0]), '08:01–12:04 · 4h 3m')
+  assert.equal(blockLabel(blocks[0]), '8:01a-12:04p · 4h 3m')
   assert.deepEqual(s, before)
   assert.deepEqual(rebase(blocks, mon, wed).map(b => b.local_date), ['2026-12-21', '2026-12-28', wed])
   assert.deepEqual(rebase(blocks, mon, mon), blocks)

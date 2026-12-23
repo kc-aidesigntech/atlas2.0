@@ -332,7 +332,7 @@ def drawing(page, dialog):
     page.mouse.move(x(720), y, steps=8)
     page.mouse.up()
     bar = track.locator("[data-block]")
-    expect(bar).to_have_text(re.compile("08:00–12:00"))
+    expect(bar).to_have_text(re.compile("8a-12p"))
 
     def drag_segment(el, minute_offset):
         bounds = el.bounding_box()
@@ -343,17 +343,17 @@ def drawing(page, dialog):
         page.mouse.up()
 
     drag_segment(bar.locator('[data-edge="end"]'), 30)
-    expect(bar).to_have_text(re.compile("08:00–12:30"))
+    expect(bar).to_have_text(re.compile("8a-12:30p"))
     drag_segment(bar.locator('[data-edge="start"]'), 30)
-    expect(bar).to_have_text(re.compile("08:30–12:30"))
+    expect(bar).to_have_text(re.compile("8:30a-12:30p"))
     drag_segment(bar, -30)
-    expect(bar).to_have_text(re.compile("08:00–12:00"))
+    expect(bar).to_have_text(re.compile("8a-12p"))
     check = dialog.get_by_role("checkbox", name="Copy to Wednesday")
     check.focus()
     page.keyboard.press("Space")
     expect(check).to_be_checked()
     button(dialog, "Copy block").press("Enter")
-    expect(dialog.locator('[data-day-track="2026-12-16"] [data-block]')).to_have_text(re.compile("08:00–12:00"))
+    expect(dialog.locator('[data-day-track="2026-12-16"] [data-block]')).to_have_text(re.compile("8a-12p"))
 
 
 def walkthrough(page, _):
@@ -488,7 +488,7 @@ def clock_changes(page, _):
     button(dialog, "Add new set").click()
     dialog.get_by_label("Set time zone").fill("America/New_York")
     week = dialog.get_by_label("Week containing")
-    for day, match in (("2027-03-14", "02:00–03:00: skipped"), ("2027-11-07", "01:00–02:00: repeated")):
+    for day, match in (("2027-03-14", "2a-3a: skipped"), ("2027-11-07", "1a-2a: repeated")):
         week.fill(day)
         expect(dialog.get_by_text(re.compile("Sunday " + re.escape(match)))).to_be_visible()
         expect(dialog.locator(f'[data-day-track="{day}"]').get_by_title(re.compile(re.escape(match)))).to_be_visible()
@@ -511,7 +511,7 @@ def mobile_editor(page, _):
     end.fill("06:09")
     expect(button(dialog, "Save set")).to_be_disabled()
     dialog.get_by_role("checkbox", name="Ends next day").tap()
-    expect(dialog.get_by_text("Edit Friday block", exact=False)).to_contain_text("13:27–06:09 +1d")
+    expect(dialog.get_by_text("Edit Friday block", exact=False)).to_contain_text("1:27p-6:09a +1d")
     for field in (start, end, day_picker):
         bounds = field.bounding_box()
         assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= page.viewport_size["width"] + 1

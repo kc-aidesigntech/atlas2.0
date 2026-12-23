@@ -1,4 +1,5 @@
 import type { AvailabilityBlock, AvailabilitySet } from '../../data-access/shiftPlannerRepository'
+import { compactClockMinutes } from '../../domain/shiftPlannerRules'
 
 export const DAY = 1440
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
@@ -27,7 +28,7 @@ const duration = (n: number) => [n >= 60 && `${Math.floor(n / 60)}h`, n % 60 !==
 export function blockLabel(b: AvailabilityBlock) {
   if (b.all_day) return 'All day · 24h'
   if (!validMinutes(b)) return 'Set start and end times'
-  return `${clock(b.start_minute)}–${clock(b.end_minute)}${b.end_minute >= DAY ? ' +1d' : ''} · ${duration(b.end_minute - b.start_minute)}`
+  return `${compactClockMinutes(b.start_minute)}-${compactClockMinutes(b.end_minute)}${b.end_minute >= DAY ? ' +1d' : ''} · ${duration(b.end_minute - b.start_minute)}`
 }
 
 const validMinutes = (b: AvailabilityBlock) => Number.isInteger(b.start_minute) && Number.isInteger(b.end_minute)

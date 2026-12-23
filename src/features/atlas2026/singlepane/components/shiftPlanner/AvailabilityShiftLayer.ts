@@ -1,5 +1,6 @@
 import type { ShiftBoard } from '../../data-access/shiftPlannerRepository'
-import { addDays, clock, DAY, validZone, WEEKDAYS, type Segment } from './AvailabilityModel'
+import { compactClockMinutes } from '../../domain/shiftPlannerRules'
+import { addDays, DAY, validZone, WEEKDAYS, type Segment } from './AvailabilityModel'
 
 export interface HeldShift { id: string; label: string; startsAt: string; endsAt: string }
 export interface ShiftSegment extends Segment { id: string; label: string; span: string }
@@ -14,8 +15,14 @@ export function heldShifts(board?: ShiftBoard) {
 }
 
 export function shiftSpan(shift: HeldShift, zone: string) {
-  const fmt = new Intl.DateTimeFormat(undefined, { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
-  return `${fmt.format(new Date(shift.startsAt))} – ${fmt.format(new Date(shift.endsAt))}`
+  const day = new Intl.DateTimeFormat(undefined, { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric' })
+  const clock = (iso: string) => {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso))
+    const hour = Number(parts.find(part => part.type === 'hour')?.value ?? 0) % 24
+    const minute = Number(parts.find(part => part.type === 'minute')?.value ?? 0)
+    return compactClockMinutes(hour * 60 + minute)
+  }
+  return `${day.format(new Date(shift.startsAt))} ${clock(shift.startsAt)}-${day.format(new Date(shift.endsAt))} ${clock(shift.endsAt)}`
 }
 
 // Each run ends at the instant the offset changes. A shift in a repeated hour draws both real pieces.
@@ -61,7 +68,7 @@ export function clockChangeRows(week: string, zone: string): ClockChange[][] {
       const start = Math.max(0, Math.min(before, after) - day * DAY)
       const end = Math.min(DAY, Math.max(before, after) - day * DAY)
       if (end <= start) continue
-      const span = `${clock(Math.floor(start))}–${end === DAY ? '24:00' : clock(Math.ceil(end))}`
+      const span = `${compactClockMinutes(Math.floor(start))}-${end === DAY ? '12a' : compactClockMinutes(Math.ceil(end))}`
       const label = `${WEEKDAYS[day]} ${span}: ${after > before ? 'skipped by the clock; those wall times do not occur.' : 'repeated by the clock; unavailable times use the later occurrence.'}`
       rows[day].push({ start, end, label })
     }

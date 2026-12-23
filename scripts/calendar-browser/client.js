@@ -67,6 +67,7 @@ function simulateBatch(args) {
     const owner = c.operation === 'open' ? null : c.operation === 'assign' ? c.assigneePersonId : old.assignee_person_id
     const next = {
       ...old, assignee_person_id: owner, assignee_name: staff.find(p => p.person_id === owner)?.display_name ?? null,
+      assignee_tier_key: staff.find(p => p.person_id === owner)?.tier_key ?? null,
       starts_at: shifted(old.starts_at), ends_at: shifted(old.ends_at),
       status: owner ? 'covered' : 'open', change: c.operation === 'copy' ? 'new' : 'revise',
     }
@@ -114,6 +115,7 @@ function respond(name, args) {
         id: id(++db.sequence), kind: args.slot_kind, label: args.slot_label,
         starts_at: args.slot_starts, ends_at: args.slot_ends, note: args.slot_note,
         assignee_person_id: owner?.person_id ?? null, assignee_name: owner?.display_name ?? null,
+        assignee_tier_key: owner?.tier_key ?? null,
         status: owner ? 'covered' : 'open', sourced_by_person_id: null, completed_at: null,
       }
       db.slots.push(slot)

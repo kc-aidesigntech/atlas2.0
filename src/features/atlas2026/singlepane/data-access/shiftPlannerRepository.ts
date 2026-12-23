@@ -10,6 +10,7 @@ import {
   type ShiftStanding,
   type ShiftStatus
 } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+import { isTierKey, type TierKey } from '@/features/atlas2026/shared/tiers'
 
 export interface ShiftSlot {
   id: string
@@ -20,6 +21,7 @@ export interface ShiftSlot {
   status: ShiftStatus
   assigneePersonId: string | null
   assigneeName: string | null
+  assigneeTierKey: TierKey | null
   offeredByPersonId: string | null
   sourcedByPersonId: string | null
   note: string | null
@@ -178,6 +180,7 @@ function parseSlot(row: Record<string, unknown>): ShiftSlot | null {
     status: row.status,
     assigneePersonId: text(row.assignee_person_id),
     assigneeName: text(row.assignee_name),
+    assigneeTierKey: isTierKey(row.assignee_tier_key) ? row.assignee_tier_key : null,
     offeredByPersonId: text(row.offered_by_person_id),
     sourcedByPersonId: text(row.sourced_by_person_id),
     note: text(row.note)

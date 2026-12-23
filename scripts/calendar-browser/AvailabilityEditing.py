@@ -105,7 +105,7 @@ def phone(page, _):
     editor.get_by_label("Ends next day").check()
     end.fill("01:43")
     editor.get_by_label("Day to edit").select_option("2026-12-17")
-    expect(editor.get_by_role("button", name="23:17–01:43 +1d · 2h 26m · from previous day")).to_be_visible()
+    expect(editor.get_by_role("button", name="11:17p-1:43a +1d · 2h 26m · from previous day")).to_be_visible()
     editor.get_by_label("Week containing").fill("2026-12-30")
     add.focus()
     page.keyboard.press("Enter")

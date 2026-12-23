@@ -18,6 +18,12 @@ import {
   monthGrid,
   plannerRange,
   standingAfterAttendance,
+  compactClock,
+  compactClockMinutes,
+  coversLocalDay,
+  dayOffLabel,
+  hourTickLabel,
+  shiftTimeLabel,
   touchesLocalDay,
   weekRow
 } from '../src/features/atlas2026/singlepane/domain/shiftPlannerRules.ts'
@@ -93,5 +99,25 @@ for (const year of [2023, 2029]) {
   const last = cells[cells.length - 1].date
   assert.ok(+new Date(range.endIso) >= +new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1))
 }
+
+assert.equal(compactClock(new Date(2026, 11, 15, 16, 0)), '4p')
+assert.equal(compactClock(new Date(2026, 11, 15, 16, 30)), '4:30p')
+assert.equal(compactClock(new Date(2026, 11, 15, 8, 0)), '8a')
+assert.equal(compactClockMinutes(0), '12a')
+assert.equal(compactClockMinutes(12 * 60), '12p')
+assert.equal(compactClockMinutes(1440), '12a')
+assert.equal(hourTickLabel(0), '12a')
+assert.equal(hourTickLabel(13), '1p')
+assert.equal(shiftTimeLabel(new Date(2026, 11, 15, 16, 0).toISOString(), new Date(2026, 11, 15, 16, 30).toISOString()), '4p-4:30p')
+assert.equal(shiftTimeLabel(new Date(2026, 11, 15, 8, 0).toISOString(), new Date(2026, 11, 15, 21, 0).toISOString()), '8a-9p')
+
+const tuesday = new Date(2026, 11, 15)
+const evening = { startsAt: new Date(2026, 11, 15, 17).toISOString(), endsAt: new Date(2026, 11, 15, 21).toISOString() }
+const allDay = { startsAt: new Date(2026, 11, 19).toISOString(), endsAt: new Date(2026, 11, 20).toISOString() }
+assert.equal(dayOffLabel([evening], tuesday), 'off 5p-9p')
+assert.equal(dayOffLabel([allDay], new Date(2026, 11, 19)), 'Blocked')
+assert.equal(coversLocalDay(allDay, new Date(2026, 11, 19)), true)
+assert.equal(coversLocalDay(evening, tuesday), false)
+assert.equal(dayOffLabel([evening], new Date(2026, 11, 16)), null)
 
 console.log('shift planner rules ok')

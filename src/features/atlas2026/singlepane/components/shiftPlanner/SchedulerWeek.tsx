@@ -2,7 +2,7 @@ import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { stageBatch, undoBatch } from '../../data-access/calendarBatchRepository'
 import { editWeek, loadWeekStaff, openWeek, publishWeek, type DraftShift, type WeekDraft, type WeekStaff } from '../../data-access/calendarWeekRepository'
-import { dayKey, rangesOverlap, shiftTimeLabel, statusLabel, weekRow, type CalendarCell } from '../../domain/shiftPlannerRules'
+import { compactClock, dayKey, rangesOverlap, shiftTimeLabel, statusLabel, weekRow, type CalendarCell } from '../../domain/shiftPlannerRules'
 import { PlannerField, plannerInputClass, ShiftRow } from './plannerChrome'
 import SchedulerBatchPanel from './SchedulerBatchPanel'
 import { clearBoardFilters, matchesRoster, reviewTime, selectableShift } from './SchedulerBoardModel'
@@ -21,8 +21,8 @@ function dayName(day: Date) { return day.toLocaleDateString(undefined, { weekday
 function spanLabel(shift: DraftShift) {
   const a = new Date(shift.starts_at), b = new Date(shift.ends_at)
   if (dayKey(a) === dayKey(b) && a.getTimezoneOffset() === b.getTimezoneOffset()) return shiftTimeLabel(shift.starts_at, shift.ends_at)
-  const format = (date: Date) => date.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
-  return `${format(a)} – ${format(b)}`
+  const format = (date: Date) => `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${compactClock(date)}`
+  return `${format(a)}-${format(b)}`
 }
 function hours(rows: DraftShift[], draft: WeekDraft) {
   const lo = +new Date(draft.range_start), hi = +new Date(draft.range_end)

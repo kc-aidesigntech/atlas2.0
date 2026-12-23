@@ -1,9 +1,9 @@
 export const viewer = new URL(location.href).searchParams.get('viewer') ?? 'employee'
 export const id = n => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 export const staff = [
-  { person_id: id(1), display_name: 'Alex Rivers', standing: 'clear' },
-  { person_id: id(2), display_name: 'Blair Chen', standing: 'clear' },
-  { person_id: id(3), display_name: 'Chris Moss', standing: 'clear' },
+  { person_id: id(1), display_name: 'Alex Rivers', standing: 'clear', tier_key: 't3a' },
+  { person_id: id(2), display_name: 'Blair Chen', standing: 'clear', tier_key: 't2b' },
+  { person_id: id(3), display_name: 'Chris Moss', standing: 'clear', tier_key: 't4' },
 ]
 export const person = staff[viewer === 'scheduler' ? 2 : 0]
 export const account = person.person_id
@@ -12,7 +12,8 @@ export const block = (day, start, end) => ({
 })
 const shift = (n, kind, label, owner, day, start, end) => ({
   id: id(n), kind, label, assignee_person_id: owner?.person_id ?? null,
-  assignee_name: owner?.display_name ?? null, starts_at: `2026-12-${day}T${start}:00Z`,
+  assignee_name: owner?.display_name ?? null, assignee_tier_key: owner?.tier_key ?? null,
+  starts_at: `2026-12-${day}T${start}:00Z`,
   ends_at: `2026-12-${day}T${end}:00Z`, status: owner ? 'covered' : 'open',
   note: null, sourced_by_person_id: null, completed_at: null,
 })

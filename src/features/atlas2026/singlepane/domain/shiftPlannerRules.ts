@@ -168,9 +168,73 @@ export function plannerRange(visibleMonth: Date, now: Date): { startIso: string;
   return { startIso: start.toISOString(), endIso: end.toISOString() }
 }
 
+/** 12-hour clock with a or p, dropping :00 so 4:00 PM prints as 4p and 4:30 PM as 4:30p. */
+export function compactClock(date: Date): string {
+  const hours = date.getHours()
+  const minutes = date.getMinutes()
+  const suffix = hours < 12 ? 'a' : 'p'
+  const hour12 = hours % 12 || 12
+  return minutes ? `${hour12}:${String(minutes).padStart(2, '0')}${suffix}` : `${hour12}${suffix}`
+}
+
+/** Wall minutes from midnight. 1440 is the following midnight and prints as 12a. */
+export function compactClockMinutes(minute: number): string {
+  if (!Number.isFinite(minute)) return ''
+  const wrapped = ((Math.round(minute) % 1440) + 1440) % 1440
+  const hours = Math.floor(wrapped / 60)
+  const minutes = wrapped % 60
+  const suffix = hours < 12 ? 'a' : 'p'
+  const hour12 = hours % 12 || 12
+  return minutes ? `${hour12}:${String(minutes).padStart(2, '0')}${suffix}` : `${hour12}${suffix}`
+}
+
+export function hourTickLabel(hour: number): string {
+  return compactClockMinutes(hour * 60)
+}
+
 export function shiftTimeLabel(startsIso: string, endsIso: string): string {
-  const format = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-  return `${format.format(new Date(startsIso))} – ${format.format(new Date(endsIso))}`
+  return `${compactClock(new Date(startsIso))}-${compactClock(new Date(endsIso))}`
+}
+
+export function compactStamp(iso: string): string {
+  const date = new Date(iso)
+  const day = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toLowerCase()
+  return `${day} ${compactClock(date)}`
+}
+
+function localDayBounds(day: Date) {
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+  return { startMs: +start, endMs: +next }
+}
+
+/** Off-hours that fall on this local day. A window covering midnight to midnight prints as Blocked. */
+export function dayOffLabel(windows: readonly { startsAt: string; endsAt: string }[], day: Date): string | null {
+  const { startMs, endMs } = localDayBounds(day)
+  const clips = windows.flatMap((window) => {
+    const lo = Math.max(Date.parse(window.startsAt), startMs)
+    const hi = Math.min(Date.parse(window.endsAt), endMs)
+    return hi > lo ? [{ lo, hi }] : []
+  }).sort((left, right) => left.lo - right.lo)
+  if (!clips.length) return null
+  const merged: Array<{ lo: number; hi: number }> = []
+  for (const clip of clips) {
+    const last = merged[merged.length - 1]
+    // Adjacent or overlapping clips join so 5p-7p and 7p-9p print as one span.
+    if (last && clip.lo <= last.hi) last.hi = Math.max(last.hi, clip.hi)
+    else merged.push({ ...clip })
+  }
+  if (merged.length === 1 && merged[0].lo <= startMs && merged[0].hi >= endMs) return 'Blocked'
+  return `off ${merged.map((clip) => {
+    const startLabel = compactClock(new Date(clip.lo))
+    const endLabel = clip.hi >= endMs ? '12a' : compactClock(new Date(clip.hi))
+    return `${startLabel}-${endLabel}`
+  }).join(', ')}`
+}
+
+export function coversLocalDay(window: { startsAt: string; endsAt: string }, day: Date): boolean {
+  const { startMs, endMs } = localDayBounds(day)
+  return Date.parse(window.startsAt) <= startMs && Date.parse(window.endsAt) >= endMs
 }
 
 export function dayHeading(date: Date): string {

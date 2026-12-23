@@ -1,6 +1,7 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { AvailabilityBlock, AvailabilitySet } from '../../data-access/shiftPlannerRepository'
+import { hourTickLabel } from '../../domain/shiftPlannerRules'
 import { addDays, blockLabel, blocksOnDay, DAY, daysApart, dragBlock, lanes, WEEKDAYS, type Drag, type Segment } from './AvailabilityModel'
 import type { ClockChange, ShiftSegment } from './AvailabilityShiftLayer'
 
@@ -88,7 +89,7 @@ export default function AvailabilityTimeline({ set, from, week, shifts, clockCha
         onKeyDown={e => { if (current.current && e.key === 'Escape') { e.stopPropagation(); display(null) } }}>
         <div className={`${rowColumns} items-end pb-1 text-[10px] tabular-nums text-white/65`} aria-hidden="true">
           <span>Local time</span>
-          <div className="relative flex pr-0">{HOUR_TICKS.map(h => <span key={h} className="w-[4.166667%]">{String(h).padStart(2, '0')}</span>)}<span className="absolute right-0">24</span></div>
+          <div className="relative flex pr-0">{HOUR_TICKS.map(h => <span key={h} className="w-[4.166667%]">{hourTickLabel(h)}</span>)}<span className="absolute right-0">12a</span></div>
         </div>
         {WEEKDAYS.map((day, i) => {
           const date = addDays(week, i)

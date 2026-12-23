@@ -2,7 +2,7 @@ import React from 'react'
 import { Settings } from 'lucide-react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { ShiftBoard, ShiftSlot, UnavailabilityWindow } from '../../data-access/shiftPlannerRepository'
-import { dayHeading, dayKeyFromIso, shiftTimeLabel, touchesLocalDay } from '../../domain/shiftPlannerRules'
+import { compactStamp, coversLocalDay, dayHeading, dayKeyFromIso, shiftTimeLabel, touchesLocalDay } from '../../domain/shiftPlannerRules'
 import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
 import { ShiftRow } from './plannerChrome'
 
@@ -17,8 +17,7 @@ function spanLabel(start: string, end: string) {
   if (dayKeyFromIso(start) === dayKeyFromIso(end) && new Date(start).getTimezoneOffset() === new Date(end).getTimezoneOffset()) {
     return shiftTimeLabel(start, end)
   }
-  const format = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
-  return `${format(start)} – ${format(end)}`
+  return `${compactStamp(start)}-${compactStamp(end)}`
 }
 
 export default function WorkCalendarPage({ board, canSupervise, onSelectSlot, onSettings, ...nav }: WorkCalendarProps) {
@@ -39,17 +38,17 @@ export default function WorkCalendarPage({ board, canSupervise, onSelectSlot, on
       <AtlasTextButton className="aria-pressed:underline" aria-pressed={scope === 'mine'} onClick={() => setScope('mine')}>My schedule</AtlasTextButton>
       <AtlasTextButton className="aria-pressed:underline" aria-pressed={scope === 'team'} onClick={() => setScope('team')}>Team schedule</AtlasTextButton>
     </div>
-    <PlannerDateNavigator {...nav} slots={slots} blocked={scope === 'mine' ? board?.unavailability : undefined} showEvents />
+    <PlannerDateNavigator {...nav} slots={slots} blocked={scope === 'mine' ? board?.unavailability : undefined} showEvents showTeam={scope === 'team'} />
     {board && <section className="mt-6 space-y-3" aria-label="Published agenda">
       <h3 className="text-xl font-semibold">Agenda · {dayHeading(nav.selected)}</h3>
-      {!agenda.length && <p className="text-sm text-white/65">{scope === 'mine' ? 'No shifts or blocked time this day.' : 'No published shifts this day.'}</p>}
+      {!agenda.length && <p className="text-sm text-white/65">{scope === 'mine' ? 'No shifts or off time this day.' : 'No published shifts this day.'}</p>}
       {agenda.map((item, index) => 'kind' in item ? <div key={item.id}>
         <ShiftRow kind={item.kind} label={item.label}
           time={[spanLabel(item.startsAt, item.endsAt), scope === 'team' && item.assigneeName].filter(Boolean).join(' · ')}
           status={item.status} selected={false} onSelect={() => onSelectSlot(item.id)} />
         {Boolean(item.conflicts?.length) && <p className="mt-1 text-sm"><strong>Still assigned · needs coverage</strong> ({item.conflicts?.join(', ')})</p>}
       </div> : <p key={`${item.id}/${index}`} className="border-l-2 border-dashed border-white/40 pl-3 text-sm text-white/75">
-        <strong>Unavailable</strong> · {spanLabel(item.startsAt, item.endsAt)}
+        <strong>Unavailable</strong> · {coversLocalDay(item, nav.selected) ? 'all day' : spanLabel(item.startsAt, item.endsAt)}
       </p>)}
     </section>}
   </div>
