@@ -5,7 +5,7 @@ import type {
   PartnerIdentifierRecord,
   PartnerServiceCapacityHeader,
   PartnerSurveyRespondentRole
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import type { SurveyCardConfig } from './config'
 import { Field, Input } from './SurveyChrome'
 

@@ -7,7 +7,7 @@ import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { CreateSessionRecord, SupervisionParty } from '@/features/atlas2026/shared/contracts'
 import { loadSupervisionEdges, type SupervisionEdge } from '@/features/atlas2026/singlepane/data-access/navigatorProfileRepository'
-import { createRecordId, formatDateLabel, formatSupervisionMode } from './navigatorProfile/model'
+import { createRecordId, formatDateLabel, formatSupervisionMode } from '@/features/atlas2026/wallet/navigatorProfile/model'
 
 interface CreateCounterpart {
   id: string

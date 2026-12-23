@@ -12,7 +12,7 @@ import type {
   EnrolleeZCodeOverrideResult,
   EnrolleeZCodeUncheckReason,
   ZCodeUncheckReasonCode
-} from '../types'
+} from '@/features/atlas2026/shared/contracts'
 
 /**
  * Enrollee Z-code override panel. Major categories render as Z-code coins;

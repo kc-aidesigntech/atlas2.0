@@ -1,8 +1,8 @@
 import React from 'react'
 import { Settings } from 'lucide-react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import type { ShiftBoard, ShiftSlot, UnavailabilityWindow } from '../../data-access/shiftPlannerRepository'
-import { compactStamp, coversLocalDay, dayHeading, dayKeyFromIso, shiftTimeLabel, touchesLocalDay } from '../../domain/shiftPlannerRules'
+import type { ShiftBoard, ShiftSlot, UnavailabilityWindow } from '../data/shiftPlannerRepository'
+import { compactStamp, coversLocalDay, dayHeading, dayKeyFromIso, shiftTimeLabel, touchesLocalDay } from '../domain/shiftPlannerRules'
 import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
 import { ShiftRow } from './plannerChrome'
 

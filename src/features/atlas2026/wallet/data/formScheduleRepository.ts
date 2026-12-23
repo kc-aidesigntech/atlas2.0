@@ -10,7 +10,7 @@ import {
   parseFormSchedule,
   type FormSchedule,
   type FormSchedules
-} from '@/features/atlas2026/singlepane/domain/formSchedule'
+} from '@/features/atlas2026/wallet/domain/formSchedule'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 
 type Row = Record<string, unknown>

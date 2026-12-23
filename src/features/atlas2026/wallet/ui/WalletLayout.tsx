@@ -1,7 +1,7 @@
 import React from 'react'
 import type { AccountSettings, DomainLoad } from '@/features/atlas2026/shared/contracts'
 import type { TierStanding } from '@/features/atlas2026/shared/tiers'
-import RadialLoadChart from '../RadialLoadChart'
+import RadialLoadChart from '@/features/atlas2026/singlepane/components/RadialLoadChart'
 import WalletCardsColumn, { type WalletCard } from './WalletCardsColumn'
 import WalletRoutesColumn, { type WalletRoutesColumnProps } from './WalletRoutesColumn'
 import WalletTierHeader from './WalletTierHeader'

@@ -3,10 +3,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import { getAvatarInitials } from '@/features/atlas2026/components/avatarFallback'
 import { SP_COLORS, TIER_BADGE_COLORS } from '@/features/atlas2026/shared/theme'
-import type { ShiftSlot, UnavailabilityWindow } from '../../data-access/shiftPlannerRepository'
+import type { ShiftSlot, UnavailabilityWindow } from '../data/shiftPlannerRepository'
 import {
   compactClock, coverageDot, dayKey, dayOffLabel, monthGrid, monthHeading, touchesLocalDay, weekRow, type CalendarView
-} from '../../domain/shiftPlannerRules'
+} from '../domain/shiftPlannerRules'
 
 export interface CalendarNavigation {
   selected: Date

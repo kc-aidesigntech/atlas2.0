@@ -2,7 +2,7 @@ import React from 'react'
 import { CalendarDays } from 'lucide-react'
 import { AtlasIconButton, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import { loadEnrolleeClaimCards } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
+import { loadEnrolleeClaimCards } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 import type { NavigatorEnrollmentAssignmentRecord } from '@/features/atlas2026/shared/contracts'
 import WalletClaimCircles from '../WalletClaimCircles'
 

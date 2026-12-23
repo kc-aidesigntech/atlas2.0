@@ -10,7 +10,7 @@ import {
   listPersonCompetencyCards,
   type CompetencyAssessmentOption,
   type PersonCompetencyCardRecord
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/competency-cards/data/competencyCardsRepository'
 import {
   PersonSelect,
   TierFeatureActionButton,
@@ -22,7 +22,7 @@ import {
   usePeopleDirectory,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 function earnedAgeLabel(iso: string): string {
   const time = new Date(iso).getTime()

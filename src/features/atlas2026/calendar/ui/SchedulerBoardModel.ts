@@ -1,5 +1,5 @@
-import type { DraftShift, RosterAssignment, WeekDraft, WeekStaff } from '../../data-access/calendarWeekRepository'
-import type { ShiftKind } from '../../domain/shiftPlannerRules'
+import type { DraftShift, RosterAssignment, WeekDraft, WeekStaff } from '../data/calendarWeekRepository'
+import type { ShiftKind } from '../domain/shiftPlannerRules'
 
 export interface BoardFilters {
   person: string

@@ -1,14 +1,14 @@
 import React from 'react'
 import { Field, RecordTable } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import { takeShift } from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
 import {
+  claimRespiteShift,
   createRespiteShift,
   finishOrReleaseRespiteShift,
   listRespiteShifts,
   resolveViewerPersonId,
   type RespiteShiftRecord
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/respite/data/respiteRepository'
 import {
   StatusWordPill,
   TierFeatureActionButton,
@@ -21,7 +21,7 @@ import {
   nextHourLocalInput,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface RespiteShiftsPanelProps {
   canTakeShifts: boolean
@@ -131,7 +131,7 @@ export default function RespiteShiftsPanel({ canTakeShifts }: RespiteShiftsPanel
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canClaim ? (
-                      <TierFeatureActionButton onClick={() => void write.run(`claim:${shift.id}`, () => takeShift(shift.id))} disabled={isBusy} accent={SP_COLORS.deepGreen}>
+                      <TierFeatureActionButton onClick={() => void write.run(`claim:${shift.id}`, () => claimRespiteShift(shift.id))} disabled={isBusy} accent={SP_COLORS.deepGreen}>
                         {write.busyKey === `claim:${shift.id}` ? 'claiming…' : 'claim'}
                       </TierFeatureActionButton>
                     ) : null}

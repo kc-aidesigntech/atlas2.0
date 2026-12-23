@@ -2,7 +2,7 @@ import React from 'react'
 import { getZCodeParentColor, usesLightTextOnZCodeColor } from '@atlas/shared'
 import PrivateProfileImageTile from './PrivateProfileImageTile'
 import { createFallbackAvatarDataUrl } from '../../components/avatarFallback'
-import type { AccountSettings, PartnerStationProfile, PartnerStationSpecialtyGroup } from '../types'
+import type { AccountSettings, PartnerStationProfile, PartnerStationSpecialtyGroup } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
 interface PartnerStationProfilePanelProps {

@@ -7,8 +7,8 @@ import { supabase } from '@/lib/supabaseClient'
 import {
   loadShiftPlanner,
   type ShiftBoard
-} from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
-import { plannerRange } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+} from '@/features/atlas2026/calendar/data/shiftPlannerRepository'
+import { plannerRange } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 
 function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)

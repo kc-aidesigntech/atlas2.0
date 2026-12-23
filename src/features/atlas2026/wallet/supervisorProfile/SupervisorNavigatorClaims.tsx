@@ -3,7 +3,7 @@ import {
   claimSupervisorNavigator,
   loadSupervisorNavigatorClaimCards,
   releaseSupervisorNavigator
-} from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
+} from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 import WalletClaimCircles, { type WalletClaimCard } from '../WalletClaimCircles'
 
 /**

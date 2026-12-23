@@ -7,7 +7,7 @@ import type {
   RouteLogEvent,
   StabilizationPhase,
   TimelineConfig
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 
 export interface StripMapTimelineProps {
   events: RouteLogEvent[]

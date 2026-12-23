@@ -13,7 +13,7 @@ import {
   type PersonDirectoryEntry,
   type TierFeatureList,
   type TierFeatureSource
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/shared/tierFeatureSupport'
 import { formatDateLabel, formatDateTimeLabel } from '@/features/atlas2026/singlepane/components/timelineDateUtils'
 
 export interface TierFeatureListState<T> {

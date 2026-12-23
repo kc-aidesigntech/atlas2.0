@@ -4,8 +4,8 @@ import { supabase } from '@/lib/supabaseClient'
 import {
   deleteAvailabilitySet, loadMyAvailability, loadShiftPlanner, saveAvailabilitySet,
   type AvailabilityBlock, type AvailabilitySet, type ShiftBoard
-} from '../../data-access/shiftPlannerRepository'
-import { dayKey } from '../../domain/shiftPlannerRules'
+} from '../data/shiftPlannerRepository'
+import { dayKey } from '../domain/shiftPlannerRules'
 import AvailabilityDayEditor from './AvailabilityDayEditor'
 import AvailabilityImpact, { useAvailabilityImpact } from './AvailabilityImpact'
 import {

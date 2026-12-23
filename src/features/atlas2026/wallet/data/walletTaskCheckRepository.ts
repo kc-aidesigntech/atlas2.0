@@ -4,8 +4,8 @@
  * person checked on the My Wallet task pad. Row-Level Security (RLS) returns
  * and accepts the caller's own rows only, so no call here names a person.
  */
-import type { WalletTaskCheck } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
-import { parseWalletTask, type WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import type { WalletTaskCheck } from '@/features/atlas2026/wallet/domain/walletTaskChecks'
+import { parseWalletTask, type WalletTask } from '@/features/atlas2026/wallet/domain/walletTasks'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 
 /** The most checks one read returns; the completed list holds the latest ones up to this count. */

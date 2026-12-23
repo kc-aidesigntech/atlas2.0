@@ -123,7 +123,7 @@ export {
   setPersonTier
 } from '@/features/atlas2026/singlepane/data-access/tierRepository'
 
-export { loadWalletOverview, loadWalletPickupCounts } from '@/features/atlas2026/singlepane/data-access/walletRepository'
+export { loadWalletOverview, loadWalletPickupCounts } from '@/features/atlas2026/wallet/data/walletRepository'
 export type {
   WalletCompetencyCard,
   WalletOverview,
@@ -132,4 +132,4 @@ export type {
   WalletSecondment,
   WalletSecondmentScheduleSlot,
   WalletSponsorship
-} from '@/features/atlas2026/singlepane/data-access/walletRepository'
+} from '@/features/atlas2026/wallet/data/walletRepository'

@@ -1,10 +1,10 @@
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import { ChevronRight, Check, Clock } from 'lucide-react'
-import spiralSrc from '../../assets/planner-binding.png'
+import spiralSrc from '../assets/planner-binding.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { PillGlow, ShiftKind, ShiftStatus } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
-import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+import type { PillGlow, ShiftKind, ShiftStatus } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
+import { statusLabel } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 
 export const PLANNER_PAGE = '#0c0c0c'
 

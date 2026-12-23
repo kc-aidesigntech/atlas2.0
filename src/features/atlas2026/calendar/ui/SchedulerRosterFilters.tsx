@@ -1,7 +1,7 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { loadRosterAssignments, saveRosterAssignment, type RosterAssignment } from '../../data-access/calendarWeekRepository'
-import type { ShiftKind } from '../../domain/shiftPlannerRules'
+import { loadRosterAssignments, saveRosterAssignment, type RosterAssignment } from '../data/calendarWeekRepository'
+import type { ShiftKind } from '../domain/shiftPlannerRules'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 import { clearBoardFilters, type BoardFilters } from './SchedulerBoardModel'
 

@@ -12,7 +12,7 @@ import {
   type PartnerStationRecord,
   type RoutePlanStopRecord,
   type RoutePlanStopStatus
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/partner-station/data/partnerStationsRepository'
 import {
   StatusWordPill,
   TierFeatureActionButton,
@@ -23,7 +23,7 @@ import {
   dateLabel,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface PartnersPanelProps {
   /** `partner_profile.write`: station name and capacity edits. */

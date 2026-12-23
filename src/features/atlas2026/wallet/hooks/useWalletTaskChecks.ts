@@ -4,9 +4,9 @@ import {
   insertWalletTaskCheck,
   loadWalletTaskChecks,
   reopenWalletTaskCheck
-} from '@/features/atlas2026/singlepane/data-access/walletTaskCheckRepository'
-import { startOfNextBusinessDay, type WalletTaskCheck } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
-import type { WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
+} from '@/features/atlas2026/wallet/data/walletTaskCheckRepository'
+import { startOfNextBusinessDay, type WalletTaskCheck } from '@/features/atlas2026/wallet/domain/walletTaskChecks'
+import type { WalletTask } from '@/features/atlas2026/wallet/domain/walletTasks'
 
 /** `table`: each change is written to `atlas.wallet_task_checks`. `memory`: changes live in this hook's state until the page reloads. */
 type CheckStorage = 'loading' | 'table' | 'memory'

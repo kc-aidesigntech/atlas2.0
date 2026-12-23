@@ -9,7 +9,7 @@ import type {
   PartnerServiceCapacitySubmissionInput,
   PartnerServiceCapacitySubmissionRecord,
   ZCodeSurveySection
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import type { SurveyCardConfig } from './config'
 import { BlockingSupportOverlay } from './SurveyChrome'
 import { RespondentDetailsSection } from './RespondentDetailsSection'

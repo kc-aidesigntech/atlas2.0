@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RouteCandidateRecord } from '../types'
+import type { RouteCandidateRecord } from '@/features/atlas2026/shared/contracts'
 
 export interface ResolutionOverlayState {
   source: 'route-board' | 'page-zcode'

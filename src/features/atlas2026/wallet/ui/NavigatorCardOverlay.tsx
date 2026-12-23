@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import CreateSessionDesk from '../CreateSessionDesk'
+import CreateSessionDesk from '@/features/atlas2026/singlepane/components/CreateSessionDesk'
 import {
   NavigatorCreateHistorySection,
   NavigatorIpsccFeedbackSection,

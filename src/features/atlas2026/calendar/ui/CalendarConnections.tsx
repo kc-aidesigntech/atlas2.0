@@ -2,7 +2,7 @@ import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import {
   downloadCalendarSnapshot, getCalendarLink, getCalendarSnapshot, issueCalendarLink, revokeCalendarLink
-} from '@/features/atlas2026/singlepane/data-access/calendarFeedRepository'
+} from '@/features/atlas2026/calendar/data/calendarFeedRepository'
 import { supabase } from '@/lib/supabaseClient'
 import { CalendarAppGuide, SnapshotImportHelp } from './CalendarAppGuide'
 import { PlannerField, plannerInputClass } from './plannerChrome'

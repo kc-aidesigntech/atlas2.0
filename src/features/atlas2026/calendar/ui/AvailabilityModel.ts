@@ -1,5 +1,5 @@
-import type { AvailabilityBlock, AvailabilitySet } from '../../data-access/shiftPlannerRepository'
-import { compactClockMinutes } from '../../domain/shiftPlannerRules'
+import type { AvailabilityBlock, AvailabilitySet } from '../data/shiftPlannerRepository'
+import { compactClockMinutes } from '../domain/shiftPlannerRules'
 
 export const DAY = 1440
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const

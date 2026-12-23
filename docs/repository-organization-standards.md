@@ -16,6 +16,23 @@ This standard defines canonical paths and naming conventions for Atlas 2026 asse
   - `src/features/atlas2026/shared/contracts.ts`
   - `src/features/atlas2026/shared/theme.ts`
   - `src/features/atlas2026/shared/roleCapabilityPolicy.ts`
+- **Workspace shell and screen registry**
+  - `src/features/atlas2026/shell/**`
+  - The registry is the only client map from a menu id to a path, data needs, and lazy screen.
+- **Workspace feature modules**
+  - `src/features/atlas2026/wallet/**`
+  - `src/features/atlas2026/calendar/**`
+  - `src/features/atlas2026/leads/**`
+  - `src/features/atlas2026/cohorts/**`
+  - `src/features/atlas2026/sponsorships/**`
+  - `src/features/atlas2026/competency-cards/**`
+  - `src/features/atlas2026/respite/**`
+  - `src/features/atlas2026/secondment/**`
+  - `src/features/atlas2026/enrollee-journey/**`
+  - `src/features/atlas2026/partner-station/**`
+  - `src/features/atlas2026/referral/**`
+  - `src/features/atlas2026/team-burden/**`
+  - `src/features/atlas2026/admin/**`
 - **Reference-only material**
   - `references/**`
   - Keep design/reference artifacts here when they are not shipped to runtime bundles.
@@ -35,6 +52,7 @@ This standard defines canonical paths and naming conventions for Atlas 2026 asse
 - Shared or cross-surface modules must import from `src/features/atlas2026/shared/*`.
 - Do not import shared contracts/theme/policy from `singlepane` internal paths.
 - If a new shared contract is introduced, place it in `shared/contracts.ts` first and consume from there.
+- A workspace feature may import `shared` and `shell` public helpers. A feature must not import another feature's internals. Cross-screen jumps use `openScreen` from `src/features/atlas2026/shell/openScreen.ts`.
 
 ## Pull Request (PR) Expectations
 

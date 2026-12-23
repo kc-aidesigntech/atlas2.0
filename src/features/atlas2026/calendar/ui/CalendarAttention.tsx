@@ -4,8 +4,8 @@ import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives
 import {
   decideTimeOff, loadMyTimeOff, loadTeamAttention, markAvailabilityReviewed, markTimeOffDecisionRead, requestTimeOff,
   type ImpactShift, type MyTimeOff, type TeamAttention
-} from '../../data-access/calendarImpactRepository'
-import { dayKey, weekRow } from '../../domain/shiftPlannerRules'
+} from '../data/calendarImpactRepository'
+import { dayKey, weekRow } from '../domain/shiftPlannerRules'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 
 interface CalendarAttentionProps {

@@ -12,7 +12,7 @@ Atlas has seven staff tiers. `partner` and `enrollee` are separate roles, not le
 | `t4` | T4 Supervisor | Supervise peers, review their caseloads, record assessments, manage cohorts, issue competency cards and manage fleet. |
 | `t4plus` | T4+ Coordinator | System administration, including staff standing, partner station edits, governance and fleet. |
 
-For the menu labels and their order, see the [navigation seed](../supabase/migrations/20261104190400_tier_navigation.sql) and the [Peer Resident update](../supabase/migrations/20261115183000_t2b_no_enrollee_access.sql). The workspace also has a [fallback menu list](../src/features/atlas2026/singlepane/data/roles.json); neither list overrides permissions.
+For the menu labels and their order, see the [navigation seed](../supabase/migrations/20261104190400_tier_navigation.sql) and the [Peer Resident update](../supabase/migrations/20261115183000_t2b_no_enrollee_access.sql). SQL `atlas.app_role_navigation` is the live menu source. The client [screen registry](../src/features/atlas2026/shell/screenRegistry.ts) only maps a stored menu label to a path and screen. Neither list overrides permissions.
 
 ## What controls access
 

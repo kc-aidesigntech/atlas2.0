@@ -1,17 +1,17 @@
 /**
  * Path routes for the Atlas workspace. Each menu is a page under /app so the
  * shell can load only that page's data instead of every screen at once.
+ * Menu ids, paths, and data needs come from the screen registry.
  */
 import { useEffect, useState } from 'react'
+import {
+  WORKSPACE_SCREENS,
+  workspaceScreenByMenu,
+  workspaceScreenByPath,
+  type WorkspaceDataNeed
+} from '@/features/atlas2026/shell/screenRegistry'
 
-export type WorkspaceDataScope =
-  | 'wallet'
-  | 'enrollee-strip'
-  | 'team-burden'
-  | 'partner-station'
-  | 'service-capacity'
-  | 'admin'
-  | 'referral'
+export type WorkspaceDataScope = Exclude<WorkspaceDataNeed, 'session'>
 
 interface WorkspacePage {
   menu: string
@@ -19,32 +19,15 @@ interface WorkspacePage {
   scopes: WorkspaceDataScope[]
 }
 
-export const WORKSPACE_PAGES: WorkspacePage[] = [
-  { menu: 'my wallet', path: 'my-wallet', scopes: ['wallet'] },
-  { menu: 'enrollees', path: 'enrollees', scopes: ['enrollee-strip'] },
-  { menu: 'refer', path: 'refer', scopes: ['referral'] },
-  { menu: 'referral portal', path: 'referral-portal', scopes: ['referral'] },
-  { menu: 'my station', path: 'my-station', scopes: ['partner-station'] },
-  { menu: 'service capacity', path: 'service-capacity', scopes: ['service-capacity', 'partner-station'] },
-  { menu: 'team burden', path: 'team-burden', scopes: ['team-burden', 'enrollee-strip'] },
-  { menu: 'system operations', path: 'system-operations', scopes: ['admin'] },
-  { menu: 'governance', path: 'governance', scopes: ['admin'] },
-  { menu: 'assigned enrollees', path: 'assigned-enrollees', scopes: ['enrollee-strip', 'admin'] },
-  { menu: 'route planning', path: 'route-planning', scopes: ['enrollee-strip'] },
-  { menu: 'warm line', path: 'warm-line', scopes: [] },
-  { menu: 'scribe', path: 'scribe', scopes: [] },
-  { menu: 'fleet', path: 'fleet', scopes: [] },
-  { menu: 'county commons', path: 'county-commons', scopes: ['admin'] },
-  // Tier feature screens. Each panel under components/tierFeaturePanels loads
-  // its own table, so the scopes only add the data the surrounding shell shows.
-  { menu: 'leads', path: 'leads', scopes: [] },
-  { menu: 'respite shifts', path: 'respite-shifts', scopes: [] },
-  { menu: 'secondment schedule', path: 'secondment-schedule', scopes: ['wallet'] },
-  { menu: 'partners', path: 'partners', scopes: ['admin'] },
-  { menu: 'cohorts', path: 'cohorts', scopes: ['admin'] },
-  { menu: 'sponsorships', path: 'sponsorships', scopes: ['wallet'] },
-  { menu: 'competency cards', path: 'competency-cards', scopes: ['wallet'] }
-]
+function scopesFromNeeds(needs: WorkspaceDataNeed[]): WorkspaceDataScope[] {
+  return needs.filter((need): need is WorkspaceDataScope => need !== 'session')
+}
+
+export const WORKSPACE_PAGES: WorkspacePage[] = WORKSPACE_SCREENS.map((screen) => ({
+  menu: screen.menu,
+  path: screen.path,
+  scopes: scopesFromNeeds(screen.dataNeeds)
+}))
 
 const LEGACY_MENU_SLUGS: Record<string, string> = {
   'assigned-navigators': 'my wallet',
@@ -76,7 +59,7 @@ function slugifyMenu(menu: string) {
 }
 
 export function menuToWorkspacePath(menu: string) {
-  const known = WORKSPACE_PAGES.find((page) => page.menu === menu.trim().toLowerCase())
+  const known = workspaceScreenByMenu(menu)
   return `/app/${known?.path || slugifyMenu(menu)}`
 }
 
@@ -85,7 +68,7 @@ function menuFromSlug(slug: string, menus: string[]) {
   if (!normalized) return null
   const legacy = LEGACY_MENU_SLUGS[normalized]
   if (legacy && menus.includes(legacy)) return legacy
-  const known = WORKSPACE_PAGES.find((page) => page.path === normalized)
+  const known = workspaceScreenByPath(normalized)
   if (known && menus.includes(known.menu)) return known.menu
   return menus.find((menu) => slugifyMenu(menu) === normalized) || null
 }

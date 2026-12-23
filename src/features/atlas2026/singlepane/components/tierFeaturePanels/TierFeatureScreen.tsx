@@ -1,12 +1,5 @@
 import React from 'react'
 import type { AtlasPermissionKey } from '@/features/atlas2026/shared/tiers'
-import CohortsPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/CohortsPanel'
-import CompetencyCardsPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/CompetencyCardsPanel'
-import LeadsPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/LeadsPanel'
-import PartnersPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/PartnersPanel'
-import RespiteShiftsPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/RespiteShiftsPanel'
-import SecondmentSchedulePanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/SecondmentSchedulePanel'
-import SponsorshipsPanel from '@/features/atlas2026/singlepane/components/tierFeaturePanels/SponsorshipsPanel'
 import {
   TIER_FEATURE_SCREEN_IDS,
   isTierFeatureScreenId,
@@ -15,6 +8,14 @@ import {
 
 export { TIER_FEATURE_SCREEN_IDS, isTierFeatureScreenId }
 export type { TierFeatureScreenId }
+
+const CohortsPanel = React.lazy(() => import('@/features/atlas2026/cohorts/CohortsPanel'))
+const CompetencyCardsPanel = React.lazy(() => import('@/features/atlas2026/competency-cards/CompetencyCardsPanel'))
+const LeadsPanel = React.lazy(() => import('@/features/atlas2026/leads/LeadsPanel'))
+const PartnersPanel = React.lazy(() => import('@/features/atlas2026/partner-station/PartnersPanel'))
+const RespiteShiftsPanel = React.lazy(() => import('@/features/atlas2026/respite/RespiteShiftsPanel'))
+const SecondmentSchedulePanel = React.lazy(() => import('@/features/atlas2026/secondment/SecondmentSchedulePanel'))
+const SponsorshipsPanel = React.lazy(() => import('@/features/atlas2026/sponsorships/SponsorshipsPanel'))
 
 interface TierFeatureScreenProps {
   screenId: TierFeatureScreenId

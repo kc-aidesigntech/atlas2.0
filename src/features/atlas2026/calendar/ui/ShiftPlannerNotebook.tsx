@@ -19,7 +19,7 @@ import {
   rangesOverlap,
   shiftTimeLabel,
   type ShiftKind
-} from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+} from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 import {
   offerShift,
   respondNotice,
@@ -28,8 +28,8 @@ import {
   type ShiftBoard,
   type ShiftSlot,
   type StaffNotice
-} from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
-import { useShiftPlanner } from '@/features/atlas2026/singlepane/hooks/useShiftPlanner'
+} from '@/features/atlas2026/calendar/data/shiftPlannerRepository'
+import { useShiftPlanner } from '@/features/atlas2026/calendar/hooks/useShiftPlanner'
 import PlannerDialogs, { type PlannerDialog } from './ShiftPlannerForms'
 import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
 import WorkCalendarPage from './WorkCalendarPage'

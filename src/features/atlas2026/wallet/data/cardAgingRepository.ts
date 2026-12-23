@@ -9,7 +9,7 @@ import {
   isWalletCardNumber,
   type CardAgingThreshold,
   type WalletCardNumber
-} from '@/features/atlas2026/singlepane/domain/cardAging'
+} from '@/features/atlas2026/wallet/domain/cardAging'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 
 type Row = Record<string, unknown>

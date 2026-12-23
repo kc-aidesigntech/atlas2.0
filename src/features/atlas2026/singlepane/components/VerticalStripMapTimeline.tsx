@@ -13,7 +13,7 @@ import type {
   StabilizationPhase,
   TimelineConfig,
   ZDomain
-} from '../types'
+} from '@/features/atlas2026/shared/contracts'
 import { buildTimelinePhaseSegments, normalizeTimelineConfig } from '../timelineConfigUtils'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {

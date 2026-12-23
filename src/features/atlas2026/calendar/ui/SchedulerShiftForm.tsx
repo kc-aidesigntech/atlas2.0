@@ -1,7 +1,7 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { editWeek, type DraftShift, type ShiftFields, type WeekDraft, type WeekStaff } from '../../data-access/calendarWeekRepository'
-import { rangesOverlap, toLocalInput, type ShiftKind } from '../../domain/shiftPlannerRules'
+import { editWeek, type DraftShift, type ShiftFields, type WeekDraft, type WeekStaff } from '../data/calendarWeekRepository'
+import { rangesOverlap, toLocalInput, type ShiftKind } from '../domain/shiftPlannerRules'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 
 // Both offsets are offered when the local clock repeats; a skipped time has no matching instant.

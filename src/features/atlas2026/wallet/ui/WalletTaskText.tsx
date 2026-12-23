@@ -2,7 +2,7 @@ import React from 'react'
 import { getZCodeParentColor } from '@atlas/shared'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { RegulationInstrument, WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import type { RegulationInstrument, WalletTask } from '@/features/atlas2026/wallet/domain/walletTasks'
 
 // Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS) words printed on instrument rows.
 // Intentional Peer Support Core Competencies (IPSCC) rows print their own words below.

@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { WalletTab } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import type { WalletTab } from '@/features/atlas2026/wallet/domain/walletTasks'
 
 // The shared wrapper is a `.jsx` file, so its three components reach TypeScript with no props.
 // These names are the same components read with the Radix prop types.

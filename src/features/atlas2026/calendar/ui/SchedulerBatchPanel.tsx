@@ -1,8 +1,8 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { previewBatch, type BatchCommand, type BatchOperation } from '../../data-access/calendarBatchRepository'
-import type { DraftShift, WeekDraft, WeekStaff } from '../../data-access/calendarWeekRepository'
-import { dayKey, weekRow } from '../../domain/shiftPlannerRules'
+import { previewBatch, type BatchCommand, type BatchOperation } from '../data/calendarBatchRepository'
+import type { DraftShift, WeekDraft, WeekStaff } from '../data/calendarWeekRepository'
+import { dayKey, weekRow } from '../domain/shiftPlannerRules'
 import { eligibleForBatch, reviewTime, targetWeekOffset } from './SchedulerBoardModel'
 import { PlannerField, plannerInputClass } from './plannerChrome'
 

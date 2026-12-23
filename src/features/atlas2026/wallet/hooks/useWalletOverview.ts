@@ -4,7 +4,7 @@ import {
   loadWalletPickupCounts,
   type WalletOverview,
   type WalletPickupCounts
-} from '@/features/atlas2026/singlepane/data-access/walletRepository'
+} from '@/features/atlas2026/wallet/data/walletRepository'
 
 interface UseWalletOverviewInput {
   /** The load runs only while true; the My Wallet panel passes true, so nothing loads until it mounts. */

@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import type { AvailabilityBlock, AvailabilitySet } from '../../data-access/shiftPlannerRepository'
+import type { AvailabilityBlock, AvailabilitySet } from '../data/shiftPlannerRepository'
 import { addDays, blockLabel, blocksOnDay, clock, copyToDays, DAY, minutes, newBlock, occurs, validDate, weekday, WEEKDAYS } from './AvailabilityModel'
 import type { ShiftSegment } from './AvailabilityShiftLayer'
 import { PlannerField, plannerInputClass } from './plannerChrome'

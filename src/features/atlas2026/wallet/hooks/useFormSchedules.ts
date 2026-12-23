@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadFormSchedules, saveFormSchedule } from '@/features/atlas2026/singlepane/data-access/formScheduleRepository'
-import { DEFAULT_FORM_SCHEDULES, type FormSchedule, type FormSchedules } from '@/features/atlas2026/singlepane/domain/formSchedule'
+import { loadFormSchedules, saveFormSchedule } from '@/features/atlas2026/wallet/data/formScheduleRepository'
+import { DEFAULT_FORM_SCHEDULES, type FormSchedule, type FormSchedules } from '@/features/atlas2026/wallet/domain/formSchedule'
 
 /** `table`: the rules were read from `atlas.form_schedules`. `defaults`: the table was not read and the built-in rules are in use. */
 type FormScheduleSource = 'loading' | 'table' | 'defaults'

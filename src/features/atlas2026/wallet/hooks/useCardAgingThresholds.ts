@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadCardAgingThresholds, saveCardAgingThreshold } from '@/features/atlas2026/singlepane/data-access/cardAgingRepository'
-import { DEFAULT_CARD_AGING_THRESHOLDS, type CardAgingThreshold, type WalletCardNumber } from '@/features/atlas2026/singlepane/domain/cardAging'
+import { loadCardAgingThresholds, saveCardAgingThreshold } from '@/features/atlas2026/wallet/data/cardAgingRepository'
+import { DEFAULT_CARD_AGING_THRESHOLDS, type CardAgingThreshold, type WalletCardNumber } from '@/features/atlas2026/wallet/domain/cardAging'
 
 type Source = 'loading' | 'table' | 'defaults'
 

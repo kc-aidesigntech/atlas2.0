@@ -115,6 +115,14 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
     let isMounted = true
     input.setPublicQueueRecords([])
     if (!input.sessionEmail || input.remoteSession) return
+    const menu = input.activeMenu.trim().toLowerCase()
+    const needsReferralQueue =
+      menu === 'refer' ||
+      menu === 'referral portal' ||
+      menu === 'my wallet' ||
+      menu === 'enrollees' ||
+      input.viewerRole === 'partner'
+    if (!needsReferralQueue) return
     void loadPublicReferralQueueRecords().then((records) => {
       if (isMounted) input.setPublicQueueRecords(records)
     }).catch(() => {
@@ -123,7 +131,7 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
     return () => {
       isMounted = false
     }
-  }, [input.setPublicQueueRecords, input.setNavigatorProgramError, input.sessionEmail, input.remoteSession, input.viewerRole])
+  }, [input.setPublicQueueRecords, input.setNavigatorProgramError, input.sessionEmail, input.remoteSession, input.viewerRole, input.activeMenu])
 
   useEffect(() => {
     input.setPendingAssignmentEnrollees((current) => {
@@ -147,18 +155,24 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
       input.setAdminServiceCapacityDeletionError(null)
       return
     }
+    const menu = input.activeMenu.trim().toLowerCase()
+    if (menu !== 'system operations' && menu !== 'governance') return
     void input.reloadZCodeDomainSurveyHistory()
     void input.reloadAdminDeletableServiceCapacitySubmissions()
-  }, [input.viewerRole])
+  }, [input.viewerRole, input.activeMenu])
 
   useEffect(() => {
     if (!backgroundPrefetchEnrollments.length || typeof window === 'undefined') return
+    const menu = input.activeMenu.trim().toLowerCase()
+    if (menu !== 'enrollees' && menu !== 'assigned enrollees' && menu !== 'route planning' && menu !== 'team burden' && menu !== 'my station') {
+      return
+    }
     const timeoutId = window.setTimeout(() => {
       void prefetchRouteCandidatesForEnrollments(backgroundPrefetchEnrollments.map((entry) => entry.enrollmentId))
       void prefetchJourneyStationMarkersForEnrollments(backgroundPrefetchEnrollments)
     }, 180)
     return () => window.clearTimeout(timeoutId)
-  }, [backgroundPrefetchEnrollments])
+  }, [backgroundPrefetchEnrollments, input.activeMenu])
 
   useEffect(() => {
     if (!hasSupabaseConfig || !supabase) {
@@ -236,6 +250,8 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
 
   useEffect(() => {
     if (input.viewerRole === 'partner') return
+    const menu = input.activeMenu.trim().toLowerCase()
+    if (menu !== 'my wallet' && menu !== 'system operations' && menu !== 'governance') return
     let isMounted = true
     void loadNavigatorProgramState()
       .then((state) => {
@@ -251,7 +267,7 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
     return () => {
       isMounted = false
     }
-  }, [input.setNavigatorProgramError, input.setNavigatorProgramState, input.viewerRole])
+  }, [input.setNavigatorProgramError, input.setNavigatorProgramState, input.viewerRole, input.activeMenu])
 
   useEffect(() => {
     if (!isSystemAdmin(input.viewerRole) && input.viewerRole !== 'partner') return
@@ -333,6 +349,11 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
       input.setIsLoadingNavigatorEnrollmentAssignments(false)
       return
     }
+    const menu = input.activeMenu.trim().toLowerCase()
+    if (menu !== 'my wallet' && menu !== 'enrollees' && menu !== 'assigned enrollees') {
+      input.setIsLoadingNavigatorEnrollmentAssignments(false)
+      return
+    }
     let isMounted = true
     input.setIsLoadingNavigatorEnrollmentAssignments(true)
     void loadNavigatorEnrollmentAssignments({ profileRows: input.navigatorAssignmentProfiles })
@@ -354,7 +375,7 @@ export function useSinglePaneBootstrapEffects(input: UseSinglePaneBootstrapEffec
     return () => {
       isMounted = false
     }
-  }, [input.navigatorAssignmentProfiles, input.viewerRole])
+  }, [input.navigatorAssignmentProfiles, input.viewerRole, input.activeMenu])
 
   useEffect(() => {
     if (input.viewerRole !== 'partner') {

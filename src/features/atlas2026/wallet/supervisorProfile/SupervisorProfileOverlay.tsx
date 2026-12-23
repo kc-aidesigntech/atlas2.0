@@ -7,12 +7,12 @@ import type {
   SupervisorIpsAssessmentRecord,
   SupervisorNavigatorCompetencySummary
 } from '@/features/atlas2026/shared/contracts'
-import CreateSessionDesk from '../CreateSessionDesk'
+import CreateSessionDesk from '@/features/atlas2026/singlepane/components/CreateSessionDesk'
 import IpsCompetencySurvey, {
   isIpsCompetencySurveyComplete,
   scoresMapToCompetencyRecord,
   type IpsCompetencyScoreMap
-} from '../IpsCompetencySurvey'
+} from '@/features/atlas2026/singlepane/components/IpsCompetencySurvey'
 
 export interface SupervisorNavigatorDirectoryEntry {
   navigatorPersonId: string

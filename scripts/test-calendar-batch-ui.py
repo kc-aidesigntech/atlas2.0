@@ -50,7 +50,7 @@ export const supabase = {schema: schema => ({rpc: (name,args) => {
                     f"--outfile={directory/'fixture.js'}"], cwd=ROOT, check=True, text=True, input="""
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import SchedulerWeek from './src/features/atlas2026/singlepane/components/shiftPlanner/SchedulerWeek'
+import SchedulerWeek from './src/features/atlas2026/calendar/ui/SchedulerWeek'
 function Harness() {
   const [day, select] = React.useState(new Date(2030, 2, 10))
   return <SchedulerWeek selected={day} onSelectDay={select} initialSlotIds={['a','missing']} onPublished={() => window.published++} />

@@ -9,7 +9,7 @@ import {
   listCohorts,
   type IpsCohortEnrollmentRecord,
   type IpsCohortRecord
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/cohorts/data/cohortsRepository'
 import {
   PersonSelect,
   StatusWordPill,
@@ -23,7 +23,7 @@ import {
   usePeopleDirectory,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface CohortsPanelProps {
   /** `supervision.give` (t4, t4plus, and the system-admin bypass). */

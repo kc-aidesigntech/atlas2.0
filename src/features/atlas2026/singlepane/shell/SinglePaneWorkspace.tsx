@@ -2,18 +2,15 @@ import React from 'react'
 import { useSupabaseAuth } from '../../../../auth/SupabaseAuthProvider'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled } from '../../../../lib/supabaseClient'
 import { AtlasCloseButton, AtlasTextButton } from '../../components/AtlasPrimitives'
-import AccountSettingsPanel from '../components/AccountSettingsPanel'
-import ContextPanels from '../components/ContextPanels'
-import MobileRouteBoardPanel from '../components/MobileRouteBoardPanel'
-import EnrolleeZCodeOverridePanel from '../components/EnrolleeZCodeOverridePanel'
 import RoleMenus from '../components/RoleMenus'
 import TopNav from '../components/TopNav'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { AtlasRole, DomainLoadDrilldownTarget, RouteCandidateRecord, StabilizationPhase } from '../types'
-import { useSinglePaneData } from '../useSinglePaneData'
+import type { AtlasRole, DomainLoadDrilldownTarget, RouteCandidateRecord, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
+import { useWorkspaceSession } from '@/features/atlas2026/shell/WorkspaceSession'
+import { openScreen } from '@/features/atlas2026/shell/openScreen'
 import { workspaceLoadMetrics } from '../workspaceLoadMetrics'
-import { useWorkspaceOverlayRouter } from './useWorkspaceOverlayRouter'
 import { LazyPanelFallback, WorkspaceLoadingShell, WorkspaceLoadingSpinner } from './WorkspaceLoadingStates'
+import ScreenHost from '@/features/atlas2026/shell/ScreenHost'
 import WorkspaceFrame from './WorkspaceFrame'
 import { isWarmLineMenu, openPrayPhoneAgentFromWorkspace } from '../data-access/prayphoneSubapp'
 import { navigateWorkspace, workspaceMenuFromLocation } from '../pages/workspaceRoutes'
@@ -26,27 +23,15 @@ import {
   normalizeRoleKey
 } from '../domain/roles'
 
-const AdminDataControlPanel = React.lazy(() => import('../../admin/AdminDataControlPanel'))
-// MyWalletPanel composes the tier header with the navigator and supervisor wallet sections by permission.
-const MyWalletPanel = React.lazy(() => import('../components/MyWalletPanel'))
-const NavigatorEnrollmentAssignmentsPanel = React.lazy(() => import('../components/NavigatorEnrollmentAssignmentsPanel'))
+const AccountSettingsPanel = React.lazy(() => import('../components/AccountSettingsPanel'))
+const EnrolleeZCodeOverridePanel = React.lazy(() => import('../components/EnrolleeZCodeOverridePanel'))
 const PartnerReferralWorkflowPanel = React.lazy(() => import('../components/PartnerReferralWorkflowPanel'))
 const PartnerStripHistoryOverlay = React.lazy(() => import('../components/PartnerStripHistoryOverlay'))
 const PartnerSpecialtyOverlay = React.lazy(() => import('../components/PartnerSpecialtyOverlay'))
-const PartnerStationProfilePanel = React.lazy(() => import('../components/PartnerStationProfilePanel'))
-const ProfilePanel = React.lazy(() => import('../components/ProfilePanel'))
-const SupervisorTeamBurdenPanel = React.lazy(() => import('../components/SupervisorTeamBurdenPanel'))
-// TierFeatureScreen switches the leads, respite shifts, secondment schedule, partners, cohorts, sponsorships, and competency cards screens to their panels.
-const TierFeatureScreen = React.lazy(() => import('../components/tierFeaturePanels/TierFeatureScreen'))
-// Keep recharts out of the workspace chunk so bootstrap can finish while the
-// chart graph downloads in parallel with first paint.
-const RadialLoadChart = React.lazy(() => import('../components/RadialLoadChart'))
 const RadialLoadTableOverlay = React.lazy(() => import('../components/RadialLoadTableOverlay'))
 const RegulationTestsOverlay = React.lazy(() => import('../components/RegulationTestsOverlay'))
 const ResolvedZCodesOverlay = React.lazy(() => import('../components/ResolvedZCodesOverlay'))
 const RoutePlanningOverlay = React.lazy(() => import('../components/RoutePlanningOverlay'))
-const StripMapTimeline = React.lazy(() => import('../components/StripMapTimeline'))
-const VerticalStripMapTimeline = React.lazy(() => import('../components/VerticalStripMapTimeline'))
 
 const PERSISTED_ACTION_LABELS = new Set([
   'route planning',
@@ -201,8 +186,10 @@ export default function SinglePaneWorkspace() {
     deleteNavigatorRegulationTestDraft,
     partnerStationSpecialties,
     applyScribeMenuVisibility,
-    refreshAssignmentParityViews
-  } = useSinglePaneData()
+    refreshAssignmentParityViews,
+    focusLeadId,
+    setFocusLeadId
+  } = useWorkspaceSession()
   // Dropdown-only enrollee list: merge in optimistic self-assignment placeholders so a freshly
   // claimed enrollee shows in the navigator dropdown immediately. Kept separate from the
   // authoritative `enrollees` (used for counts/charts) so optimistic UI never skews real metrics.
@@ -250,9 +237,8 @@ export default function SinglePaneWorkspace() {
     setResolutionOverlayState,
     selectedPartnerSpecialtyGroup,
     setSelectedPartnerSpecialtyGroup
-  } = useWorkspaceOverlayRouter<(typeof partnerStationSpecialties)[number]>()
+  } = useWorkspaceSession()
   const [navigatorEnrolleeView, setNavigatorEnrolleeView] = React.useState<'my' | 'add'>('my')
-  const [focusLeadId, setFocusLeadId] = React.useState<string | null>(null)
   const [lastContentMenu, setLastContentMenu] = React.useState('enrollees')
   const [contentOpacity, setContentOpacity] = React.useState(1)
   const transitionCycleRef = React.useRef(0)
@@ -1026,439 +1012,12 @@ export default function SinglePaneWorkspace() {
               <WorkspaceLoadingShell />
             ) : (
               <>
-                {tierFeatureScreenId ? (
-                  // The panel for the active tier feature screen; `system operations` is the admin screen whose Organizations section the partners panel opens.
-                  <TierFeatureScreen
-                    screenId={tierFeatureScreenId}
-                    hasPermission={hasPermission}
-                    onOpenAdminScreen={isAdministratorUi ? () => setActiveMenu('system operations') : undefined}
-                    focusLeadId={focusLeadId}
-                    onLeadAdmitted={() => {
-                      void refreshAssignmentParityViews()
-                    }}
-                  />
-                ) : isPartnerStationView ? (
-                  <div
-                    className="grid min-h-[282px] grid-cols-1 items-start gap-x-4 gap-y-5 border-b pb-[12px] lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-10 lg:gap-y-4 xl:gap-x-14 2xl:gap-x-20"
-                    style={{ borderColor: '#ffffff55', borderBottomWidth: '2px' }}
-                  >
-                    <PartnerStationProfilePanel
-                      accountSettings={accountSettings}
-                      partnerStationProfile={partnerStationProfile}
-                      partnerContactName={partnerContactName}
-                      partnerUnresolvedCodes={partnerUnresolvedCodes}
-                      specialtyGroups={partnerStationSpecialties}
-                      onSelectSpecialty={setSelectedPartnerSpecialtyGroup}
-                      isUploadingAvatar={isUploadingAccountProfileImage}
-                      avatarUploadError={accountProfileImageUploadError}
-                      onReplaceAvatar={remoteSession ? undefined : replaceAccountProfileImage}
-                    />
-                    <div className="flex w-full justify-center justify-self-center lg:w-auto lg:justify-self-end lg:justify-end md:-mr-1 lg:-mr-3 xl:-mr-6 2xl:-mr-10">
-                      <React.Suspense fallback={<div className="text-[13px] text-[#c7c7c7]">Loading load chart…</div>}>
-                        <RadialLoadChart load={displayLoad} onClick={() => setIsLoadTableOpen(true)} size="large" />
-                      </React.Suspense>
-                    </div>
-                  </div>
-                ) : isMyWallet ? (
-                  // One wallet for every tier; the panel picks its cards, tabs and tasks from hasPermission.
-                  <MyWalletPanel
-                    viewerRole={uiRole}
-                    viewerTier={viewerTier}
-                    hasPermission={hasPermission}
-                    accountSettings={accountSettings}
-                    displayName={accountSettings.fullName.trim() || 'wallet holder'}
-                    isUploadingAvatar={isUploadingAccountProfileImage}
-                    avatarUploadError={accountProfileImageUploadError}
-                    onReplaceAvatar={remoteSession ? undefined : replaceAccountProfileImage}
-                    navigator={{
-                      currentNavigatorName,
-                      aggregateLoad: navigatorAggregateLoad,
-                      assignedEnrollees: enrollees,
-                      navigatorEnrollmentAssignments: assignmentBoardRows,
-                      navigatorEnrollmentAssignmentsError: assignmentBoardError,
-                      isLoadingNavigatorEnrollmentAssignments: viewerCanAccessAssignmentBoard && isLoadingNavigatorEnrollmentAssignments,
-                      assigningEnrollmentId: assigningNavigatorEnrollmentId,
-                      canViewNavigatorAssignmentNames: viewerCanViewNavigatorAssignmentNames,
-                      // The wallet's pickup claim toggles stay read-only without pickup.claim.
-                      canToggleAssignmentActions: canClaimPickup,
-                      canOpenAssignmentBoardReferral: canOpenNavigatorAssignmentReferral,
-                      competencySummary: navigatorAssignedCompetencySummary,
-                      ipsccCompetencyAverages: navigatorIpsccCompetencyAggregates,
-                      ipsccEnrolleeFeedbackPrivacy: navigatorIpsccEnrolleeFeedbackPrivacy,
-                      selfAwarenessCorrelationRows: navigatorSelfAwarenessCorrelationRows,
-                      selfAwarenessSummary: navigatorSelfAwarenessSummary,
-                      ipsSelfAssessments: navigatorIpsSelfAssessments,
-                      navigatorSupervisorIpsAssessments,
-                      createSessions: navigatorCreateSessions,
-                      createReflection: navigatorCreateReflection,
-                      supervisionSessions: navigatorSupervisionSessions,
-                      dueItems: navigatorIntervalDueItems,
-                      regulationReviewDueItems,
-                      programError: navigatorProgramError,
-                      onOpenLoadTable: () => setIsLoadTableOpen(true),
-                      onOpenEnrolleeSurvey: (enrolleeId) => openEnrolleeZCodeOverride(enrolleeId),
-                      onOpenRegulationReview: openForcedRegulationReview,
-                      onOpenAssignmentBoardReferral: () => setIsNavigatorAssignmentReferralOpen(true),
-                      onToggleEnrollmentAssignment: assignNavigatorEnrollmentToSelf,
-                      onSaveIpsSelfAssessment: saveNavigatorIpsSelfAssessment,
-                      onSaveIpsccEncounterSubmission: saveNavigatorIpsccEncounterSubmission,
-                      onSaveCreateSession: saveNavigatorCreateSession,
-                      onSaveSupervisionSession: saveSupervisionSession,
-                      ipsccEncounterSubmissions: navigatorIpsccEncounterSubmissions
-                    }}
-                    supervisor={{
-                      currentSupervisorName,
-                      navigatorDirectory: supervisorNavigatorDirectory,
-                      competencyByNavigator: supervisorNavigatorCompetency,
-                      allSupervisorIpsAssessments,
-                      managedCreateReflections: supervisorManagedCreateReflections,
-                      createSessions: navigatorCreateSessions,
-                      onSaveCreateSession: saveNavigatorCreateSession,
-                      onToggleManagedNavigator: toggleSupervisorManagedNavigator,
-                      isSavingAssignments: isSavingAccessMatrix,
-                      onSaveSupervisorIpsAssessment: saveSupervisorIpsAssessment,
-                      onSaveCreateReflectionOverride: saveSupervisorCreateReflectionOverride,
-                      onRestoreCreateReflectionGenerated: restoreSupervisorCreateReflectionGenerated
-                    }}
-                    onOpenLead={(leadId) => {
-                      setFocusLeadId(leadId)
-                      setActiveMenu('leads')
-                    }}
-                    onOpenLeads={() => {
-                      setFocusLeadId(null)
-                      setActiveMenu('leads')
-                    }}
-                  />
-                ) : isNavigatorEnrolleeMenu && navigatorEnrolleeView === 'add' ? (
-                  <div
-                    className="flex min-h-[282px] flex-wrap items-start gap-x-4 gap-y-5 border-b pb-[12px]"
-                    style={{ borderColor: '#ffffff55', borderBottomWidth: '2px' }}
-                  >
-                    <div className="w-full">
-                      <NavigatorEnrollmentAssignmentsPanel
-                        rows={assignmentBoardRows}
-                        isLoading={viewerCanAccessAssignmentBoard && isLoadingNavigatorEnrollmentAssignments}
-                        error={assignmentBoardError}
-                        assigningEnrollmentId={assigningNavigatorEnrollmentId}
-                        canViewNavigatorAssignmentNames={viewerCanViewNavigatorAssignmentNames}
-                        canToggleAssignments={canClaimPickup}
-                        canOpenReferralComposer={canOpenNavigatorAssignmentReferral}
-                        onOpenReferralComposer={() => setIsNavigatorAssignmentReferralOpen(true)}
-                        onToggleAssignment={assignNavigatorEnrollmentToSelf}
-                      />
-                    </div>
-                  </div>
-                ) : isSupervisorTeamBurden ? (
-                  <SupervisorTeamBurdenPanel
-                    navigators={supervisorTeamBurden.navigators}
-                    enrolleeCount={supervisorTeamBurden.enrollees.length}
-                    entryCount={supervisorTeamBurden.logs.length + supervisorTeamBurden.resolvedZCodeMarkers.length}
-                  />
-                ) : isNavigatorEnrolleeMenu && !selectedEnrollee ? (
-                  <div
-                    className="flex min-h-[282px] flex-wrap items-start gap-x-4 gap-y-5 border-b pb-[12px]"
-                    style={{ borderColor: '#ffffff55', borderBottomWidth: '2px' }}
-                  >
-                    <div className="atlas-surface-panel w-full px-5 py-5 text-white">
-                      <small className="atlas-overline block text-[#bcbcbc]">my enrollees</small>
-                      <div className="atlas-h4 mt-2 text-[18px] font-medium">No enrollees are currently assigned to you.</div>
-                      <small className="atlas-caption mt-2 block text-[#bcbcbc]">
-                        Use the dropdown next to "enrollees" and switch to "add enrollees" to claim one.
-                      </small>
-                    </div>
-                  </div>
-                ) : !selectedEnrollee ? (
-                  <div
-                    className="flex min-h-[282px] flex-wrap items-start gap-x-4 gap-y-5 border-b pb-[12px]"
-                    style={{ borderColor: '#ffffff55', borderBottomWidth: '2px' }}
-                  >
-                    <div className="atlas-surface-panel w-full px-5 py-5 text-white">
-                      <small className="atlas-overline block text-[#bcbcbc]">roster</small>
-                      <div className="atlas-h4 mt-2 text-[18px] font-medium">No enrollee is on this roster yet.</div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="flex min-h-[282px] flex-wrap items-start gap-x-4 gap-y-5 border-b pb-[12px] lg:gap-x-8 xl:gap-x-12"
-                    style={{ borderColor: '#ffffff55', borderBottomWidth: '2px' }}
-                  >
-                    <div className="min-w-0 flex-1 basis-[520px]">
-                      <ProfilePanel
-                        enrollee={selectedEnrollee}
-                        isUploadingAvatar={isUploadingProfileImage}
-                        avatarUploadError={profileImageUploadError}
-                        onReplaceAvatar={hasPermission('enrollee_profile.write') ? replaceSelectedEnrolleeProfileImage : undefined}
-                        onSelectZCode={openCanonicalZCodeOverlay}
-                        enrollmentStartLabel={hasSavedIntake && selectedIntake ? formatDateLabel(selectedIntake.enrollmentStartIso) : 'not recorded'}
-                        onOpenBurdenSurvey={
-                          isNavigatorUi || isSupervisorTier(uiRole)
-                            ? () => openEnrolleeZCodeOverride(selectedEnrollee.id)
-                            : undefined
-                        }
-                        burdenSurveyLabel={isSupervisorTier(uiRole) ? 'review z-codes' : 'update z-codes'}
-                        onOpenReferralPortal={
-                          isNavigatorMyStation
-                            ? () => {
-                                // Scope referral entry to navigator "my station" profile actions
-                                // so participant profile pages do not surface duplicate CTAs.
-                                setIsReferralPortalOpen(true)
-                              }
-                            : undefined
-                        }
-                      />
-                    </div>
-                    <div className="flex w-full justify-center md:ml-auto md:w-auto md:flex-none md:justify-end md:pr-5 md:pl-2 lg:pr-8">
-                      <React.Suspense fallback={<div className="text-[13px] text-[#c7c7c7]">Loading load chart…</div>}>
-                        <RadialLoadChart load={selectedLoad} onClick={() => setIsLoadTableOpen(true)} />
-                      </React.Suspense>
-                    </div>
-                  </div>
-                )}
-
+                <ScreenHost navigatorEnrolleeView={navigatorEnrolleeView} />
                 {!isNavigatorUi && !showRoutePlanningQuickAction && actionMenus.length > 0 ? (
                   <div className="flex items-center justify-center py-1">
                     <RoleMenus labels={actionMenus} activeLabel={activeAction} onAction={handlePrimaryAction} />
                   </div>
                 ) : null}
-                {isAdminSection ? (
-                  <div className="flex min-h-[220px] flex-1 items-start pt-1">
-                    {viewerCanAccessAdminRegistryCards ? (
-                      <div className="w-full space-y-4">
-                        <AdminDataControlPanel
-                          key={session?.user.id ?? 'offline'}
-                          canManageSystemSettings={canManageSystemSettings}
-                          metrics={adminMetrics}
-                          zCodeDomainSurveyHistorySummary={zCodeDomainSurveyHistorySummary}
-                          isLoadingZCodeDomainSurveyHistorySummary={isLoadingZCodeDomainSurveyHistorySummary}
-                          isSavingZCodeDomainSurveyNullification={isSavingZCodeDomainSurveyNullification}
-                          zCodeDomainSurveyHistoryError={zCodeDomainSurveyHistoryError}
-                          deletableServiceCapacitySubmissions={adminDeletableServiceCapacitySubmissions}
-                          isLoadingDeletableServiceCapacitySubmissions={isLoadingAdminDeletableServiceCapacitySubmissions}
-                          deletingServiceCapacitySubmissionId={deletingAdminServiceCapacitySubmissionId}
-                          serviceCapacityDeletionError={adminServiceCapacityDeletionError}
-                          enrollees={enrollees}
-                          intakeFormsByEnrolleeId={intakeFormsByEnrolleeId}
-                          selectedEnrollee={selectedEnrollee}
-                          accountSettings={accountSettings}
-                          enrollmentRequests={enrollmentRequests}
-                          supervisorNavigatorCompetency={supervisorNavigatorCompetency}
-                          navigatorProgramState={navigatorProgramState}
-                          navigatorIntervalDueItems={navigatorIntervalDueItems}
-                          regulationReviewSettings={regulationReviewSettings}
-                          regulationReviewDueItems={regulationReviewDueItems}
-                          regulationReviewError={regulationReviewError}
-                          onSaveRegulationReviewSettings={saveRegulationReviewSettings}
-                          accessMatrixDataset={accessMatrixDataset}
-                          registry={adminPortalRegistry}
-                          isSavingRegistry={isSavingAdminPortalRegistry}
-                          registryError={adminPortalRegistryError}
-                          onSaveRegistry={saveAdminPortalRegistry}
-                          onSetZCodeDomainSurveyAnswerNullification={setZCodeDomainSurveyAnswerNullification}
-                          onDeleteServiceCapacitySubmission={deleteAdminServiceCapacitySubmission}
-                          requestedDomainSurveyZCode={requestedAdminDomainSurveyZCode}
-                          onAcknowledgeRequestedDomainSurveyZCode={() => setRequestedAdminDomainSurveyZCode(null)}
-                          onSaveEnrollmentNavigators={saveAccessMatrixEnrollmentNavigators}
-                          onSaveAccessMatrixPersonRoles={saveAccessMatrixPersonRoles}
-                          onSaveAccessMatrixPersonTier={saveAccessMatrixPersonTier}
-                          onMarkAccessMatrixPersonTierAlum={markAccessMatrixPersonTierAlum}
-                          onSaveAccessMatrixPersonLucidEmployee={saveAccessMatrixPersonLucidEmployee}
-                          onSaveAccessMatrixPersonDesignation={saveAccessMatrixPersonDesignation}
-                          onSaveAccessMatrixSupervisorAssignments={saveAccessMatrixSupervisorAssignments}
-                          onSaveAccessMatrixPartnerPrimaryContacts={saveAccessMatrixPartnerPrimaryContacts}
-                          accessMatrixError={accessMatrixError}
-                          isSavingAccessMatrix={isSavingAccessMatrix}
-                          remoteSession={remoteSession}
-                          partnerTroubleshootingGrants={partnerTroubleshootingGrants}
-                          onStartTroubleshooting={startTroubleshootingSession}
-                          onStopTroubleshooting={stopTroubleshootingSession}
-                          onSaveIntervalAssessmentRule={saveIntervalAssessmentRule}
-                          onSaveIntake={saveEnrolleeIntake}
-                          onOverrideEnrolleeZCodes={overrideEnrolleeZCodes}
-                          onScribeMenuChanged={applyScribeMenuVisibility}
-                        />
-                      </div>
-                    ) : (
-                      <div className="atlas-surface-panel w-full px-5 py-5 text-white">
-                        <small className="atlas-overline block text-[#bcbcbc]">administrator controls</small>
-                        <div className="atlas-h4 mt-2 text-[18px] font-medium">Admin registry tools are blocked by policy.</div>
-                      </div>
-                    )}
-                  </div>
-                ) : isServiceCapacitySection ? (
-                  remoteSession?.isActive ? (
-                    <div className="rounded-[24px] border px-5 py-5 text-white" style={{ borderColor: '#ffffff30' }}>
-                      <small className="block text-[12px] uppercase tracking-[0.14em] text-[#bcbcbc]">service capacity</small>
-                      <div className="mt-2 text-[18px] font-medium">Partner service-capacity troubleshooting view</div>
-                      <small className="mt-2 block text-[12px] text-[#bcbcbc]">
-                        The standalone survey flow stays outside the single-pane shell, so remote-view keeps this section
-                        in-place rather than navigating away from the active troubleshooting session.
-                      </small>
-                    </div>
-                  ) : null
-                ) : isPartnerStationView && isReferralPortalMenu ? (
-                  <div className="rounded-[24px] border px-4 py-4" style={{ borderColor: '#ffffff30' }}>
-                    <PartnerReferralWorkflowPanel
-                      defaultReferrerName={accountSettings.fullName}
-                      defaultPartnerOrganizationName={
-                        partnerStationProfile?.organizationName?.trim() || accountSettings.organization.trim()
-                      }
-                      recentReferrals={pickupQueue}
-                      onSubmit={submitPartnerReferral}
-                      accentColor="var(--atlas-signal-lucid-green)"
-                    />
-                  </div>
-                ) : isMyWallet || tierFeatureScreenId || (isNavigatorEnrolleeMenu && navigatorEnrolleeView === 'add') ? null : isSupervisorTeamBurden ? (
-                  // Read-only team strip: dragging would rewrite one enrollee's timeline, and station markers belong to a single person.
-                  <>
-                    <div className="hidden min-h-[220px] flex-1 items-start md:flex">
-                      <StripMapTimeline
-                        events={supervisorTeamBurden.logs}
-                        timelineConfig={supervisorTeamBurden.timelineConfig}
-                        completedParentCodes={supervisorTeamBurden.completedParentCodes}
-                        resolvedZCodeMarkers={supervisorTeamBurden.resolvedZCodeMarkers}
-                      />
-                    </div>
-                    <div className="flex min-h-[220px] flex-1 items-start md:hidden">
-                      <VerticalStripMapTimeline
-                        events={supervisorTeamBurden.logs}
-                        timelineConfig={supervisorTeamBurden.timelineConfig}
-                        completedParentCodes={supervisorTeamBurden.completedParentCodes}
-                        resolvedZCodeMarkers={supervisorTeamBurden.resolvedZCodeMarkers}
-                      />
-                    </div>
-                  </>
-                ) : isPartnerStationView ? (
-                  <>
-                    {timelineConfig ? (
-                      <>
-                        <div className="hidden min-h-[220px] flex-1 items-start md:flex">
-                          <StripMapTimeline
-                            events={historyOnlyLogs}
-                            timelineConfig={timelineConfig}
-                            completedParentCodes={completedParentCodes}
-                            resolvedZCodeMarkers={resolvedZCodeStripMarkers}
-                            stationMarkers={visibleJourneyStationMarkers}
-                            highlightedStationName={highlightedStationName}
-                            isPartnerAggregateView
-                            partnerAggregateReferredDots={partnerStripReferredDots}
-                            partnerAggregateActiveDots={partnerStripActiveDots}
-                            onPartnerHistoryClick={() => setIsPartnerHistoryOpen(true)}
-                            onOpenPartnerAggregateRecord={(enrolleeId) => openEnrolleeZCodeOverride(enrolleeId)}
-                            onRenewalTestsClick={() => setIsPartnerHistoryOpen(true)}
-                            onEventDelete={deleteRouteLog}
-                            onEventPositionChange={updateRouteLogTimelinePosition}
-                            onEventDateChange={updateRouteLogDate}
-                            onStartDateChange={updateTimelineStartDate}
-                          />
-                        </div>
-                        <div className="flex min-h-[220px] flex-1 items-start md:hidden">
-                          <VerticalStripMapTimeline
-                            events={historyOnlyLogs}
-                            timelineConfig={timelineConfig}
-                            completedParentCodes={completedParentCodes}
-                            resolvedZCodeMarkers={resolvedZCodeStripMarkers}
-                            stationMarkers={visibleJourneyStationMarkers}
-                            highlightedStationName={highlightedStationName}
-                            isPartnerAggregateView
-                            partnerAggregateReferredDots={partnerStripReferredDots}
-                            partnerAggregateActiveDots={partnerStripActiveDots}
-                            onPartnerHistoryClick={() => setIsPartnerHistoryOpen(true)}
-                            onRenewalTestsClick={() => setIsPartnerHistoryOpen(true)}
-                            onEventDelete={deleteRouteLog}
-                            onEventDateChange={updateRouteLogDate}
-                            onStartDateChange={updateTimelineStartDate}
-                          />
-                        </div>
-                      </>
-                    ) : (
-                      <div className="mt-3 rounded-[18px] border px-4 py-3 text-[13px]" style={{ borderColor: '#ffffff28', color: SP_COLORS.muted }}>
-                        Timeline configuration is not available yet.
-                      </div>
-                    )}
-                    <ContextPanels
-                      role={uiRole}
-                      activeMenu={activeMenu}
-                      enrollmentRequests={enrollmentRequests}
-                      countyHeatmap={countyHeatmap}
-                      canViewHeatmap={hasPermission('heatmap.view')}
-                      canToggleHeatmap={hasPermission('heatmap.toggle')}
-                      supervisorNavigatorCompetency={supervisorNavigatorCompetency}
-                          supervisorNavigatorDirectory={supervisorNavigatorDirectory}
-                          onToggleSupervisorManagedNavigator={toggleSupervisorManagedNavigator}
-                          isSavingAccessMatrix={isSavingAccessMatrix}
-                    />
-                  </>
-                ) : !selectedEnrollee || !timelineConfig ? null : (
-                  <>
-                    <div className="hidden min-h-[220px] flex-1 items-start md:flex">
-                      <StripMapTimeline
-                        events={historyOnlyLogs}
-                        timelineConfig={timelineConfig}
-                        completedParentCodes={completedParentCodes}
-                        resolvedZCodeMarkers={resolvedZCodeStripMarkers}
-                        stationMarkers={visibleJourneyStationMarkers}
-                        highlightedStationName={highlightedStationName}
-                        showRoutePlanningQuickAction={showRoutePlanningQuickAction}
-                        onRoutePlanningClick={() => {
-                          setActiveMenu('route planning')
-                          setIsRoutePlanningOpen(true)
-                        }}
-                        onRegulationTestsClick={() => openAssessmentOverlay('mh_sca')}
-                        onRenewalTestsClick={hasEnteredRenewalStage ? () => openAssessmentOverlay('ipf') : undefined}
-                        onEventDelete={deleteRouteLog}
-                        onEventPositionChange={updateRouteLogTimelinePosition}
-                        onEventDateChange={updateRouteLogDate}
-                        onStartDateChange={updateTimelineStartDate}
-                        onExtendPhaseDuration={updateTimelinePhaseDuration}
-                        onTimelineConfigChange={updateTimelineConfig}
-                      />
-                    </div>
-                    <div className="flex min-h-[220px] flex-1 items-start md:hidden">
-                      <MobileRouteBoardPanel
-                        timelineConfig={timelineConfig}
-                        routeCandidates={isRegulationCleared ? routeCandidates : []}
-                        activeZCodeCount={selectedEnrollee?.activeZCodeDetails.length || selectedEnrollee?.zCodeTags.length || 0}
-                        headerParentCodes={readinessParentCodes}
-                        completedParentCodes={completedParentCodes}
-                        selectedCandidateId={selectedRouteCandidateId}
-                        assignedCandidateId={selectedRouteAssignment?.stationId || null}
-                        highlightedStationName={isRegulationCleared ? highlightedStationName : null}
-                        onSelectCandidate={setSelectedRouteCandidateId}
-                        onAssignCandidate={handleAssignCandidate}
-                        onDoneCandidate={handleDoneCandidate}
-                        onSelectZCode={openCanonicalZCodeOverlay}
-                        showRoutePlanningQuickAction={showRoutePlanningQuickAction}
-                        isRegulationCleared={isRegulationCleared}
-                        regulationTestMarkers={regulationTestStripMarkers}
-                        onRoutePlanningClick={() => {
-                          if (!isRegulationCleared) {
-                            openAssessmentOverlay('mh_sca')
-                            return
-                          }
-                          setActiveMenu('route planning')
-                          setIsRoutePlanningOpen(true)
-                        }}
-                        onRegulationTestsClick={() => openAssessmentOverlay('mh_sca')}
-                        onRenewalTestsClick={hasEnteredRenewalStage ? () => openAssessmentOverlay('ipf') : undefined}
-                        onStartDateChange={updateTimelineStartDate}
-                        onTimelineConfigChange={updateTimelineConfig}
-                        suggestedPhase={nextSuggestedPhase}
-                      />
-                    </div>
-                    <ContextPanels
-                      role={uiRole}
-                      activeMenu={activeMenu}
-                      enrollmentRequests={enrollmentRequests}
-                      countyHeatmap={countyHeatmap}
-                      canViewHeatmap={hasPermission('heatmap.view')}
-                      canToggleHeatmap={hasPermission('heatmap.toggle')}
-                      supervisorNavigatorCompetency={supervisorNavigatorCompetency}
-                      supervisorNavigatorDirectory={supervisorNavigatorDirectory}
-                      onToggleSupervisorManagedNavigator={toggleSupervisorManagedNavigator}
-                      isSavingAccessMatrix={isSavingAccessMatrix}
-                    />
-                  </>
-                )}
               </>
             )}
           </div>

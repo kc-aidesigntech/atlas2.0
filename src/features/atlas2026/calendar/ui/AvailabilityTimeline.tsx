@@ -1,7 +1,7 @@
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import type { AvailabilityBlock, AvailabilitySet } from '../../data-access/shiftPlannerRepository'
-import { hourTickLabel } from '../../domain/shiftPlannerRules'
+import type { AvailabilityBlock, AvailabilitySet } from '../data/shiftPlannerRepository'
+import { hourTickLabel } from '../domain/shiftPlannerRules'
 import { addDays, blockLabel, blocksOnDay, DAY, daysApart, dragBlock, lanes, WEEKDAYS, type Drag, type Segment } from './AvailabilityModel'
 import type { ClockChange, ShiftSegment } from './AvailabilityShiftLayer'
 

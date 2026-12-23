@@ -1,4 +1,4 @@
-import type { ResolvedZCodeStripMarker, StabilizationPhase } from '../../types'
+import type { ResolvedZCodeStripMarker, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
 
 export function sortByTimestamp<T>(items: T[], getTimestamp: (item: T) => string) {
   // Copy before sorting so timeline rendering never mutates repository-owned arrays.

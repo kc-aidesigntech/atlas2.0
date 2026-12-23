@@ -4,8 +4,8 @@ import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { AtlasIconButton, AtlasPanel } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { tierDisplayLabel } from '@/features/atlas2026/shared/tiers'
-import { sponseeDueLabel, type WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
-import type { CompletedTask } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
+import { sponseeDueLabel, type WalletSponsee } from '@/features/atlas2026/wallet/domain/walletSponsees'
+import type { CompletedTask } from '@/features/atlas2026/wallet/domain/walletTaskChecks'
 import {
   filterTasksByPerson,
   filterTasksByTab,
@@ -15,7 +15,7 @@ import {
   type WalletPerson,
   type WalletTab,
   type WalletTask
-} from '@/features/atlas2026/singlepane/domain/walletTasks'
+} from '@/features/atlas2026/wallet/domain/walletTasks'
 import CompletedTasksDialog from './CompletedTasksDialog'
 import LegalPad, { PadCheckRow, PadLinkRow, PadNoteRow } from './LegalPad'
 import PadPersonFilterRow from './PadPersonFilterRow'

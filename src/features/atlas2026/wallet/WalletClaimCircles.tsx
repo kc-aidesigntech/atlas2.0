@@ -5,7 +5,7 @@
 import React from 'react'
 import { AtlasPanel, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import PersonCircleButton from './PersonCircleButton'
+import PersonCircleButton from '@/features/atlas2026/singlepane/components/PersonCircleButton'
 
 export interface WalletClaimCard {
   id: string

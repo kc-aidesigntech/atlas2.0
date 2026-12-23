@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { AtlasCloseButton, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import type { StabilizationPhase, TimelineConfig } from '../types'
+import type { StabilizationPhase, TimelineConfig } from '@/features/atlas2026/shared/contracts'
 import {
   adjustTimelineDuration,
   adjustTimelinePhaseLength,

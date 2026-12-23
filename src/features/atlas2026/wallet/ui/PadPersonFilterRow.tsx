@@ -1,6 +1,6 @@
 import React from 'react'
-import { personFirstName, type WalletPerson } from '@/features/atlas2026/singlepane/domain/walletTasks'
-import PersonCircleButton, { PERSON_CIRCLE_SELECTED_STYLE } from '../PersonCircleButton'
+import { personFirstName, type WalletPerson } from '@/features/atlas2026/wallet/domain/walletTasks'
+import PersonCircleButton, { PERSON_CIRCLE_SELECTED_STYLE } from '@/features/atlas2026/singlepane/components/PersonCircleButton'
 
 interface PadPersonFilterRowProps {
   /** Read by screen readers as the name of the group. */

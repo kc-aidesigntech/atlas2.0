@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
 
-const dir = fileURLToPath(new URL('../src/features/atlas2026/singlepane/components/shiftPlanner/', import.meta.url))
+const dir = fileURLToPath(new URL('../src/features/atlas2026/calendar/ui/', import.meta.url))
 const bundle = await build({ stdin: { contents: "export * from './AvailabilityModel';export * from './AvailabilityShiftLayer'", resolveDir: dir },
   write: false, format: 'esm', platform: 'node', bundle: true })
 const {

@@ -7,7 +7,7 @@ import {
   listSponsorships,
   resolveViewerPersonId,
   type SponsorshipRecord
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/sponsorships/data/sponsorshipsRepository'
 import {
   PersonSelect,
   StatusWordPill,
@@ -20,7 +20,7 @@ import {
   usePeopleDirectory,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface SponsorshipsPanelProps {
   /** `sponsorship.give`: create and end sponsorships where the viewer is the sponsor. */

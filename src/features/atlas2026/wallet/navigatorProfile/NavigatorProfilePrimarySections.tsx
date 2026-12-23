@@ -15,13 +15,13 @@ import IpsCompetencySurvey, {
   isIpsCompetencySurveyComplete,
   scoresMapToCompetencyRecord,
   type IpsCompetencyScoreMap
-} from '../IpsCompetencySurvey'
+} from '@/features/atlas2026/singlepane/components/IpsCompetencySurvey'
 import IpsPointOfCareSurvey, {
   emptyPointOfCareScores,
   isPointOfCareSurveyComplete,
   pointOfCareScoresToItemArray,
   type PointOfCareScoreList
-} from '../IpsPointOfCareSurvey'
+} from '@/features/atlas2026/singlepane/components/IpsPointOfCareSurvey'
 import { IPS_COMPETENCY_SCALE_INSTRUMENT } from '@/features/atlas2026/singlepane/data/intentionalPeerSupportCatalog'
 import {
   CREATE_HISTORY_FIELDS,

@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives'
-import PrivateProfileImageTile from '../PrivateProfileImageTile'
+import PrivateProfileImageTile from '@/features/atlas2026/singlepane/components/PrivateProfileImageTile'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import type { AccountSettings } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS, TIER_BADGE_COLORS } from '@/features/atlas2026/shared/theme'

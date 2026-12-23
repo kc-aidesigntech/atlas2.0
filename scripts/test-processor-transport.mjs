@@ -36,7 +36,7 @@ before(async () => {
       export { inferZCodesForReferral } from './src/services/atlas2026/inferZCodesService'
       export { transcribeAudioChunk } from './src/services/atlas2026/transcribeAudioService'
       export { default as Broker } from './src/services/alayacare-client'
-      export { admitLead } from './src/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+      export { admitLead } from './src/features/atlas2026/leads/data/leadsRepository'
     ` },
     define: { 'import.meta.env.VITE_ATLAS_PROCESSOR_OPERATIONS': 'globalThis.fixtureOps' },
     plugins: [{ name: 'fixture-session', setup(builder) {

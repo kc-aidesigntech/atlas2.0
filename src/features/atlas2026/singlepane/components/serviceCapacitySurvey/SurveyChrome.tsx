@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { getScaleOption } from '../../data/serviceCapacitySurveyCatalog'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { PartnerServiceCapacityScaleOption, ZCodeSurveyPrompt } from '../../types'
+import type { PartnerServiceCapacityScaleOption, ZCodeSurveyPrompt } from '@/features/atlas2026/shared/contracts'
 import AtlasArrowIcon from '../../../components/AtlasArrowIcon'
 import { AtlasTextButton, AtlasTextLink } from '../../../components/AtlasPrimitives'
 import DomainSpectrumKnob from './DomainSpectrumKnob'

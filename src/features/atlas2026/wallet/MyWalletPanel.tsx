@@ -9,16 +9,16 @@ import {
   type TierStanding
 } from '@/features/atlas2026/shared/tiers'
 import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
-import { listMyWalletLeads } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+import { listMyWalletLeads } from '@/features/atlas2026/wallet/data/walletLeadsRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
-import { buildWalletTasks } from '@/features/atlas2026/singlepane/domain/walletTaskBuilder'
+import { buildWalletTasks } from '@/features/atlas2026/wallet/domain/walletTaskBuilder'
 import {
   checkedTodayIds,
   completedTasks,
   isSameBusinessDay,
   linkedTasksCompletedSince,
   padTasks
-} from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
+} from '@/features/atlas2026/wallet/domain/walletTaskChecks'
 import {
   parseWalletTask,
   tabsForViewer,
@@ -27,23 +27,24 @@ import {
   WALLET_TABS,
   type WalletPerson,
   type WalletTask
-} from '@/features/atlas2026/singlepane/domain/walletTasks'
-import { cardAgeStage, walletCardNumberForOverlay } from '@/features/atlas2026/singlepane/domain/cardAging'
-import { cardAgingFace } from '@/features/atlas2026/singlepane/components/cardAgingFaces'
-import { useCardAgingThresholds } from '@/features/atlas2026/singlepane/hooks/useCardAgingThresholds'
-import { useFormSchedules } from '@/features/atlas2026/singlepane/hooks/useFormSchedules'
-import type { WalletSponsorship } from '@/features/atlas2026/singlepane/data-access/walletRepository'
-import { useWalletOverview } from '@/features/atlas2026/singlepane/hooks/useWalletOverview'
-import { useWalletSponsees } from '@/features/atlas2026/singlepane/hooks/useWalletSponsees'
-import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/singlepane/hooks/useWalletTaskChecks'
+} from '@/features/atlas2026/wallet/domain/walletTasks'
+import { cardAgeStage, walletCardNumberForOverlay } from '@/features/atlas2026/wallet/domain/cardAging'
+import { cardAgingFace } from '@/features/atlas2026/wallet/cardAgingFaces'
+import { useCardAgingThresholds } from '@/features/atlas2026/wallet/hooks/useCardAgingThresholds'
+import { useFormSchedules } from '@/features/atlas2026/wallet/hooks/useFormSchedules'
+import type { WalletSponsorship } from '@/features/atlas2026/wallet/data/walletRepository'
+import { useWalletOverview } from '@/features/atlas2026/wallet/hooks/useWalletOverview'
+import { useWalletSponsees } from '@/features/atlas2026/wallet/hooks/useWalletSponsees'
+import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/wallet/hooks/useWalletTaskChecks'
 import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
-import NavigatorCardOverlay from './myWallet/NavigatorCardOverlay'
-import WalletAssignmentsOverlay from './myWallet/WalletAssignmentsOverlay'
-import { NAVIGATOR_WALLET_CARD_ENTRIES, type WalletCardTarget } from './myWallet/walletCards'
-import WalletLayout from './myWallet/WalletLayout'
-import ShiftPlannerNotebook from './shiftPlanner/ShiftPlannerNotebook'
+import NavigatorCardOverlay from './ui/NavigatorCardOverlay'
+import WalletAssignmentsOverlay from './ui/WalletAssignmentsOverlay'
+import { NAVIGATOR_WALLET_CARD_ENTRIES, type WalletCardTarget } from './ui/walletCards'
+import WalletLayout from './ui/WalletLayout'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
 import SupervisorProfileOverlay, { type SupervisorProfileOverlayKey } from './supervisorProfile/SupervisorProfileOverlay'
+
+const ShiftPlannerNotebook = React.lazy(() => import('@/features/atlas2026/calendar/ui/ShiftPlannerNotebook'))
 
 export interface MyWalletPanelProps {
   viewerRole: AtlasRole
@@ -408,6 +409,7 @@ export default function MyWalletPanel({
         }}
       />
       <div ref={plannerRef}>
+        <React.Suspense fallback={<div className="text-[13px] text-[#c7c7c7]">Loading calendar…</div>}>
         <ShiftPlannerNotebook
           onRosterWrite={reloadWallet}
           canTakeRespite={canTakeRespiteShifts}
@@ -418,6 +420,7 @@ export default function MyWalletPanel({
           reportRequest={reportRequest}
           onReportRequestHandled={() => setReportRequest(null)}
         />
+        </React.Suspense>
       </div>
       {openCard ? (
         <NavigatorCardOverlay

@@ -5,7 +5,7 @@ import type {
   AccessMatrixPersonRecord,
   AccessMatrixSupervisorRecord,
   AdminPortalPersonRole
-} from '../types'
+} from '@/features/atlas2026/shared/contracts'
 import { hasSupabaseConfig, supabase } from '../../../../lib/supabaseClient'
 import {
   ADMIN_PORTAL_PERSON_ROLE_KEYS,

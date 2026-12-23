@@ -5,10 +5,10 @@ import {
   loadSponseeFormRecords,
   type SponseeFormRecords,
   type WalletSponsorship
-} from '@/features/atlas2026/singlepane/data-access/walletRepository'
-import type { FormSchedules } from '@/features/atlas2026/singlepane/domain/formSchedule'
-import type { WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
-import { buildSponseeTasks } from '@/features/atlas2026/singlepane/domain/walletTaskBuilder'
+} from '@/features/atlas2026/wallet/data/walletRepository'
+import type { FormSchedules } from '@/features/atlas2026/wallet/domain/formSchedule'
+import type { WalletSponsee } from '@/features/atlas2026/wallet/domain/walletSponsees'
+import { buildSponseeTasks } from '@/features/atlas2026/wallet/domain/walletTaskBuilder'
 
 interface UseWalletSponseesInput {
   /** `fn_wallet_overview.sponsorships_given`: every sponsorship the viewer gave, active or ended. */

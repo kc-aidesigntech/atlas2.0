@@ -15,7 +15,7 @@ import {
   upsertLead,
   type LeadRecord,
   type LeadStage
-} from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+} from '@/features/atlas2026/leads/data/leadsRepository'
 import {
   PersonSelect,
   StatusWordPill,
@@ -28,7 +28,7 @@ import {
   usePeopleDirectory,
   useTierFeatureList,
   useTierFeatureWrite
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface LeadsPanelProps {
   canEngageLeads: boolean

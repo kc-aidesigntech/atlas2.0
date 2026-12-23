@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
-import { listSecondments, type SecondmentRecord } from '@/features/atlas2026/singlepane/data-access/tierFeatureRepository'
+import { listSecondments, type SecondmentRecord } from '@/features/atlas2026/secondment/data/secondmentRepository'
 import {
   StatusWordPill,
   TierFeatureListNotice,
@@ -9,7 +9,7 @@ import {
   dateLabel,
   timeLabel,
   useTierFeatureList
-} from '@/features/atlas2026/singlepane/components/tierFeaturePanels/tierFeaturePanelShared'
+} from '@/features/atlas2026/shared/tierFeaturePanelShared'
 
 interface SecondmentSchedulePanelProps {
   canViewSchedule: boolean

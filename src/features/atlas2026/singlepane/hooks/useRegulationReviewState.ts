@@ -43,6 +43,7 @@ interface RegulationReviewStateInput {
   appendRouteLogRecord: (logs: RouteLogEvent[], next: RouteLogEvent) => Promise<RouteLogEvent[]>
   setLogs: (logs: RouteLogEvent[]) => void
   setNavigatorProgramError: (message: string) => void
+  enabled?: boolean
 }
 
 /**
@@ -60,7 +61,8 @@ export function useRegulationReviewState({
   ensureTestWriteAllowed,
   appendRouteLogRecord,
   setLogs,
-  setNavigatorProgramError
+  setNavigatorProgramError,
+  enabled = true
 }: RegulationReviewStateInput) {
   const [regulationReviewSettings, setRegulationReviewSettings] = useState<RegulationReviewSettings | null>(null)
   const [regulationReviewError, setRegulationReviewError] = useState<string | null>(null)
@@ -80,6 +82,7 @@ export function useRegulationReviewState({
   )
 
   useEffect(() => {
+    if (!enabled) return
     let isMounted = true
     loadRegulationReviewSettings()
       .then((settings) => {
@@ -94,12 +97,12 @@ export function useRegulationReviewState({
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     let isMounted = true
     const enrolleeIds = enrolleeIdsKey ? enrolleeIdsKey.split('|') : []
-    if (!enrolleeIds.length) {
+    if (!enabled || !enrolleeIds.length) {
       setLatestCompletionByEnrolleeId({})
       return
     }
@@ -116,10 +119,10 @@ export function useRegulationReviewState({
     return () => {
       isMounted = false
     }
-  }, [enrolleeIdsKey])
+  }, [enabled, enrolleeIdsKey])
 
   useEffect(() => {
-    if (!isNavigatorTier(viewerRole) || !selectedEnrollee?.id) {
+    if (!enabled || !isNavigatorTier(viewerRole) || !selectedEnrollee?.id) {
       setRegulationTestHistory([])
       setRegulationTestError(null)
       return
@@ -146,7 +149,7 @@ export function useRegulationReviewState({
     return () => {
       isMounted = false
     }
-  }, [selectedEnrollee?.id, viewerRole])
+  }, [enabled, selectedEnrollee?.id, viewerRole])
 
   const regulationReviewDueItems = useMemo(
     () =>

@@ -1,5 +1,5 @@
-import type { ShiftBoard } from '../../data-access/shiftPlannerRepository'
-import { compactClockMinutes } from '../../domain/shiftPlannerRules'
+import type { ShiftBoard } from '../data/shiftPlannerRepository'
+import { compactClockMinutes } from '../domain/shiftPlannerRules'
 import { addDays, DAY, validZone, WEEKDAYS, type Segment } from './AvailabilityModel'
 
 export interface HeldShift { id: string; label: string; startsAt: string; endsAt: string }

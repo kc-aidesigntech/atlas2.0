@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { DAY_MARKS, fromLocalInput, toLocalInput, type ShiftKind } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+import { DAY_MARKS, fromLocalInput, toLocalInput, type ShiftKind } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 import {
   loadEligibleStaff,
   logAttendance,
@@ -21,9 +21,9 @@ import {
   type EligiblePerson,
   type ShiftBoard,
   type ShiftSlot
-} from '@/features/atlas2026/singlepane/data-access/shiftPlannerRepository'
+} from '@/features/atlas2026/calendar/data/shiftPlannerRepository'
 import { PlannerField, PlannerOverlay, plannerInputClass, statusColor } from './plannerChrome'
-import { statusLabel } from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+import { statusLabel } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 
 export type PlannerDialog =
   | { type: 'manage'; day: Date }

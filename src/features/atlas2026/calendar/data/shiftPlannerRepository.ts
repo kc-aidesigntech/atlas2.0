@@ -9,7 +9,7 @@ import {
   type ShiftKind,
   type ShiftStanding,
   type ShiftStatus
-} from '@/features/atlas2026/singlepane/domain/shiftPlannerRules'
+} from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 import { isTierKey, type TierKey } from '@/features/atlas2026/shared/tiers'
 
 export interface ShiftSlot {

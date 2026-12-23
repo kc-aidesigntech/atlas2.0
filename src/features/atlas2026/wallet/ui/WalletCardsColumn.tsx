@@ -1,6 +1,6 @@
 import React from 'react'
 import { AtlasPanel } from '@/features/atlas2026/components/AtlasPrimitives'
-import ProfileNavigationCard from '../ProfileNavigationCard'
+import ProfileNavigationCard from '@/features/atlas2026/singlepane/components/ProfileNavigationCard'
 import WalletColumnHeading from './WalletColumnHeading'
 
 /** One card in column 1: the words and artwork `ProfileNavigationCard` prints, and the id its press reports. */
