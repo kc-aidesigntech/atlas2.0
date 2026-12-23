@@ -75,7 +75,7 @@ await writeFile(stub, `
 await writeFile(entry, `
   export { loadNavigatorIpsccEncounterSubmissions, saveNavigatorIpsccEncounterSubmission } from ${JSON.stringify(join(root, 'src/features/atlas2026/singlepane/data-access/navigatorProfileRepository.ts'))}
   export { loadNavigatorProgramState } from ${JSON.stringify(join(root, 'src/features/atlas2026/singlepane/data-access/programLocalState.ts'))}
-  export { loadSponseeFormRecords } from ${JSON.stringify(join(root, 'src/features/atlas2026/singlepane/data-access/walletRepository.ts'))}
+  export { loadSponseeFormRecords } from ${JSON.stringify(join(root, 'src/features/atlas2026/wallet/data/walletRepository.ts'))}
 `)
 globalThis.__navigatorTestClient = supabase
 

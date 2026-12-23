@@ -3,7 +3,7 @@
  * lanes, marker layers, chrome, and pure geometry in this feature folder.
  */
 import React, { useEffect, useRef, useState } from 'react'
-import type { RouteLogEvent } from '../../types'
+import type { RouteLogEvent } from '@/features/atlas2026/shared/contracts'
 import { formatDateInputValue, formatDateTimeLabel, mergeDateInputWithTime } from '../timelineDateUtils'
 import { TimelineChrome } from './TimelineChrome'
 import { TimelineLanes } from './TimelineLanes'

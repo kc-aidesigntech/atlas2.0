@@ -1,5 +1,5 @@
 import { getZCodeParentColor, usesLightTextOnZCodeColor } from '@atlas/shared'
-import type { PartnerStripAggregateDot, StabilizationPhase } from '../../types'
+import type { PartnerStripAggregateDot, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
 import { TIMELINE_PHASE_COLORS } from '../timelineVisualConfig'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { assignGroupedCollisionLanes, distributePhaseDots } from './geometry'

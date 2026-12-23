@@ -200,12 +200,16 @@ export function patchCachedScribeMenu(role: AtlasRole, visible: boolean) {
   }
 }
 
-async function loadCriticalBootstrapPayload(role: AtlasRole): Promise<SinglePaneBootstrapPayload> {
+async function loadCriticalBootstrapPayload(
+  role: AtlasRole,
+  scopes: WorkspaceDataScope[] = []
+): Promise<SinglePaneBootstrapPayload> {
   // Critical payload only: enough to paint and interact with the first role screen.
   // Supplemental datasets load after first usable paint in a follow-up refresh.
   // Wave 1: remote critical bootstrap + account/station identity (no local override I/O).
+  const includeEnrolleeDomain = needsEnrolleeStrip(scopes)
   const [data, nextAccountSettings, navigatorStationContext] = await Promise.all([
-    loadSinglePaneBootstrap(role, { criticalOnly: true }),
+    loadSinglePaneBootstrap(role, { criticalOnly: true, includeEnrolleeDomain }),
     loadAccountSettings(),
     isNavigatorTier(role) ? loadNavigatorStationContext() : Promise.resolve(null)
   ])
@@ -312,7 +316,7 @@ async function loadBootstrapPayload(
       navigatorStationContext
     ] = await Promise.all([
       // Strip pages need route logs. Wallet and admin pages do not.
-      loadSinglePaneBootstrap(role, { criticalOnly: !includeStrip }),
+      loadSinglePaneBootstrap(role, { criticalOnly: !includeStrip, includeEnrolleeDomain: includeStrip }),
       includeReferral ? loadEnrollmentRequests(role) : Promise.resolve([]),
       includeAdmin ? loadCountyHeatmap() : Promise.resolve([]),
       includeAdmin ? loadAdminDataQuality() : Promise.resolve([]),
@@ -501,7 +505,7 @@ export function useSinglePaneBootstrapState(role: AtlasRole) {
           }))
         }
         if (!cachedPayload) {
-          const criticalPayload = await loadCriticalBootstrapPayload(role)
+          const criticalPayload = await loadCriticalBootstrapPayload(role, scopes)
           if (!active()) return
           setState((current) => ({
             ...current,

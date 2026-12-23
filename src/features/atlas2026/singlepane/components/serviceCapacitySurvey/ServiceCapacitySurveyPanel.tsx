@@ -3,7 +3,7 @@ import { useServiceCapacitySurveyCatalog } from '../../hooks/useServiceCapacityS
 import type {
   PartnerServiceCapacitySubmissionInput,
   PartnerServiceCapacitySubmissionRecord
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import {
   formatDateTimeLabel,
   getRecordSortTime

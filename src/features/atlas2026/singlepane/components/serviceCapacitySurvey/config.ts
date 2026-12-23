@@ -11,7 +11,7 @@ import type {
   PartnerServiceCapacityScaleOption,
   PartnerServiceCapacitySubmissionInput,
   PartnerServiceCapacitySubmissionRecord
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import type { PartnerMyStationDebutRequirement } from '../../data-access/partnerMyStationDebut'
 
 export interface ServiceCapacitySurveyPanelProps {

@@ -86,7 +86,16 @@ export function useSinglePaneWorkspaceDerivedState({
     scopedEnrollees, viewerPerson, scopedEnrolleeIdSet, viewerCanUseAssignmentActions, scopedLoads,
     scopedLoadBreakdownsByEnrolleeId
   } = viewer
-  const routeCandidates = useRouteCandidates(selectedEnrollee)
+  const menu = activeMenu.trim().toLowerCase()
+  const needsStripData =
+    menu === 'enrollees' ||
+    menu === 'assigned enrollees' ||
+    menu === 'pickup' ||
+    menu === 'route planning' ||
+    menu === 'team burden' ||
+    menu === 'my station'
+  const needsRegulationData = needsStripData || menu === 'my wallet'
+  const routeCandidates = useRouteCandidates(selectedEnrollee, needsStripData)
   const profileImages = useProfileImageUploads({
     remoteSessionActive: Boolean(remoteSession),
     selectedEnrollee,
@@ -122,6 +131,7 @@ export function useSinglePaneWorkspaceDerivedState({
     ensureReviewWriteAllowed: () => ensureWriteAllowed('regulationReview.write', 'save regulation review settings'),
     ensureTestWriteAllowed: () => ensureWriteAllowed('regulationTests.write', 'save regulation tests'),
     appendRouteLogRecord, setLogs: routeLogActions.setLogs, setNavigatorProgramError,
+    enabled: needsRegulationData,
   })
   const partnerServiceCapacityDefaultHeader = useMemo<PartnerServiceCapacityHeader>(() => buildPartnerServiceCapacityDefaultHeader(effectiveAccountSettings, viewerRole), [effectiveAccountSettings, viewerRole])
   const currentNavigatorName = useMemo(() => (isSupervisorClaimableTier(remoteSession?.targetRole) ? remoteSession.targetDisplayName : effectiveAccountSettings.fullName).trim() || selectedEnrollee?.assignedNavigator || 'atlas navigator', [effectiveAccountSettings.fullName, remoteSession?.targetDisplayName, remoteSession?.targetRole, selectedEnrollee?.assignedNavigator])
@@ -221,7 +231,7 @@ export function useSinglePaneWorkspaceDerivedState({
     return [...buildPendingReferralAssignmentRows(source, navigatorEnrollmentAssignments), ...navigatorEnrollmentAssignments]
       .sort((left, right) => left.enrolleeName.localeCompare(right.enrolleeName))
   }, [effectivePartnerOrganizationName, isPartnerStationView, mergedNavigatorProgramState.pickupQueue, navigatorEnrollmentAssignments])
-  const journey = useJourneyStationMarkers(selectedEnrollee, selectedLogs, routeCandidates)
+  const journey = useJourneyStationMarkers(selectedEnrollee, selectedLogs, routeCandidates, needsStripData)
   const partnerHistory = usePartnerServiceCapacityHistory(viewerRole, effectivePartnerOrganizationName)
   const surveys = usePartnerSurveyActions({
     viewerRole, effectivePartnerOrganizationName, accountSettings,

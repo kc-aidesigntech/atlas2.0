@@ -4,7 +4,7 @@ import type {
   JourneyStationMarker,
   RegulationTestStripMarker,
   ResolvedZCodeStripMarker
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import { formatDateLabel, formatDateTimeLabel } from '../timelineDateUtils'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { truncateLabel } from './geometry'

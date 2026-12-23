@@ -31,3 +31,5 @@ performance.getEntriesByType('measure')
 ```
 
 Compare `workspace-open:time-to-first-usable` between cold opens and refreshes of the same tab, using the same account and environment. Compare the median of three runs of each. `time-to-auth-ready`, `time-to-workspace-chunk` and `bootstrap-duration` under the same prefix distinguish session lookup, code download and data loading. The marks are defined in [workspaceLoadMetrics.ts](../src/features/atlas2026/singlepane/workspaceLoadMetrics.ts).
+
+Session bootstrap loads menus, permissions, tier, account settings, and warm-line capability. Enrollee domain loads, the referral queue, Coordinator survey history, and journey-marker prefetch wait until a screen that needs them is open. Opening `/app/my-wallet` should not download the strip-map or admin chunks, and wallet first usable should not wait on those records. The [screen registry](../src/features/atlas2026/shell/screenRegistry.ts) is the client map from a menu to its path and lazy screen.

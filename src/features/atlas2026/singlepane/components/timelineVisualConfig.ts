@@ -1,4 +1,4 @@
-import type { RouteLogStatus, StabilizationPhase } from '../types'
+import type { RouteLogStatus, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
 /**

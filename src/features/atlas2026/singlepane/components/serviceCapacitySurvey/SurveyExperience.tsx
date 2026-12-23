@@ -5,7 +5,7 @@ import type {
   PartnerServiceCapacityScaleOption,
   ZCodeSurveyPrompt,
   ZCodeSurveySection
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import type { DraftAnswer } from './draft'
 import type { SurveyCardConfig } from './config'
 import { BurdenCard, SurveyProgressHeader, type SurveySectionProgressItem } from './SurveyChrome'

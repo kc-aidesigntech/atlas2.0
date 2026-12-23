@@ -1,7 +1,7 @@
 import React from 'react'
-import feedbackCycleIcon from '../assets/navigation-cards/feedback-cycle.png'
-import selfReflectionIcon from '../assets/navigation-cards/self-reflection.png'
-import createShareIcon from '../assets/navigation-cards/create-share.png'
+import feedbackCycleIcon from '@/features/atlas2026/wallet/assets/navigation-cards/feedback-cycle.png'
+import selfReflectionIcon from '@/features/atlas2026/wallet/assets/navigation-cards/self-reflection.png'
+import createShareIcon from '@/features/atlas2026/wallet/assets/navigation-cards/create-share.png'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 

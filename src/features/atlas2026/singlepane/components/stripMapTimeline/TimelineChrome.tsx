@@ -2,7 +2,7 @@ import React from 'react'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { RouteLogEvent, TimelineConfig } from '../../types'
+import type { RouteLogEvent, TimelineConfig } from '@/features/atlas2026/shared/contracts'
 import LocalDateInputBox from '../LocalDateInputBox'
 import StripMapControlOverlay from '../StripMapControlOverlay'
 import type {

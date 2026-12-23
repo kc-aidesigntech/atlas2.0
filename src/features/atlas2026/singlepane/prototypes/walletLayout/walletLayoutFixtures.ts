@@ -4,9 +4,9 @@
  */
 import type { AccountSettings, DomainLoad } from '@/features/atlas2026/shared/contracts'
 import { TIER_DEFINITIONS, type TierKey, type TierStanding } from '@/features/atlas2026/shared/tiers'
-import type { WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
-import type { WalletTaskCheck } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
-import type { WalletPerson, WalletTask } from '@/features/atlas2026/singlepane/domain/walletTasks'
+import type { WalletSponsee } from '@/features/atlas2026/wallet/domain/walletSponsees'
+import type { WalletTaskCheck } from '@/features/atlas2026/wallet/domain/walletTaskChecks'
+import type { WalletPerson, WalletTask } from '@/features/atlas2026/wallet/domain/walletTasks'
 
 export const FIXTURE_DISPLAY_NAME = 'Alex Rivera'
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { EnrolleeProfile, JourneyStationMarker, RouteCandidateRecord, RouteLogEvent } from '@/features/atlas2026/shared/contracts'
-import { loadJourneyStationMarkers } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
+import type { EnrolleeProfile, RouteCandidateRecord, RouteLogEvent } from '@/features/atlas2026/shared/contracts'
+import type { JourneyStationMarker } from '@/features/atlas2026/enrollee-journey/contracts'
+import { loadJourneyStationMarkers } from '@/features/atlas2026/singlepane/data-access/journeyRouteRepository'
 
 /**
  * Resolves timeline station markers for the selected enrollee.
@@ -13,7 +14,8 @@ import { loadJourneyStationMarkers } from '@/features/atlas2026/singlepane/data-
 export function useJourneyStationMarkers(
   selectedEnrollee: EnrolleeProfile | null,
   selectedLogs: RouteLogEvent[],
-  routeCandidates: RouteCandidateRecord[]
+  routeCandidates: RouteCandidateRecord[],
+  enabled = true
 ) {
   const [journeyStationMarkers, setJourneyStationMarkers] = useState<JourneyStationMarker[]>([])
 
@@ -21,6 +23,10 @@ export function useJourneyStationMarkers(
     let isMounted = true
 
     async function hydrateStationMarkers() {
+      if (!enabled) {
+        setJourneyStationMarkers([])
+        return
+      }
       const markers = await loadJourneyStationMarkers(selectedEnrollee?.enrollmentId, selectedEnrollee?.id)
       if (!isMounted) return
 
@@ -50,7 +56,7 @@ export function useJourneyStationMarkers(
     return () => {
       isMounted = false
     }
-  }, [routeCandidates, selectedEnrollee?.enrollmentId, selectedEnrollee?.id, selectedLogs])
+  }, [enabled, routeCandidates, selectedEnrollee?.enrollmentId, selectedEnrollee?.id, selectedLogs])
 
   return {
     journeyStationMarkers,

@@ -11,7 +11,7 @@ import { AtlasInsetCard, AtlasOverline, AtlasTextButton } from '@/features/atlas
 import { createFallbackAvatarDataUrl } from '@/features/atlas2026/components/avatarFallback'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { tierHasDefaultPermission, type AtlasPermissionKey, type TierKey } from '@/features/atlas2026/shared/tiers'
-import type { WalletSponsee } from '@/features/atlas2026/singlepane/domain/walletSponsees'
+import type { WalletSponsee } from '@/features/atlas2026/wallet/domain/walletSponsees'
 import {
   checkedTodayIds,
   completedTasks,
@@ -20,7 +20,7 @@ import {
   padTasks,
   startOfNextBusinessDay,
   type WalletTaskCheck
-} from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
+} from '@/features/atlas2026/wallet/domain/walletTaskChecks'
 import {
   tabsForViewer,
   tasksForViewer,
@@ -28,11 +28,11 @@ import {
   type RegulationInstrument,
   type WalletPerson,
   type WalletTask
-} from '@/features/atlas2026/singlepane/domain/walletTasks'
-import { cardAgingFace } from '../../components/cardAgingFaces'
-import { NAVIGATOR_WALLET_CARD_ENTRIES } from '../../components/myWallet/walletCards'
-import { cardAgeStage, DEFAULT_CARD_AGING_THRESHOLDS, walletCardNumberForOverlay } from '../../domain/cardAging'
-import WalletLayout from '../../components/myWallet/WalletLayout'
+} from '@/features/atlas2026/wallet/domain/walletTasks'
+import { cardAgingFace } from '@/features/atlas2026/wallet/cardAgingFaces'
+import { NAVIGATOR_WALLET_CARD_ENTRIES } from '@/features/atlas2026/wallet/ui/walletCards'
+import { cardAgeStage, DEFAULT_CARD_AGING_THRESHOLDS, walletCardNumberForOverlay } from '@/features/atlas2026/wallet/domain/cardAging'
+import WalletLayout from '@/features/atlas2026/wallet/ui/WalletLayout'
 import WorkspaceFrame from '../../shell/WorkspaceFrame'
 import {
   FIXTURE_DEFAULT_VIEWER_TIER,

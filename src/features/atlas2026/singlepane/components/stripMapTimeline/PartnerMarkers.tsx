@@ -1,5 +1,5 @@
 import React from 'react'
-import type { StabilizationPhase } from '../../types'
+import type { StabilizationPhase } from '@/features/atlas2026/shared/contracts'
 import { formatDateTimeLabel } from '../timelineDateUtils'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { formatTimelinePhaseLabel, truncateLabel } from './geometry'

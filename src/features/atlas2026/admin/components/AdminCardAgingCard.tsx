@@ -6,8 +6,8 @@ import {
   WALLET_CARD_NUMBERS,
   cardAgingThresholdProblem,
   type WalletCardNumber
-} from '@/features/atlas2026/singlepane/domain/cardAging'
-import { useCardAgingThresholds } from '@/features/atlas2026/singlepane/hooks/useCardAgingThresholds'
+} from '@/features/atlas2026/wallet/domain/cardAging'
+import { useCardAgingThresholds } from '@/features/atlas2026/wallet/hooks/useCardAgingThresholds'
 
 const EVENT_LINE: Record<WalletCardNumber, string> = {
   'nav-001': 'Enrollee survey uses: saved Intentional Peer Support Core Competencies (IPSCC) encounters.',

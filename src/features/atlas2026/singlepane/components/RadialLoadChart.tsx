@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts'
-import type { DomainLoad } from '../types'
+import type { DomainLoad } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
 interface RadialLoadChartProps {

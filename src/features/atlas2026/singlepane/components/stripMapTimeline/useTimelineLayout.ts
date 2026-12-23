@@ -8,7 +8,7 @@ import type {
   RouteLogEvent,
   StabilizationPhase,
   TimelineConfig
-} from '../../types'
+} from '@/features/atlas2026/shared/contracts'
 import { buildTimelinePhaseSegments, normalizeTimelineConfig } from '../../timelineConfigUtils'
 import { addMonths } from '../timelineDateUtils'
 import { TIMELINE_PHASE_COLORS } from '../timelineVisualConfig'

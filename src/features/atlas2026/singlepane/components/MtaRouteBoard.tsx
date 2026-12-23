@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { AtlasIconButton } from '../../components/AtlasPrimitives'
 import AtlasArrowIcon from '../../components/AtlasArrowIcon'
 import ZCodeBadge from '../../components/ZCodeBadge'
-import type { RouteCandidateParentSummary, RouteCandidateRecord } from '../types'
+import type { RouteCandidateParentSummary, RouteCandidateRecord } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { getZCodeParentColor } from '@atlas/shared'
 

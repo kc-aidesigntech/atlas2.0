@@ -26,7 +26,7 @@ import {
   shiftTimeLabel,
   touchesLocalDay,
   weekRow
-} from '../src/features/atlas2026/singlepane/domain/shiftPlannerRules.ts'
+} from '../src/features/atlas2026/calendar/domain/shiftPlannerRules.ts'
 
 const start = Date.parse('2026-12-04T15:00:00.000Z')
 const end = start + 8 * 60 * 60 * 1000

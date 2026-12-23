@@ -3,8 +3,8 @@ import { createServer } from 'vite'
 
 const server = await createServer({ envFile: false, server: { middlewareMode: true, hmr: false }, ssr: { noExternal: ['@atlas/shared'] } })
 try {
-  const tasks = await server.ssrLoadModule('/src/features/atlas2026/singlepane/domain/walletTasks.ts')
-  const checks = await server.ssrLoadModule('/src/features/atlas2026/singlepane/domain/walletTaskChecks.ts')
+  const tasks = await server.ssrLoadModule('/src/features/atlas2026/wallet/domain/walletTasks.ts')
+  const checks = await server.ssrLoadModule('/src/features/atlas2026/wallet/domain/walletTaskChecks.ts')
 
   const ipscc = {
     kind: 'ipscc_due',

@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 const server = await createServer({ envFile: false, server: { middlewareMode: true, hmr: false }, ssr: { noExternal: ['@atlas/shared'] } })
 try {
   const { SupabaseAuthProvider } = await server.ssrLoadModule('/src/auth/SupabaseAuthProvider.tsx')
-  const { default: Header } = await server.ssrLoadModule('/src/features/atlas2026/singlepane/components/myWallet/WalletTierHeader.tsx')
+  const { default: Header } = await server.ssrLoadModule('/src/features/atlas2026/wallet/ui/WalletTierHeader.tsx')
   const { TIER_BADGE_COLORS } = await server.ssrLoadModule('/src/features/atlas2026/shared/theme.ts')
   function badge(tierKey, tierStatus = 'active') {
     const wallet = createElement(Header, {

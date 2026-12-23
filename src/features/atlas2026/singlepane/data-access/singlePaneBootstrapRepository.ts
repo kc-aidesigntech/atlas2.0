@@ -38,6 +38,7 @@ import {
 } from '@/features/atlas2026/singlepane/domain/roles'
 import { createDefaultTimelineConfig } from '@/features/atlas2026/singlepane/timelineConfigUtils'
 import { menuListIncludesScribe, setScribeOnMenuList } from '@/features/atlas2026/scribe/scribeMenuVisibility'
+import { TIER_MENU_SCREEN_IDS as REGISTRY_TIER_MENU_SCREEN_IDS } from '@/features/atlas2026/shell/screenRegistry'
 
 export interface SinglePaneBootstrapData {
   enrollees: EnrolleeProfile[]
@@ -74,46 +75,7 @@ function hideUnconfiguredWarmLineMenu(menus: string[], canAccessWarmLine: boolea
  * screen ids directly, so those entries map to themselves. Labels not listed
  * here pass through as written.
  */
-export const TIER_MENU_SCREEN_IDS: Record<string, string> = {
-  // Screens that exist today.
-  refer: 'refer',
-  'my wallet': 'my wallet',
-  enrollees: 'enrollees',
-  'warm line': 'warm line',
-  'route planning': 'route planning',
-  'team burden': 'team burden',
-  'county commons': 'county commons',
-  'system operations': 'system operations',
-  governance: 'governance',
-  fleet: 'fleet',
-  scribe: 'scribe',
-  'my station': 'my station',
-  'service capacity': 'service capacity',
-  // Tier feature screens rendered by components/tierFeaturePanels/TierFeatureScreen.
-  leads: 'leads',
-  'respite shifts': 'respite shifts',
-  'secondment schedule': 'secondment schedule',
-  partners: 'partners',
-  cohorts: 'cohorts',
-  sponsorships: 'sponsorships',
-  'competency cards': 'competency cards',
-  // Older labels that open an existing screen under a different name.
-  'assigned enrollees': 'enrollees',
-  'requests to enroll': 'my wallet',
-  'my profile': 'my wallet',
-  'assigned navigators': 'my wallet',
-  'navigator assessments': 'my wallet',
-  'referral portal': 'refer',
-  'heat map': 'county commons',
-  'county commons/heat map': 'county commons',
-  navigators: 'my wallet',
-  assessments: 'my wallet',
-  pickup: 'enrollees',
-  'ips core cohorts': 'cohorts',
-  'competency card': 'competency cards',
-  'respite shift': 'respite shifts',
-  secondments: 'secondment schedule'
-}
+export const TIER_MENU_SCREEN_IDS: Record<string, string> = REGISTRY_TIER_MENU_SCREEN_IDS
 
 /** Screen id for a stored label (`referral portal` returns `refer`); null when the label is not in the table. */
 export function tierMenuScreenId(menu: string) {
@@ -226,9 +188,15 @@ export type SinglePaneBootstrapLoadOptions = {
    * cold open waits only on remote role menus and enrollee domain reads.
    */
   criticalOnly?: boolean
+  /**
+   * When false, skip enrollee profiles, domain loads, and breakdowns. Session
+   * bootstrap uses this for wallet, leads, and other screens that do not show
+   * the strip map.
+   */
+  includeEnrolleeDomain?: boolean
 }
 
-function toEnrolleeProfile(profile: SinglePaneEnrolleeProfileRecord): EnrolleeProfile {
+export function toEnrolleeProfile(profile: SinglePaneEnrolleeProfileRecord): EnrolleeProfile {
   return {
     id: profile.enrolleeId,
     enrollmentId: profile.enrollmentId,
@@ -316,6 +284,33 @@ export function projectRememberedEnrollee(profile: SinglePaneEnrolleeProfileReco
   return { enrollee: toEnrolleeProfile(profile), load, breakdown, timeline: enrolleeTimeline(profile, timelineTemplate) }
 }
 
+/** Narrow enrollee list for My Wallet person circles. Does not load domain loads or strip logs. */
+export async function loadWalletAssignedEnrollees(role: AtlasRole): Promise<EnrolleeProfile[]> {
+  if (role === 'partner' || !hasSupabaseConfig || !supabase || !isSinglePaneSupabaseBootstrapEnabled) return []
+  const [profiles, navigatorAssignedEnrollees, navigatorPersonId] = await Promise.all([
+    withOptionalSupabaseFallback('singlepane.walletEnrolleeProfiles', () => fetchSinglePaneEnrolleeProfiles(supabase), []),
+    isNavigatorTier(role)
+      ? withOptionalSupabaseFallback('singlepane.navigatorAssignedEnrollees', () => fetchNavigatorAssignedEnrollees(supabase), [])
+      : Promise.resolve([]),
+    isNavigatorTier(role)
+      ? withOptionalSupabaseFallback('singlepane.navigatorPersonFromMetadata', () => resolveSessionPersonIdFromMetadata(), null)
+      : Promise.resolve(null)
+  ])
+  const navigatorEnrollmentIds =
+    isNavigatorTier(role)
+      ? new Set(
+          navigatorAssignedEnrollees
+            .filter((record) => (navigatorPersonId ? record.navigatorPersonId === navigatorPersonId : true))
+            .map((record) => record.enrollmentId)
+        )
+      : null
+  const visibleProfiles =
+    isNavigatorTier(role)
+      ? profiles.filter((profile) => navigatorEnrollmentIds?.has(profile.enrollmentId))
+      : profiles
+  return dedupeProfilesByEnrollmentId(visibleProfiles).map(toEnrolleeProfile)
+}
+
 export async function loadSinglePaneBootstrap(
   role: AtlasRole,
   options?: SinglePaneBootstrapLoadOptions
@@ -336,7 +331,7 @@ export async function loadSinglePaneBootstrap(
     return createEmptyBootstrap(logs)
   }
 
-  const shouldLoadEnrolleeDomain = role !== 'partner'
+  const shouldLoadEnrolleeDomain = role !== 'partner' && options?.includeEnrolleeDomain !== false
   // Load role chrome, timeline defaults, and enrollee domain concurrently for first paint.
   const [
     roleNavigation,

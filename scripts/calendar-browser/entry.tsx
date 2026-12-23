@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import { SupabaseAuthProvider } from '@/auth/SupabaseAuthProvider'
 import WorkspaceFrame from '@/features/atlas2026/singlepane/shell/WorkspaceFrame'
-import ShiftPlannerNotebook from '@/features/atlas2026/singlepane/components/shiftPlanner/ShiftPlannerNotebook'
+import ShiftPlannerNotebook from '@/features/atlas2026/calendar/ui/ShiftPlannerNotebook'
 import { viewer } from './seed.js'
 
 const scheduler = viewer === 'scheduler'

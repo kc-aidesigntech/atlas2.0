@@ -8,7 +8,7 @@ import { AtlasTextButton } from '../../components/AtlasPrimitives'
 import { createFallbackAvatarDataUrl } from '../../components/avatarFallback'
 import { getZCodeParentColor } from '@atlas/shared'
 import ZCodeBadge from '../../components/ZCodeBadge'
-import type { EnrolleeProfile } from '../types'
+import type { EnrolleeProfile } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
 interface ProfilePanelProps {

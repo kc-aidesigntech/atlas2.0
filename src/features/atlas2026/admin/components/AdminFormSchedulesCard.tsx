@@ -17,8 +17,8 @@ import {
   type FormSchedule,
   type FormScheduleFrequency,
   type FormScheduleMonthlyMode
-} from '@/features/atlas2026/singlepane/domain/formSchedule'
-import { useFormSchedules } from '@/features/atlas2026/singlepane/hooks/useFormSchedules'
+} from '@/features/atlas2026/wallet/domain/formSchedule'
+import { useFormSchedules } from '@/features/atlas2026/wallet/hooks/useFormSchedules'
 
 const UNIT_LABEL: Record<FormScheduleFrequency, string> = { hourly: 'hours', daily: 'days', weekly: 'weeks', monthly: 'months' }
 const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1)
