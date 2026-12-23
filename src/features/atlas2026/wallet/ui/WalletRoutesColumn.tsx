@@ -1,5 +1,5 @@
 import React from 'react'
-import { History } from 'lucide-react'
+import { History, Pencil } from 'lucide-react'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { AtlasIconButton, AtlasPanel } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
@@ -17,7 +17,7 @@ import {
   type WalletTask
 } from '@/features/atlas2026/wallet/domain/walletTasks'
 import CompletedTasksDialog from './CompletedTasksDialog'
-import LegalPad, { PadCheckRow, PadLinkRow, PadNoteRow } from './LegalPad'
+import LegalPad, { PadAddRow, PadCheckRow, PadLinkRow, PadNoteRow } from './LegalPad'
 import PadPersonFilterRow from './PadPersonFilterRow'
 import PadScrollTrack from './PadScrollTrack'
 import SponseeDialog from './SponseeDialog'
@@ -64,6 +64,12 @@ export interface WalletRoutesColumnProps {
   onOpenInstrument?: (personId: string, instrument: RegulationInstrument) => void
   /** A respite pickup row moves the page to the shift planner. */
   onOpenRespite?: () => void
+  /** A priority row opens that line on the planner. */
+  onOpenPriority?: (noteId: string, onDate: string) => void
+  /** The plus on the pad header files a new priority line. */
+  onAddPriority?: () => void
+  /** The pencil on a priority row opens that line for the author to edit or delete. */
+  onEditPriority?: (noteId: string) => void
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -103,6 +109,9 @@ export default function WalletRoutesColumn({
   onOpenOwnCreateSession,
   onOpenInstrument,
   onOpenRespite,
+  onOpenPriority,
+  onAddPriority,
+  onEditPriority,
   completed,
   onReopenTask,
   selectedPersonId,
@@ -170,6 +179,9 @@ export default function WalletRoutesColumn({
                 </AtlasIconButton>
               }
             >
+              {onAddPriority && !selectedPersonId ? (
+                <PadAddRow onPress={onAddPriority}>add a priority</PadAddRow>
+              ) : null}
               {visibleSponsees.map((sponsee) => (
                 <PadLinkRow
                   key={sponsee.personId}
@@ -238,19 +250,35 @@ export default function WalletRoutesColumn({
                         case 'respite':
                           onOpenRespite?.()
                           return
+                        case 'priority':
+                          onOpenPriority?.(press.noteId, press.onDate)
+                          return
                         default: {
                           const exhaustive: never = press
                           return exhaustive
                         }
                       }
                     }}
+                    actions={
+                      task.kind === 'priority' && onEditPriority ? (
+                        <button
+                          type="button"
+                          aria-label={`Edit priority ${task.text}`}
+                          title="edit this priority"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-black/70"
+                          onClick={() => onEditPriority(task.noteId)}
+                        >
+                          <Pencil className="h-4 w-4" strokeWidth={2.2} />
+                        </button>
+                      ) : null
+                    }
                     flag={flag}
                   >
                     <WalletTaskText task={task} />
                   </PadLinkRow>
                 )
               })}
-              {!visibleTasks.length && !visibleSponsees.length ? (
+              {!visibleTasks.length && !visibleSponsees.length && !(onAddPriority && !selectedPersonId) ? (
                 <PadNoteRow>nothing on this tab{selectedPersonId ? ' for the chosen person' : ''}</PadNoteRow>
               ) : null}
             </LegalPad>

@@ -58,7 +58,7 @@ The [tier reference](./tiers.md) lists the permission keys. The [wallet overview
 | `atlas.fn_update_partner_station` | `target_station_id`, `payload jsonb` (`station_name`, `capacity_total`, `capacity_available`) | Updates the keys present on one `partner_stations` row; returns the row as JSON | `authenticated`; system admin or `partner_profile.write` |
 | `atlas.fn_set_route_plan_stop_status` | `target_stop_id`, `next_status` (`planned` / `active` / `completed` / `blocked`) | Sets `route_plan_stops.status`; returns the row as JSON | `authenticated`; system admin or `partner_milestones.write` |
 
-My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_task_checks` directly under Row-Level Security (RLS), requiring ownership and `wallet.access`; see [tiers](./tiers.md) and the [security model](./it/security-model.md).
+My Wallet's task checks have no RPC: the client reads and writes `atlas.wallet_task_checks` directly under Row-Level Security (RLS), requiring ownership and `wallet.access`; see [tiers](./tiers.md) and the [security model](./it/security-model.md). Priority lines on the pad are the caller's `atlas.shift_day_notes` rows, read under the same author-only select policy; create, update and delete go through the day-note RPCs below.
 
 ## Referral, navigator and media contracts
 
@@ -91,6 +91,8 @@ In **Schedule settings → Team scheduling**, `atlas.fn_calendar_week_open`, `at
 | `atlas.fn_shift_clear_unavailability` | `target_id` | Deletes the caller's window | `authenticated` |
 | `atlas.fn_shift_save_report` | slot id, `huddle` or `eotd`, payload | Upserts one report. `it_sucked` and `confused` set `supervision_flag`. | `authenticated`; the assignee, and only while the shift window contains now |
 | `atlas.fn_shift_save_day_note` | `on_date`, `body` | Inserts one priority line for the caller on that day. An empty body is rejected. | `authenticated` |
+| `atlas.fn_shift_update_day_note` | `target_id`, `body` | Rewrites the caller's priority line. An empty body is rejected. Another person's line is not found. | `authenticated`; the author |
+| `atlas.fn_shift_delete_day_note` | `target_id` | Deletes the caller's priority line. Another person's line is not found. | `authenticated`; the author |
 | `atlas.fn_shift_log_attendance` | slot id, person id, `callout` or `no_call_no_show`, note | Inserts the row and recomputes standing. Three callouts or one no-call no-show sets `schedule_removed`. A no-show on a sourced stay sets `separation_recommended`. Future slots they did not source return to open. | `authenticated`; `supervision.give` |
 | `atlas.fn_shift_offer_designation` | person id, designation | Inserts a designation notice | `authenticated`; `fn_can_manage_tiers()` |
 | `atlas.fn_shift_offer_secondment` | person id, host, start, end | Inserts a secondment (Travel Peer) notice | `authenticated`; `supervision.give` |

@@ -149,18 +149,20 @@ interface PadLinkRowProps {
   onPress: () => void
   /** Printed small after the row's text. */
   trailing?: React.ReactNode
+  /** Buttons after the flag. A press on these does not run the row's link. */
+  actions?: React.ReactNode
   flag?: { color: string; label: string } | null
   children: React.ReactNode
 }
 
 /** One ruled row that is a button: an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. */
-export function PadLinkRow({ onPress, trailing, flag = null, children }: PadLinkRowProps) {
-  return (
+export function PadLinkRow({ onPress, trailing, actions, flag = null, children }: PadLinkRowProps) {
+  const link = (
     <button
       type="button"
       data-pad-link=""
       onClick={onPress}
-      className="flex w-full items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+      className="flex w-full min-w-0 flex-1 items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
       style={{ height: ROW_PX, color: INK_COLOR }}
     >
       <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
@@ -169,13 +171,37 @@ export function PadLinkRow({ onPress, trailing, flag = null, children }: PadLink
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px]">{children}</span>
       {trailing ? <span className="shrink-0 whitespace-nowrap pr-3 text-[12px] opacity-60">{trailing}</span> : null}
-      {/* The chainlink marks a row that opens a record; a press anywhere on the row runs that link. */}
+      {/* The chainlink marks a row that opens a record; a press on the link area runs that link. */}
       <span aria-hidden data-pad-chainlink="" className="flex shrink-0 items-center pr-2">
         <Link2 className="h-4 w-4" strokeWidth={2.2} />
       </span>
       <span data-pad-flag={flag ? flag.label : undefined} className="h-6 shrink-0" style={{ width: FLAG_WIDTH_PX, backgroundColor: flag?.color }}>
         {flag ? <span className="sr-only">{flag.label}</span> : null}
       </span>
+    </button>
+  )
+  if (!actions) return link
+  return (
+    <div className="flex w-full items-center" style={{ height: ROW_PX }}>
+      {link}
+      <span className="flex shrink-0 items-center pr-2">{actions}</span>
+    </div>
+  )
+}
+
+/** One ruled row that files a new line: a plus in the margin, then the row's words. */
+export function PadAddRow({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className="flex w-full items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+      style={{ height: ROW_PX, color: INK_COLOR }}
+    >
+      <span className="flex shrink-0 items-center justify-center text-[22px] font-light leading-none" style={{ width: MARGIN_PX }}>
+        +
+      </span>
+      <span className="min-w-0 flex-1 truncate pl-3 pr-3 text-[16px]">{children}</span>
     </button>
   )
 }

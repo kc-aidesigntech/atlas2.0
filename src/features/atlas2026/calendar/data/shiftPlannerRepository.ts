@@ -407,6 +407,35 @@ export function saveDayNote(onDate: string, body: string): Promise<unknown> {
   return callRpc('fn_shift_save_day_note', { on_date: onDate, body })
 }
 
+export function updateDayNote(id: string, body: string): Promise<unknown> {
+  return callRpc('fn_shift_update_day_note', { target_id: id, body })
+}
+
+export function deleteDayNote(id: string): Promise<unknown> {
+  return callRpc('fn_shift_delete_day_note', { target_id: id })
+}
+
+/** The caller's priority lines. Row-Level Security (RLS) returns only rows they wrote. */
+export async function listMyDayNotes(): Promise<DayNote[]> {
+  if (!hasSupabaseConfig || !supabase) throw new Error('Supabase is not configured')
+  const { data, error } = await supabase
+    .schema('atlas')
+    .from('shift_day_notes')
+    .select('id, on_date, body, created_at')
+    .order('on_date', { ascending: false })
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as Array<Record<string, unknown>>).flatMap((entry) => {
+    if (typeof entry.id !== 'string' || typeof entry.on_date !== 'string') return []
+    return [{
+      id: entry.id,
+      onDate: entry.on_date.slice(0, 10),
+      body: typeof entry.body === 'string' ? entry.body : '',
+      createdAt: typeof entry.created_at === 'string' ? entry.created_at : ''
+    }]
+  })
+}
+
 export function logAttendance(slotId: string, personId: string, kind: 'callout' | 'no_call_no_show', note: string): Promise<unknown> {
   return callRpc('fn_shift_log_attendance', {
     target_slot_id: slotId,

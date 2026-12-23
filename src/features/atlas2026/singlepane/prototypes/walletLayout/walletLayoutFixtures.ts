@@ -101,6 +101,7 @@ const FIXTURE_QUEUE: WalletTask[] = [
   { kind: 'contact_bridgeline', id: 'task-bridgeline', zCodes: ['Z56', 'Z59'] },
   { kind: 'pick_up_leads', id: 'task-leads', availableCount: 4 },
   { kind: 'pick_up_respite_shift', id: 'task-respite', availableCount: null },
+  { kind: 'priority', id: 'priority:note-today', noteId: 'note-today', onDate: '2026-12-23', text: 'call the morning huddle list' },
   instrumentTask('task-joe-svs', 'person-joe', 'svs'),
   { kind: 'follow_up', id: 'task-sponsee-dana', category: 'sponsees', text: 'check in with dana k.' },
   { kind: 'follow_up', id: 'task-supervision-create', category: 'supervision', text: 'book c.r.e.a.t.e. session with your supervisor' },

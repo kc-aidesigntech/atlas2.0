@@ -48,6 +48,8 @@ export interface WalletTaskSources {
     coverageName: string | null
     scaStatus: 'needed' | 'cleared' | null
   }>
+  /** Priority lines the viewer filed on the shift planner. Each one is a pad row. */
+  dayNotes?: Array<{ id: string; onDate: string; body: string }>
 }
 
 /** The local calendar day `date` is in, as `YYYY-MM-DD`. */
@@ -235,6 +237,17 @@ export function buildWalletTasks(sources: WalletTaskSources): WalletTask[] {
       stage: lead.stage,
       coverageName: lead.coverageName,
       scaStatus: lead.scaStatus
+    })
+  })
+  sources.dayNotes?.forEach((note) => {
+    const text = note.body.trim()
+    if (!note.id || !note.onDate || !text) return
+    tasks.push({
+      kind: 'priority',
+      id: `priority:${note.id}`,
+      noteId: note.id,
+      onDate: note.onDate,
+      text
     })
   })
 

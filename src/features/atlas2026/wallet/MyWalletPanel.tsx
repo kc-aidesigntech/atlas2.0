@@ -11,6 +11,7 @@ import {
 import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
 import { listMyWalletLeads } from '@/features/atlas2026/wallet/data/walletLeadsRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
+import { dayKey } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 import { buildWalletTasks } from '@/features/atlas2026/wallet/domain/walletTaskBuilder'
 import {
   checkedTodayIds,
@@ -22,7 +23,7 @@ import {
 import {
   parseWalletTask,
   tabsForViewer,
-  taskIsLinked,
+  taskCompletesWhenCleared,
   tasksForViewer,
   WALLET_TABS,
   type WalletPerson,
@@ -35,12 +36,14 @@ import { useFormSchedules } from '@/features/atlas2026/wallet/hooks/useFormSched
 import type { WalletSponsorship } from '@/features/atlas2026/wallet/data/walletRepository'
 import { useWalletOverview } from '@/features/atlas2026/wallet/hooks/useWalletOverview'
 import { useWalletSponsees } from '@/features/atlas2026/wallet/hooks/useWalletSponsees'
+import { useWalletPriorities } from '@/features/atlas2026/wallet/hooks/useWalletPriorities'
 import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/wallet/hooks/useWalletTaskChecks'
 import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
 import NavigatorCardOverlay from './ui/NavigatorCardOverlay'
 import WalletAssignmentsOverlay from './ui/WalletAssignmentsOverlay'
 import { NAVIGATOR_WALLET_CARD_ENTRIES, type WalletCardTarget } from './ui/walletCards'
 import WalletLayout from './ui/WalletLayout'
+import WalletPriorityTaskOverlay, { type WalletPriorityDraft } from './ui/WalletPriorityTaskOverlay'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
 import SupervisorProfileOverlay, { type SupervisorProfileOverlayKey } from './supervisorProfile/SupervisorProfileOverlay'
 
@@ -121,6 +124,11 @@ export default function MyWalletPanel({
   const [shiftHold, setShiftHold] = React.useState<{ slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null>(null)
   const [shiftHoldReady, setShiftHoldReady] = React.useState(false)
   const [reportRequest, setReportRequest] = React.useState<'huddle' | 'eotd' | null>(null)
+  const [priorityRequest, setPriorityRequest] = React.useState<{ noteId: string; onDate: string } | null>(null)
+  const [priorityDraft, setPriorityDraft] = React.useState<WalletPriorityDraft | null>(null)
+  const [priorityBusy, setPriorityBusy] = React.useState(false)
+  const [priorityWriteError, setPriorityWriteError] = React.useState<string | null>(null)
+  const [plannerReloadKey, setPlannerReloadKey] = React.useState(0)
   const [openLeads, setOpenLeads] = React.useState<
     Array<{ id: string; displayName: string; stage: string; coverageName: string | null; scaStatus: 'needed' | 'cleared' | null }>
   >([])
@@ -170,6 +178,7 @@ export default function MyWalletPanel({
   const now = useBusinessDayClock(hasHourlySchedule)
   const sponsees = useWalletSponsees({ sponsorships: overview?.sponsorshipsGiven ?? NO_SPONSORSHIPS, schedules, now })
   const { checks, storage, error: checkError, checkTask, uncheckTask, reopenTask } = useWalletTaskChecks()
+  const priorities = useWalletPriorities()
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(displayName), [displayName])
   const [openCard, setOpenCard] = React.useState<WalletCardTarget | null>(null)
   /** The supervisor form a pad row opened, and the navigator that row named. */
@@ -245,7 +254,8 @@ export default function MyWalletPanel({
           availableLeadCount: pickupCounts.availableLeadCount,
           openRespiteShiftCount: pickupCounts.openRespiteShiftCount,
           shiftHold,
-          openLeads
+          openLeads,
+          dayNotes: priorities.notes
         }),
         WALLET_TABS,
         hasPermission
@@ -268,6 +278,7 @@ export default function MyWalletPanel({
       showEnrollees,
       showSupervisees,
       shiftHold,
+      priorities.notes,
       supervisor.currentSupervisorName
     ]
   )
@@ -292,7 +303,8 @@ export default function MyWalletPanel({
     scheduleSource !== 'loading' &&
     storage !== 'loading' &&
     leadsReady &&
-    shiftHoldReady
+    shiftHoldReady &&
+    priorities.ready
   const previousDueRef = React.useRef<WalletTask[] | null>(null)
   const dueSnapshotKey = `atlas.wallet.due-linked:${accountSettings.email}`
   if (previousDueRef.current === null && dueReady) {
@@ -326,7 +338,7 @@ export default function MyWalletPanel({
     previousDueRef.current = dueTasks
     writeDueLinkedSnapshot(
       dueSnapshotKey,
-      dueTasks.filter(taskIsLinked)
+      dueTasks.filter(taskCompletesWhenCleared)
     )
   }, [checkTask, completedLinkedTasks, dueReady, dueSnapshotKey, dueTasks])
 
@@ -399,18 +411,33 @@ export default function MyWalletPanel({
           onOpenOwnCreateSession: () => setOpenCard({ kind: 'navigator', overlayId: 'section_3_create' }),
           onOpenInstrument: (personId, instrument) => navigator.onOpenRegulationReview?.(personId, [instrument]),
           onOpenRespite: () => plannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+          onOpenPriority: (noteId, onDate) => {
+            setPriorityRequest({ noteId, onDate })
+            plannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          },
+          onAddPriority: () => {
+            setPriorityWriteError(null)
+            setPriorityDraft({ noteId: null, onDate: dayKey(now), text: '' })
+          },
+          onEditPriority: (noteId) => {
+            const note = priorities.notes.find((entry) => entry.id === noteId)
+            if (!note) return
+            setPriorityWriteError(null)
+            setPriorityDraft({ noteId: note.id, onDate: note.onDate, text: note.body })
+          },
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
           onSelectPerson: setSelectedPersonId,
           sponsees,
-          errorNote: checkError,
+          errorNote: checkError || priorities.error,
           storageNote: storage === 'memory' ? 'checked tasks are kept on this page only, until it reloads' : null
         }}
       />
       <div ref={plannerRef}>
         <React.Suspense fallback={<div className="text-[13px] text-[#c7c7c7]">Loading calendar…</div>}>
         <ShiftPlannerNotebook
+          reloadToken={plannerReloadKey}
           onRosterWrite={reloadWallet}
           canTakeRespite={canTakeRespiteShifts}
           canTakeWarmline={canTakeWarmline}
@@ -419,6 +446,9 @@ export default function MyWalletPanel({
           onDueReports={onDueReports}
           reportRequest={reportRequest}
           onReportRequestHandled={() => setReportRequest(null)}
+          priorityRequest={priorityRequest}
+          onPriorityRequestHandled={() => setPriorityRequest(null)}
+          onPrioritiesChanged={() => { void priorities.reload() }}
         />
         </React.Suspense>
       </div>
@@ -441,6 +471,45 @@ export default function MyWalletPanel({
           onClose={() => setOpenSupervisor(null)}
         />
       ) : null}
+      {priorityDraft ? (
+        <WalletPriorityTaskOverlay
+          draft={priorityDraft}
+          busy={priorityBusy}
+          error={priorityWriteError}
+          onChange={(text) => setPriorityDraft((current) => (current ? { ...current, text } : current))}
+          onSave={() => {
+            const body = priorityDraft.text.trim()
+            if (!body || priorityBusy) return
+            setPriorityBusy(true)
+            setPriorityWriteError(null)
+            const write = priorityDraft.noteId
+              ? priorities.update(priorityDraft.noteId, body)
+              : priorities.create(priorityDraft.onDate, body)
+            void write.then(() => {
+              setPriorityDraft(null)
+              setPlannerReloadKey((current) => current + 1)
+            }).catch((caught) => {
+              setPriorityWriteError(caught instanceof Error ? caught.message : 'that priority did not save')
+            }).finally(() => setPriorityBusy(false))
+          }}
+          onDelete={priorityDraft.noteId ? () => {
+            if (priorityBusy || !priorityDraft.noteId) return
+            setPriorityBusy(true)
+            setPriorityWriteError(null)
+            void priorities.remove(priorityDraft.noteId).then(() => {
+              setPriorityDraft(null)
+              setPlannerReloadKey((current) => current + 1)
+            }).catch((caught) => {
+              setPriorityWriteError(caught instanceof Error ? caught.message : 'that priority did not delete')
+            }).finally(() => setPriorityBusy(false))
+          } : undefined}
+          onClose={() => {
+            if (priorityBusy) return
+            setPriorityDraft(null)
+            setPriorityWriteError(null)
+          }}
+        />
+      ) : null}
       {isAssignmentsOpen ? (
         <WalletAssignmentsOverlay
           showEnrollees={showEnrollees}
@@ -460,7 +529,7 @@ function readDueLinkedSnapshot(key: string): WalletTask[] | null {
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return null
-    const tasks = parsed.map(parseWalletTask).filter((task): task is WalletTask => task !== null && taskIsLinked(task))
+    const tasks = parsed.map(parseWalletTask).filter((task): task is WalletTask => task !== null && taskCompletesWhenCleared(task))
     return tasks
   } catch {
     // A blocked or unreadable store leaves the pad with this session's due list only.

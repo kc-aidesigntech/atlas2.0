@@ -68,6 +68,7 @@ type PrototypeRecord =
   | { kind: 'instrument'; personId: string; personName: string; instrument: RegulationInstrument }
   | { kind: 'respite' }
   | { kind: 'leads' }
+  | { kind: 'priority'; noteId: string; onDate: string }
   | { kind: 'card'; cardId: string }
 
 function personName(personId: string): string {
@@ -89,6 +90,8 @@ function recordClearsTask(record: PrototypeRecord, task: WalletTask): boolean {
       return task.kind === 'pick_up_respite_shift'
     case 'leads':
       return task.kind === 'pick_up_leads' || task.kind === 'lead_follow'
+    case 'priority':
+      return false
     case 'card':
       if (record.cardId === 'section_2_awareness') return task.kind === 'self_reflection_due'
       if (record.cardId === 'section_3_create') return task.kind === 'create_session_due'
@@ -114,6 +117,8 @@ function recordTitle(record: PrototypeRecord): string {
       return 'shift planner'
     case 'leads':
       return 'leads'
+    case 'priority':
+      return `priority · ${record.onDate}`
     case 'card':
       return record.cardId
     default: {
@@ -285,6 +290,29 @@ export default function WalletLayoutPrototypePage() {
               setOpenRecord({ kind: 'instrument', personId, personName: personName(personId), instrument }),
             onOpenRespite: () => setOpenRecord({ kind: 'respite' }),
             onOpenLeads: () => setOpenRecord({ kind: 'leads' }),
+            onOpenPriority: (noteId, onDate) => setOpenRecord({ kind: 'priority', noteId, onDate }),
+            onAddPriority: () => {
+              const text = window.prompt('priority text')
+              if (!text?.trim()) return
+              const noteId = `note-${Date.now()}`
+              setDueQueue((current) => [
+                ...current,
+                { kind: 'priority', id: `priority:${noteId}`, noteId, onDate: '2026-12-23', text: text.trim() }
+              ])
+            },
+            onEditPriority: (noteId) => {
+              const current = dueQueue.find((task) => task.kind === 'priority' && task.noteId === noteId)
+              if (!current || current.kind !== 'priority') return
+              const text = window.prompt('priority text', current.text)
+              if (text === null) return
+              if (!text.trim()) {
+                setDueQueue((queue) => queue.filter((task) => !(task.kind === 'priority' && task.noteId === noteId)))
+                return
+              }
+              setDueQueue((queue) =>
+                queue.map((task) => (task.kind === 'priority' && task.noteId === noteId ? { ...task, text: text.trim() } : task))
+              )
+            },
             completed,
             onReopenTask: reopenTask,
             selectedPersonId: queuePersonId,

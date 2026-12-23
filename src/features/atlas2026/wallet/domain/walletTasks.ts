@@ -53,6 +53,8 @@ export type WalletTask =
       coverageName: string | null
       scaStatus: 'needed' | 'cleared' | null
     }
+  /** A priority line the viewer filed. The row opens that line on the planner. */
+  | { kind: 'priority'; id: string; noteId: string; onDate: string; text: string }
 
 export interface WalletTab {
   key: string
@@ -105,6 +107,7 @@ export type TaskPress =
   | { kind: 'own_create_session' }
   | { kind: 'instrument'; personId: string; instrument: RegulationInstrument }
   | { kind: 'respite' }
+  | { kind: 'priority'; noteId: string; onDate: string }
 
 /** True when a press opens a record or screen instead of checking the row. */
 export function taskIsLinked(task: WalletTask): boolean {
@@ -112,9 +115,18 @@ export function taskIsLinked(task: WalletTask): boolean {
 }
 
 /**
+ * True when leaving the due list means the linked record was saved. A priority
+ * line leaves the pad when its author deletes it, so that disappearance is not
+ * a completion.
+ */
+export function taskCompletesWhenCleared(task: WalletTask): boolean {
+  return taskIsLinked(task) && task.kind !== 'priority'
+}
+
+/**
  * A press checks a free-text or Bridgeline reminder. Every other kind opens
- * the matching card, assessment, lead, shift planner, huddle or end of the
- * day (EOTD) form.
+ * the matching card, assessment, lead, shift planner, huddle, end of the
+ * day (EOTD) form, or priority line.
  */
 export function taskPress(task: WalletTask): TaskPress {
   switch (task.kind) {
@@ -140,6 +152,8 @@ export function taskPress(task: WalletTask): TaskPress {
       return { kind: 'instrument', personId: task.personId, instrument: task.instrument }
     case 'pick_up_respite_shift':
       return { kind: 'respite' }
+    case 'priority':
+      return { kind: 'priority', noteId: task.noteId, onDate: task.onDate }
     case 'contact_bridgeline':
     case 'follow_up':
       return { kind: 'check' }
@@ -178,6 +192,8 @@ export function taskWorkKey(task: WalletTask): string {
       return `eotd:${task.slotId}`
     case 'lead_follow':
       return `lead:${task.leadId}`
+    case 'priority':
+      return `priority:${task.noteId}`
     case 'contact_bridgeline':
     case 'follow_up':
       return `${task.kind}:${task.id}`
@@ -205,6 +221,7 @@ export function taskPersonId(task: WalletTask): string | null {
     case 'huddle_due':
     case 'eotd_due':
     case 'lead_follow':
+    case 'priority':
       return null
     default: {
       const exhaustive: never = task
@@ -231,6 +248,7 @@ export function taskCategory(task: WalletTask): TaskCategory | null {
     case 'pick_up_respite_shift':
     case 'huddle_due':
     case 'eotd_due':
+    case 'priority':
       return null
     case 'follow_up':
       return task.category
@@ -334,6 +352,10 @@ export function parseWalletTask(value: unknown): WalletTask | null {
       const category = TASK_CATEGORIES.find((candidate) => candidate === value.category)
       return category && typeof value.text === 'string' ? { kind, id, category, text: value.text } : null
     }
+    case 'priority':
+      return typeof value.noteId === 'string' && value.noteId && typeof value.onDate === 'string' && value.onDate && typeof value.text === 'string'
+        ? { kind, id, noteId: value.noteId, onDate: value.onDate, text: value.text }
+        : null
     default: {
       // A kind this version does not list reaches here at run time; the row is dropped.
       const unlisted: never = kind

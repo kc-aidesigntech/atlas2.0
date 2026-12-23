@@ -8,6 +8,8 @@ Open **My Wallet**. Select a person circle to filter the task pad to an assigned
 
 Use the pad tabs to find enrollee, lead, sponsee or supervision work. The tasks shown depend on your permissions, assignments, saved forms and the site's schedules. A row with a chainlink opens the matching record: an Intentional Peer Support Core Competencies (IPSCC) survey starts on the enrollee named in the line, and a Mental Health Self-Care Agency (MH-SCA) or Stress Vulnerability Scale (SVS) line opens that enrollee's assessment. Saving that record checks the line. A checkbox records checklist state for a line that has no linked record; it does not submit a form, admit a lead or clear a regulation review. You can uncheck a checklist line that day; to reopen an older check, use completed-task history and enter a reason. If Atlas says checks are kept on this page only, they will not survive a reload.
 
+Priority lines you file on the planner appear on the pad as **priority** tasks. The chainlink opens that line on the planner priorities tab. Use **add a priority** on the pad to file a line for today. The pencil on a priority row lets the person who filed it change the text or delete the line. The same edit and delete controls sit on the planner priorities tab.
+
 ## Pick up a lead and refer for scheduling
 
 1. Open **Leads** directly or from a wallet pickup task. An unowned lead shows a limited pickup card, not contact, coverage or notes. Choose **pick up** and check the owner before continuing. Picking up the matching referral or lead records the same owner; it does not create an enrollment.

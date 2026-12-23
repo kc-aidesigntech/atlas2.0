@@ -5,12 +5,13 @@
  * that business day the task stays on the pad, checked, and unchecking it
  * needs no reason. From the next business day on it is on the completed list,
  * and unchecking it there needs a reason. A linked row is checked when its
- * record is saved and the work is no longer due.
+ * record is saved and the work is no longer due. A priority line is left off
+ * that rule: deleting the line removes the row.
  *
  * A business day here is the viewer's local calendar day; it ends at local
  * midnight.
  */
-import { taskIsLinked, taskWorkKey, type WalletTask } from './walletTasks'
+import { taskCompletesWhenCleared, taskWorkKey, type WalletTask } from './walletTasks'
 
 /** One checked task: the task as it read when it was checked, and the time of the check. */
 export interface WalletTaskCheck {
@@ -67,10 +68,10 @@ export function linkedTasksCompletedSince(
   checks: WalletTaskCheck[]
 ): WalletTask[] {
   const nextIds = new Set(nextDue.map((task) => task.id))
-  const nextWork = new Set(nextDue.filter(taskIsLinked).map(taskWorkKey))
+  const nextWork = new Set(nextDue.filter(taskCompletesWhenCleared).map(taskWorkKey))
   const checkedIds = new Set(checks.map((check) => check.taskId))
   return previousDue.filter(
-    (task) => taskIsLinked(task) && !nextIds.has(task.id) && !nextWork.has(taskWorkKey(task)) && !checkedIds.has(task.id)
+    (task) => taskCompletesWhenCleared(task) && !nextIds.has(task.id) && !nextWork.has(taskWorkKey(task)) && !checkedIds.has(task.id)
   )
 }
 

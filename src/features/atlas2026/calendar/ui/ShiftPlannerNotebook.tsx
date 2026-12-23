@@ -24,7 +24,9 @@ import {
   offerShift,
   respondNotice,
   respondSwap,
+  deleteDayNote,
   saveDayNote,
+  updateDayNote,
   type ShiftBoard,
   type ShiftSlot,
   type StaffNotice
@@ -41,6 +43,7 @@ import {
   PlannerTabList,
   ShiftRow,
   SpiralBinding,
+  plannerInputClass,
   plannerKeyframes,
   statusColor,
   type PlannerTabKey
@@ -58,6 +61,13 @@ interface ShiftPlannerNotebookProps {
   /** Set from the task pad. The notebook opens that form and then clears the request. */
   reportRequest?: 'huddle' | 'eotd' | null
   onReportRequestHandled?: () => void
+  /** Set from the task pad. The notebook opens the priorities tab on that day and then clears the request. */
+  priorityRequest?: { noteId: string; onDate: string } | null
+  onPriorityRequestHandled?: () => void
+  /** Called after a priority line is filed, changed or removed, so the task pad can reload. */
+  onPrioritiesChanged?: () => void
+  /** Incremented after the pad writes a priority line, so this notebook reloads the board. */
+  reloadToken?: number
 }
 
 function kindAllowed(kind: ShiftKind, canTakeRespite: boolean, canTakeWarmline: boolean): boolean {
@@ -78,7 +88,11 @@ export default function ShiftPlannerNotebook({
   hideMyShifts = false,
   onDueReports,
   reportRequest = null,
-  onReportRequestHandled
+  onReportRequestHandled,
+  priorityRequest = null,
+  onPriorityRequestHandled,
+  onPrioritiesChanged,
+  reloadToken = 0
 }: ShiftPlannerNotebookProps) {
   const planner = useShiftPlanner()
   const bookId = React.useId()
@@ -203,6 +217,19 @@ export default function ShiftPlannerNotebook({
     onReportRequestHandled?.()
   }, [reportRequest])
 
+  React.useEffect(() => {
+    if (!priorityRequest) return
+    const [year, month, day] = priorityRequest.onDate.split('-').map(Number)
+    if (year && month && day) selectDay(new Date(year, month - 1, day))
+    setTab('priorities')
+    onPriorityRequestHandled?.()
+  }, [priorityRequest])
+
+  React.useEffect(() => {
+    if (!reloadToken) return
+    void planner.reload()
+  }, [reloadToken])
+
   const pageRef = React.useRef<HTMLDivElement>(null)
   const [binderHeight, setBinderHeight] = React.useState<number | null>(null)
   const noteSave = React.useRef(false)
@@ -224,7 +251,10 @@ export default function ShiftPlannerNotebook({
     noteSave.current = true
     const saved = await planner.run(() => saveDayNote(selectedKey, body))
     noteSave.current = false
-    if (saved) setNoteDraft('')
+    if (saved) {
+      setNoteDraft('')
+      onPrioritiesChanged?.()
+    }
   }
 
   const navigation: CalendarNavigation = {
@@ -314,7 +344,23 @@ export default function ShiftPlannerNotebook({
                 onSecondment={() => setDialog({ type: 'secondment' })}
               />
             ) : null}
-            {tab === 'priorities' ? <PrioritiesPage board={board} selectedKey={selectedKey} /> : null}
+            {tab === 'priorities' ? (
+              <PrioritiesPage
+                board={board}
+                selectedKey={selectedKey}
+                busy={planner.busy}
+                onSave={async (id, body) => {
+                  const saved = await planner.run(() => updateDayNote(id, body))
+                  if (saved) onPrioritiesChanged?.()
+                  return saved
+                }}
+                onDelete={async (id) => {
+                  const saved = await planner.run(() => deleteDayNote(id))
+                  if (saved) onPrioritiesChanged?.()
+                  return saved
+                }}
+              />
+            ) : null}
             {dialog && board ? (
               <PlannerDialogs
                 key={`${dialog.type}-${'slotId' in dialog ? dialog.slotId : ''}`}
@@ -576,11 +622,25 @@ function OffersPage({
   )
 }
 
-function PrioritiesPage({ board, selectedKey }: { board: ShiftBoard | null; selectedKey: string }) {
+function PrioritiesPage({
+  board,
+  selectedKey,
+  busy,
+  onSave,
+  onDelete
+}: {
+  board: ShiftBoard | null
+  selectedKey: string
+  busy: boolean
+  onSave: (id: string, body: string) => Promise<boolean>
+  onDelete: (id: string) => Promise<boolean>
+}) {
   const notes = board?.dayNotes ?? []
   const reports = (board?.reports ?? []).filter((report) => report.personId === board?.personId)
   const days = new Set<string>([selectedKey, ...notes.map((note) => note.onDate), ...reports.map((report) => dayKeyFromIso(report.startsAt))])
   const ordered = Array.from(days).filter((day) => day <= selectedKey).sort((left, right) => right.localeCompare(left))
+  const [editingId, setEditingId] = React.useState<string | null>(null)
+  const [editDraft, setEditDraft] = React.useState('')
   return (
     <div>
       <h2 className="text-[40px] font-bold tracking-tight">priorities</h2>
@@ -595,7 +655,68 @@ function PrioritiesPage({ board, selectedKey }: { board: ShiftBoard | null; sele
               <h3 className="text-[17px] font-semibold">{day}</h3>
               {dayNotes.length === 0 ? <p className="mt-2 text-[15px] text-white/40">no priorities yet</p> : (
                 <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5 text-[17px] text-white/85">
-                  {dayNotes.map((note) => <li key={note.id}>{note.body}</li>)}
+                  {dayNotes.map((note) => (
+                    <li key={note.id}>
+                      {editingId === note.id ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            className={`${plannerInputClass} min-w-0 flex-1 py-1.5 text-[16px]`}
+                            value={editDraft}
+                            onChange={(event) => setEditDraft(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Enter') return
+                              event.preventDefault()
+                              const body = editDraft.trim()
+                              if (!body) return
+                              void onSave(note.id, body).then((saved) => {
+                                if (saved) setEditingId(null)
+                              })
+                            }}
+                          />
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="rounded-full border border-white/20 px-3 py-1 text-xs"
+                            onClick={() => {
+                              const body = editDraft.trim()
+                              if (!body) return
+                              void onSave(note.id, body).then((saved) => {
+                                if (saved) setEditingId(null)
+                              })
+                            }}
+                          >
+                            save
+                          </button>
+                          <button type="button" className="text-xs text-white/60" onClick={() => setEditingId(null)}>cancel</button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>{note.body}</span>
+                          <span className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="text-xs text-white/60"
+                              onClick={() => {
+                                setEditingId(note.id)
+                                setEditDraft(note.body)
+                              }}
+                            >
+                              edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="text-xs text-white/60"
+                              onClick={() => { void onDelete(note.id) }}
+                            >
+                              delete
+                            </button>
+                          </span>
+                        </div>
+                      )}
+                    </li>
+                  ))}
                 </ol>
               )}
               {dayReports.map((report) => (

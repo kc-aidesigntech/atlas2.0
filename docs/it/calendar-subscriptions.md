@@ -15,6 +15,7 @@ To publish just one new shift immediately, open **Single-shift publication** und
 
 - **Offer** keeps you assigned until someone takes the shift; you can reclaim your offer while you still hold it. **Release** returns the slot to open coverage immediately. **Complete** keeps the holder and reports in history but removes the shift from the active planner and personal feed.
 - During a shift you hold, submit the **huddle** and **end of the day (EOTD)** reports. The huddle flashes after ten minutes; the EOTD reminder flashes in the last 30 minutes and is due ten minutes before the end. The “it sucked” and “confused” answers flag the report for supervision. A Coordinator does not have the **My shifts** tab; **Calendar** is separate.
+- Each **enter** on Planner files one priority line for the selected day. Those lines appear on the My Wallet task pad as priority tasks with a link back to the priorities tab. The person who filed a line can edit or delete it from the pad or from that tab.
 - Supervisors record callouts and no-call no-shows. Three callouts or one no-call no-show removes a person from open scheduling and reopens future shifts they did not source. They may then work only a stay they sourced. A no-call no-show on a self-sourced stay recommends separation; the scheduling decision does **not** disable their account or change their tier.
 
 ## Staff setup

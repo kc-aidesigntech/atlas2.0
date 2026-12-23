@@ -92,6 +92,8 @@ export default function WalletTaskText({ task }: { task: WalletTask }) {
       )
     case 'follow_up':
       return <span className="truncate">{task.text}</span>
+    case 'priority':
+      return <span className="truncate">priority · {task.text}</span>
     default: {
       const exhaustive: never = task
       return exhaustive

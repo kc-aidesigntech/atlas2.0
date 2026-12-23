@@ -22,6 +22,7 @@ try {
   }
   const svs = { ...mhSca, id: 'instrument:elena:svs:2026-12-21', instrument: 'svs' }
   const followUp = { kind: 'follow_up', id: 'follow-1', category: 'leads', text: 'call marcus t. back' }
+  const priority = { kind: 'priority', id: 'priority:note-1', noteId: 'note-1', onDate: '2026-12-23', text: 'call the morning huddle list' }
   const nextIpscc = { ...ipscc, id: 'ipscc:elena:week-2' }
 
   assert.deepEqual(tasks.taskPress(ipscc), { kind: 'ipscc', personId: 'elena' })
@@ -31,9 +32,13 @@ try {
     kind: 'self_reflection'
   })
   assert.equal(tasks.taskPress(followUp).kind, 'check')
+  assert.deepEqual(tasks.taskPress(priority), { kind: 'priority', noteId: 'note-1', onDate: '2026-12-23' })
   assert.equal(tasks.taskIsLinked(ipscc), true)
+  assert.equal(tasks.taskIsLinked(priority), true)
   assert.equal(tasks.taskIsLinked(followUp), false)
+  assert.equal(tasks.taskCompletesWhenCleared(priority), false)
   assert.equal(tasks.taskWorkKey(ipscc), tasks.taskWorkKey(nextIpscc))
+  assert.equal(tasks.parseWalletTask(priority)?.kind, 'priority')
 
   const completed = checks.linkedTasksCompletedSince([ipscc, mhSca, svs, followUp], [svs, followUp], [])
   assert.deepEqual(
@@ -46,6 +51,9 @@ try {
 
   const alreadyChecked = checks.linkedTasksCompletedSince([ipscc], [], [{ taskId: ipscc.id, task: ipscc, doneAtIso: '2026-12-22T12:00:00.000Z' }])
   assert.deepEqual(alreadyChecked, [])
+
+  const deletedPriority = checks.linkedTasksCompletedSince([priority], [], [])
+  assert.deepEqual(deletedPriority, [])
 
   console.log('wallet task links ok')
 } finally {
