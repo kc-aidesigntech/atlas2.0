@@ -1,8 +1,8 @@
 import { ACTIVE_NAVIGATOR_PROFILE_CARDS, type NavigatorProfileOverlayKey } from '../navigatorProfile/model'
 import type { WalletCard } from './WalletCardsColumn'
 
-/** The overlay one My Wallet card opens. */
-export type WalletCardTarget = { kind: 'navigator'; overlayId: NavigatorProfileOverlayKey }
+/** The overlay one My Wallet card opens. `enrolleeId` preselects that person on the Intentional Peer Support Core Competencies (IPSCC) form. */
+export type WalletCardTarget = { kind: 'navigator'; overlayId: NavigatorProfileOverlayKey; enrolleeId?: string }
 
 export interface WalletCardEntry {
   card: WalletCard

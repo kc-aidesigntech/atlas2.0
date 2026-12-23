@@ -11,6 +11,7 @@ import {
   filterTasksByTab,
   taskFlag,
   taskPress,
+  type RegulationInstrument,
   type WalletPerson,
   type WalletTab,
   type WalletTask
@@ -53,6 +54,16 @@ export interface WalletRoutesColumnProps {
   onOpenWeeklyReview?: (personId: string) => void
   /** A supervisor session row opens that navigator's session instead of checking. */
   onOpenCreateSession?: (personId: string) => void
+  /** An Intentional Peer Support Core Competencies (IPSCC) row opens that enrollee's survey. */
+  onOpenIpscc?: (personId: string) => void
+  /** A self-reflection row opens the self-reflection card. */
+  onOpenSelfReflection?: () => void
+  /** The viewer's own Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) session row opens that card. */
+  onOpenOwnCreateSession?: () => void
+  /** A Mental Health Self-Care Agency (MH-SCA) or Stress Vulnerability Scale (SVS) row opens that enrollee's assessment. */
+  onOpenInstrument?: (personId: string, instrument: RegulationInstrument) => void
+  /** A respite pickup row moves the page to the shift planner. */
+  onOpenRespite?: () => void
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -87,6 +98,11 @@ export default function WalletRoutesColumn({
   onOpenLeads,
   onOpenWeeklyReview,
   onOpenCreateSession,
+  onOpenIpscc,
+  onOpenSelfReflection,
+  onOpenOwnCreateSession,
+  onOpenInstrument,
+  onOpenRespite,
   completed,
   onReopenTask,
   selectedPersonId,
@@ -170,11 +186,15 @@ export default function WalletRoutesColumn({
               {visibleTasks.map((task) => {
                 const press = taskPress(task)
                 const flag = taskFlag(task, flagTabs)
-                if (press.kind === 'check') {
+                const checked = checkedTaskIds.has(task.id)
+                // A linked row that is already checked stays a checked line for the rest of the day.
+                if (press.kind === 'check' || checked) {
                   return (
                     <PadCheckRow
                       key={task.id}
-                      checked={checkedTaskIds.has(task.id)}
+                      checked={checked}
+                      // Completing the linked record checked this row; a press does not uncheck it.
+                      disabled={press.kind !== 'check'}
                       onToggle={() => onToggleTask(task)}
                       flag={flag}
                     >
@@ -202,6 +222,21 @@ export default function WalletRoutesColumn({
                           return
                         case 'create_session':
                           onOpenCreateSession?.(press.personId)
+                          return
+                        case 'ipscc':
+                          onOpenIpscc?.(press.personId)
+                          return
+                        case 'self_reflection':
+                          onOpenSelfReflection?.()
+                          return
+                        case 'own_create_session':
+                          onOpenOwnCreateSession?.()
+                          return
+                        case 'instrument':
+                          onOpenInstrument?.(press.personId, press.instrument)
+                          return
+                        case 'respite':
+                          onOpenRespite?.()
                           return
                         default: {
                           const exhaustive: never = press

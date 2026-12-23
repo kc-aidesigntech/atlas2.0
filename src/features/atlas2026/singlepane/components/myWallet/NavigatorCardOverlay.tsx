@@ -13,6 +13,8 @@ interface NavigatorCardOverlayProps {
   /** The card whose form the overlay holds. */
   activeOverlay: NavigatorProfileOverlayKey
   navigator: NavigatorMyProfilePanelProps
+  /** The enrollee a pad row named; the Intentional Peer Support Core Competencies (IPSCC) form starts on that person. */
+  focusEnrolleeId?: string
   onClose: () => void
 }
 
@@ -22,7 +24,7 @@ interface NavigatorCardOverlayProps {
  * supervisor Connect, Recognize, Encourage, Acknowledge, Train, and Empower
  * (C.R.E.A.T.E.) session desk with its history.
  */
-export default function NavigatorCardOverlay({ activeOverlay, navigator, onClose }: NavigatorCardOverlayProps) {
+export default function NavigatorCardOverlay({ activeOverlay, navigator, focusEnrolleeId, onClose }: NavigatorCardOverlayProps) {
   const {
     currentNavigatorName,
     assignedEnrollees,
@@ -54,6 +56,7 @@ export default function NavigatorCardOverlay({ activeOverlay, navigator, onClose
             assignedEnrollees={assignedEnrollees}
             currentNavigatorName={currentNavigatorName}
             privacy={ipsccEnrolleeFeedbackPrivacy}
+            initialEnrolleeId={focusEnrolleeId}
             onSave={onSaveIpsccEncounterSubmission}
           />
         ) : null}

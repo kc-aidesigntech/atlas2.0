@@ -2,13 +2,13 @@
  * The legal pad that holds My Wallet's task list: a black header with the
  * Atlas logo, a ruled white page with a red margin line, and colored tabs
  * hanging under the page. The tab behavior comes from the shared Radix `Tabs`
- * wrapper; the pad look, the round checkboxes, the row flags and the three
- * row kinds are defined in this file and nowhere else.
+ * wrapper; the pad look, the round checkboxes, the chainlink on a linked row,
+ * the row flags and the three row kinds are defined in this file and nowhere else.
  */
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
 import type { TabsContentProps, TabsListProps, TabsTriggerProps } from '@radix-ui/react-tabs'
-import { Check } from 'lucide-react'
+import { Check, Link2 } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
@@ -153,11 +153,12 @@ interface PadLinkRowProps {
   children: React.ReactNode
 }
 
-/** One ruled row that is a button: an arrow in the margin, the row's text, small trailing text, then the flag. */
+/** One ruled row that is a button: an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. */
 export function PadLinkRow({ onPress, trailing, flag = null, children }: PadLinkRowProps) {
   return (
     <button
       type="button"
+      data-pad-link=""
       onClick={onPress}
       className="flex w-full items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
       style={{ height: ROW_PX, color: INK_COLOR }}
@@ -168,6 +169,10 @@ export function PadLinkRow({ onPress, trailing, flag = null, children }: PadLink
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px]">{children}</span>
       {trailing ? <span className="shrink-0 whitespace-nowrap pr-3 text-[12px] opacity-60">{trailing}</span> : null}
+      {/* The chainlink marks a row that opens a record; a press anywhere on the row runs that link. */}
+      <span aria-hidden data-pad-chainlink="" className="flex shrink-0 items-center pr-2">
+        <Link2 className="h-4 w-4" strokeWidth={2.2} />
+      </span>
       <span data-pad-flag={flag ? flag.label : undefined} className="h-6 shrink-0" style={{ width: FLAG_WIDTH_PX, backgroundColor: flag?.color }}>
         {flag ? <span className="sr-only">{flag.label}</span> : null}
       </span>

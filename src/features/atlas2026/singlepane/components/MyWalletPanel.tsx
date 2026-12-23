@@ -16,10 +16,13 @@ import {
   checkedTodayIds,
   completedTasks,
   isSameBusinessDay,
+  linkedTasksCompletedSince,
   padTasks
 } from '@/features/atlas2026/singlepane/domain/walletTaskChecks'
 import {
+  parseWalletTask,
   tabsForViewer,
+  taskIsLinked,
   tasksForViewer,
   WALLET_TABS,
   type WalletPerson,
@@ -115,25 +118,36 @@ export default function MyWalletPanel({
   const canTakeRespiteShifts = hasPermission('respite_shifts.take')
   const canTakeWarmline = hasPermission('warmline_agent.access')
   const [shiftHold, setShiftHold] = React.useState<{ slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null>(null)
+  const [shiftHoldReady, setShiftHoldReady] = React.useState(false)
   const [reportRequest, setReportRequest] = React.useState<'huddle' | 'eotd' | null>(null)
   const [openLeads, setOpenLeads] = React.useState<
     Array<{ id: string; displayName: string; stage: string; coverageName: string | null; scaStatus: 'needed' | 'cleared' | null }>
   >([])
+  const [leadsReady, setLeadsReady] = React.useState(false)
+  const plannerRef = React.useRef<HTMLDivElement>(null)
   const onDueReports = React.useCallback((hold: { slotId: string; huddleOpen: boolean; eotdOpen: boolean } | null) => {
     setShiftHold(hold)
+    setShiftHoldReady(true)
   }, [])
 
   React.useEffect(() => {
     if (!canEngageLeads) {
       setOpenLeads([])
+      setLeadsReady(true)
       return
     }
     let cancelled = false
     const load = () => {
       void listMyWalletLeads().then((rows) => {
-        if (!cancelled) setOpenLeads(rows)
+        if (!cancelled) {
+          setOpenLeads(rows)
+          setLeadsReady(true)
+        }
       }).catch(() => {
-        if (!cancelled) setOpenLeads([])
+        if (!cancelled) {
+          setOpenLeads([])
+          setLeadsReady(true)
+        }
       })
     }
     load()
@@ -148,7 +162,7 @@ export default function MyWalletPanel({
     countLeads: canEngageLeads,
     countRespiteShifts: canTakeRespiteShifts
   })
-  const { schedules } = useFormSchedules()
+  const { schedules, source: scheduleSource } = useFormSchedules()
   const { thresholds } = useCardAgingThresholds()
   // A form on an hourly schedule falls due at the top of an hour, so the clock is then re-read each hour.
   const hasHourlySchedule = Object.values(schedules).some((schedule) => schedule.isActive && schedule.frequency === 'hourly')
@@ -267,9 +281,53 @@ export default function MyWalletPanel({
     )
     return checks.filter((check) => shownTaskIds.has(check.taskId))
   }, [checks, hasPermission])
-  const tasksOnPad = React.useMemo(() => padTasks(dueTasks, shownChecks, now), [dueTasks, shownChecks, now])
   const completed = React.useMemo(() => completedTasks(shownChecks, now), [shownChecks, now])
-  const checkedTaskIds = React.useMemo(() => checkedTodayIds(shownChecks, now), [shownChecks, now])
+  // The first overview read, the form schedules, the stored checks, the leads and the shift hold arrive after the first paint.
+  const overviewLoadSeen = React.useRef(false)
+  if (isLoading) overviewLoadSeen.current = true
+  const dueReady =
+    overviewLoadSeen.current &&
+    !isLoading &&
+    scheduleSource !== 'loading' &&
+    storage !== 'loading' &&
+    leadsReady &&
+    shiftHoldReady
+  const previousDueRef = React.useRef<WalletTask[] | null>(null)
+  const dueSnapshotKey = `atlas.wallet.due-linked:${accountSettings.email}`
+  if (previousDueRef.current === null && dueReady) {
+    previousDueRef.current = readDueLinkedSnapshot(dueSnapshotKey) ?? dueTasks
+  }
+  const completedLinkedTasks = React.useMemo(() => {
+    if (!dueReady || previousDueRef.current === null) return []
+    const enrolleeIds = new Set(people.map((person) => person.id))
+    const navigatorIds = new Set(managedNavigators.map((person) => person.id))
+    return linkedTasksCompletedSince(previousDueRef.current, dueTasks, shownChecks).filter((task) => {
+      // A row whose person left the roster left because the assignment ended.
+      if (task.kind === 'ipscc_due' || task.kind === 'instrument_due') return enrolleeIds.has(task.personId)
+      if (task.kind === 'navigator_review_due' || task.kind === 'navigator_create_session_due') return navigatorIds.has(task.personId)
+      return true
+    })
+  }, [dueReady, dueTasks, managedNavigators, people, shownChecks])
+  const checksForPad = React.useMemo(() => {
+    if (!completedLinkedTasks.length) return shownChecks
+    const known = new Set(shownChecks.map((check) => check.taskId))
+    const pending = completedLinkedTasks
+      .filter((task) => !known.has(task.id))
+      .map((task) => ({ taskId: task.id, task, doneAtIso: now.toISOString() }))
+    return pending.length ? [...shownChecks, ...pending] : shownChecks
+  }, [completedLinkedTasks, now, shownChecks])
+  const tasksOnPadWithCompletions = React.useMemo(() => padTasks(dueTasks, checksForPad, now), [checksForPad, dueTasks, now])
+  const checkedTaskIdsWithCompletions = React.useMemo(() => checkedTodayIds(checksForPad, now), [checksForPad, now])
+
+  React.useEffect(() => {
+    if (!dueReady) return
+    completedLinkedTasks.forEach((task) => checkTask(task))
+    previousDueRef.current = dueTasks
+    writeDueLinkedSnapshot(
+      dueSnapshotKey,
+      dueTasks.filter(taskIsLinked)
+    )
+  }, [checkTask, completedLinkedTasks, dueReady, dueSnapshotKey, dueTasks])
 
   // A press on an unchecked row checks it; a press on a row checked today unchecks it with no reason.
   function toggleTask(task: WalletTask) {
@@ -327,14 +385,19 @@ export default function MyWalletPanel({
           ) : null,
           tabs,
           flagTabs: WALLET_TABS,
-          tasks: tasksOnPad,
-          checkedTaskIds,
+          tasks: tasksOnPadWithCompletions,
+          checkedTaskIds: checkedTaskIdsWithCompletions,
           onToggleTask: toggleTask,
           onOpenReport: setReportRequest,
           onOpenLead,
           onOpenLeads,
           onOpenWeeklyReview: (navigatorId) => setOpenSupervisor({ overlayId: 'section_1_weekly_ips', navigatorId }),
           onOpenCreateSession: (navigatorId) => setOpenSupervisor({ overlayId: 'section_4_create_reflections', navigatorId }),
+          onOpenIpscc: (personId) => setOpenCard({ kind: 'navigator', overlayId: 'section_1_ipscc', enrolleeId: personId }),
+          onOpenSelfReflection: () => setOpenCard({ kind: 'navigator', overlayId: 'section_2_awareness' }),
+          onOpenOwnCreateSession: () => setOpenCard({ kind: 'navigator', overlayId: 'section_3_create' }),
+          onOpenInstrument: (personId, instrument) => navigator.onOpenRegulationReview?.(personId, [instrument]),
+          onOpenRespite: () => plannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
@@ -344,18 +407,26 @@ export default function MyWalletPanel({
           storageNote: storage === 'memory' ? 'checked tasks are kept on this page only, until it reloads' : null
         }}
       />
-      <ShiftPlannerNotebook
-        onRosterWrite={reloadWallet}
-        canTakeRespite={canTakeRespiteShifts}
-        canTakeWarmline={canTakeWarmline}
-        canSupervise={showSupervisees}
-        hideMyShifts={isSystemAdmin(viewerRole)}
-        onDueReports={onDueReports}
-        reportRequest={reportRequest}
-        onReportRequestHandled={() => setReportRequest(null)}
-      />
+      <div ref={plannerRef}>
+        <ShiftPlannerNotebook
+          onRosterWrite={reloadWallet}
+          canTakeRespite={canTakeRespiteShifts}
+          canTakeWarmline={canTakeWarmline}
+          canSupervise={showSupervisees}
+          hideMyShifts={isSystemAdmin(viewerRole)}
+          onDueReports={onDueReports}
+          reportRequest={reportRequest}
+          onReportRequestHandled={() => setReportRequest(null)}
+        />
+      </div>
       {openCard ? (
-        <NavigatorCardOverlay activeOverlay={openCard.overlayId} navigator={navigator} onClose={() => setOpenCard(null)} />
+        <NavigatorCardOverlay
+          key={`${openCard.overlayId}:${openCard.enrolleeId ?? ''}`}
+          activeOverlay={openCard.overlayId}
+          navigator={navigator}
+          focusEnrolleeId={openCard.enrolleeId}
+          onClose={() => setOpenCard(null)}
+        />
       ) : null}
       {openSupervisor ? (
         <SupervisorProfileOverlay
@@ -377,4 +448,28 @@ export default function MyWalletPanel({
       ) : null}
     </>
   )
+}
+
+/** The linked due rows last written for this signed-in email; null when none are stored. */
+function readDueLinkedSnapshot(key: string): WalletTask[] | null {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return null
+    const tasks = parsed.map(parseWalletTask).filter((task): task is WalletTask => task !== null && taskIsLinked(task))
+    return tasks
+  } catch {
+    // A blocked or unreadable store leaves the pad with this session's due list only.
+    return null
+  }
+}
+
+/** Stores the linked due rows so a later visit can check the ones whose records were finished. */
+function writeDueLinkedSnapshot(key: string, tasks: WalletTask[]) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(tasks))
+  } catch {
+    // A full or blocked store skips the snapshot; this session still checks completed rows.
+  }
 }

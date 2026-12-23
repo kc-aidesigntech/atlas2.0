@@ -58,14 +58,20 @@ export function NavigatorIpsccFeedbackSection({
   assignedEnrollees,
   currentNavigatorName,
   privacy,
+  initialEnrolleeId,
   onSave
 }: {
   assignedEnrollees: EnrolleeProfile[]
   currentNavigatorName: string
   privacy: IpsccEnrolleeFeedbackPrivacy
+  /** When the pad opened this form for one due row, that enrollee starts selected. */
+  initialEnrolleeId?: string
   onSave: (record: IpsccEncounterSubmissionRecord) => Promise<unknown> | unknown
 }) {
-  const [selectedId, setSelectedId] = React.useState(assignedEnrollees[0]?.id || '')
+  const requestedId = initialEnrolleeId && assignedEnrollees.some((enrollee) => enrollee.id === initialEnrolleeId)
+    ? initialEnrolleeId
+    : ''
+  const [selectedId, setSelectedId] = React.useState(requestedId || assignedEnrollees[0]?.id || '')
   const [handoffActive, setHandoffActive] = React.useState(false)
   const [scores, setScores] = React.useState<PointOfCareScoreList>(emptyPointOfCareScores)
   const [note, setNote] = React.useState('')
@@ -73,8 +79,13 @@ export function NavigatorIpsccFeedbackSection({
   const [message, setMessage] = React.useState<string | null>(null)
 
   React.useEffect(() => {
+    // A pad row names one enrollee; the card itself leaves the first assigned person selected.
+    if (requestedId) {
+      setSelectedId(requestedId)
+      return
+    }
     if (!selectedId && assignedEnrollees.length) setSelectedId(assignedEnrollees[0].id)
-  }, [assignedEnrollees, selectedId])
+  }, [assignedEnrollees, requestedId, selectedId])
 
   return (
     <IpsPointOfCareSurvey

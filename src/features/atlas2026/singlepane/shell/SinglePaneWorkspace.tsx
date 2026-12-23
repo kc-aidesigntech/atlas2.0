@@ -734,7 +734,8 @@ export default function SinglePaneWorkspace() {
     if (enrolleeId && enrolleeId !== selectedEnrolleeId) {
       setSelectedEnrolleeId(enrolleeId)
     }
-    setActiveMenu('')
+    // My Wallet stays open so a pad row can return to the checked line after the assessment is saved.
+    if (activeMenu !== 'my wallet') setActiveMenu('')
     openAssessmentOverlay(nextTestType)
   }
 

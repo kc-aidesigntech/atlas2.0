@@ -100,8 +100,22 @@ export type TaskPress =
   | { kind: 'pickup_leads' }
   | { kind: 'weekly_review'; personId: string }
   | { kind: 'create_session'; personId: string }
+  | { kind: 'ipscc'; personId: string }
+  | { kind: 'self_reflection' }
+  | { kind: 'own_create_session' }
+  | { kind: 'instrument'; personId: string; instrument: RegulationInstrument }
+  | { kind: 'respite' }
 
-/** A press checks the row, or opens the huddle, the end of the day (EOTD) form, one lead, the leads screen, a weekly review, or a supervisor session. */
+/** True when a press opens a record or screen instead of checking the row. */
+export function taskIsLinked(task: WalletTask): boolean {
+  return taskPress(task).kind !== 'check'
+}
+
+/**
+ * A press checks a free-text or Bridgeline reminder. Every other kind opens
+ * the matching card, assessment, lead, shift planner, huddle or end of the
+ * day (EOTD) form.
+ */
 export function taskPress(task: WalletTask): TaskPress {
   switch (task.kind) {
     case 'huddle_due':
@@ -117,13 +131,56 @@ export function taskPress(task: WalletTask): TaskPress {
     case 'navigator_create_session_due':
       return { kind: 'create_session', personId: task.personId }
     case 'ipscc_due':
+      return { kind: 'ipscc', personId: task.personId }
     case 'self_reflection_due':
+      return { kind: 'self_reflection' }
     case 'create_session_due':
+      return { kind: 'own_create_session' }
     case 'instrument_due':
-    case 'contact_bridgeline':
+      return { kind: 'instrument', personId: task.personId, instrument: task.instrument }
     case 'pick_up_respite_shift':
+      return { kind: 'respite' }
+    case 'contact_bridgeline':
     case 'follow_up':
       return { kind: 'check' }
+    default: {
+      const exhaustive: never = task
+      return exhaustive
+    }
+  }
+}
+
+/**
+ * The work a linked task names, without its occurrence, week or day. A later
+ * period of the same work has a new task id and this same key.
+ */
+export function taskWorkKey(task: WalletTask): string {
+  switch (task.kind) {
+    case 'ipscc_due':
+      return `ipscc:${task.personId}`
+    case 'self_reflection_due':
+      return 'self-reflection'
+    case 'create_session_due':
+      return 'create-session'
+    case 'instrument_due':
+      return `instrument:${task.personId}:${task.instrument}`
+    case 'navigator_review_due':
+      return `navigator-review:${task.personId}`
+    case 'navigator_create_session_due':
+      return `navigator-create-session:${task.personId}`
+    case 'pick_up_leads':
+      return 'pick-up-leads'
+    case 'pick_up_respite_shift':
+      return 'pick-up-respite-shift'
+    case 'huddle_due':
+      return `huddle:${task.slotId}`
+    case 'eotd_due':
+      return `eotd:${task.slotId}`
+    case 'lead_follow':
+      return `lead:${task.leadId}`
+    case 'contact_bridgeline':
+    case 'follow_up':
+      return `${task.kind}:${task.id}`
     default: {
       const exhaustive: never = task
       return exhaustive
