@@ -11,7 +11,7 @@ import type { TabsContentProps, TabsListProps, TabsTriggerProps } from '@radix-u
 import { Check } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
-import atlasLogoSrc from '@/features/atlas2026/assets/branding/atlas-green-white.png'
+import atlasLogoSrc from '@/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { WalletTab } from '@/features/atlas2026/singlepane/domain/walletTasks'
 

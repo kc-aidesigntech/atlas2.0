@@ -12,7 +12,7 @@ The public pages, single-pane workspace and admin screens use dark surfaces, sho
 | Z-code family | `Z55` yellow, `Z56` orange, `Z57` red, `Z58` green, `Z59` deep green, `Z60` blue, `Z62` purple, `Z63` brown, `Z64` green, `Z65` steel, `Z75` white. Use the same parent lookup on badges, charts and timeline markers. | [Z-code colors and contrast helpers](../packages/shared/src/atlas2026/zCodeColors.ts) |
 | Residency position | Candidate white, Apprentice yellow, Peer Resident red, Travel Peer green, Peer Navigator blue, Supervisor purple, Coordinator black. The first three use black lettering; the others use white. The Coordinator circle has a steel edge on black surfaces. These fills identify a position, not a phase or permission. | [Position artwork](../src/features/atlas2026/assets/color-coding-of-positions.png) · [wallet badge tokens](../src/features/atlas2026/shared/theme.ts) |
 
-The [Atlas mark](../src/features/atlas2026/assets/branding/atlas-green-white.png) is the white globe with a green figure and black outlines. Use the mark itself for branded forms and cards. For navigation, use the [shared directional arrow](../src/features/atlas2026/components/AtlasArrowIcon.tsx); for codes, use the [Z-code badge](../src/features/atlas2026/components/ZCodeBadge.tsx).
+The [Atlas mark](../src/features/atlas2026/assets/branding/ATLAS_LOGO_simple_lucidGreenBlue4.png) is the teal globe with a green figure and black outlines. Use the mark itself for branded forms and cards. For navigation, use the [shared directional arrow](../src/features/atlas2026/components/AtlasArrowIcon.tsx); for codes, use the [Z-code badge](../src/features/atlas2026/components/ZCodeBadge.tsx).
 
 ## Type, spacing and surfaces
 
