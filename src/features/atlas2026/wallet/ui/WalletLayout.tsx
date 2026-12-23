@@ -17,6 +17,10 @@ export interface WalletBandProps {
   onReplaceAvatar?: (file: File) => Promise<unknown> | unknown
   load: DomainLoad | null
   onOpenLoadTable?: () => void
+  ipsccStrain?: {
+    self: { habitat: number; work: number; socialNetworks: number } | null
+    enrollee: { habitat: number; work: number; socialNetworks: number } | null
+  } | null
 }
 
 interface WalletLayoutProps {
@@ -50,7 +54,11 @@ export default function WalletLayout({ band, cards, onOpenCard, routes }: Wallet
             />
           </div>
           <div className="atlas-navigator-profile-rail items-center justify-center">
-            <RadialLoadChart load={band.load} onClick={band.onOpenLoadTable} />
+            <RadialLoadChart
+              load={band.load}
+              dualStrain={band.ipsccStrain}
+              onClick={band.onOpenLoadTable}
+            />
           </div>
         </div>
       </div>

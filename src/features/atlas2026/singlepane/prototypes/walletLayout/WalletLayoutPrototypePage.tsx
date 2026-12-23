@@ -32,6 +32,7 @@ import {
 import { cardAgingFace } from '@/features/atlas2026/wallet/cardAgingFaces'
 import { NAVIGATOR_WALLET_CARD_ENTRIES } from '@/features/atlas2026/wallet/ui/walletCards'
 import { cardAgeStage, DEFAULT_CARD_AGING_THRESHOLDS, walletCardNumberForOverlay } from '@/features/atlas2026/wallet/domain/cardAging'
+import WalletIpsccLoadOverlay from '@/features/atlas2026/wallet/ui/WalletIpsccLoadOverlay'
 import WalletLayout from '@/features/atlas2026/wallet/ui/WalletLayout'
 import WorkspaceFrame from '../../shell/WorkspaceFrame'
 import {
@@ -39,6 +40,8 @@ import {
   FIXTURE_DISPLAY_NAME,
   FIXTURE_DUE_TASKS,
   FIXTURE_ENROLLEES,
+  FIXTURE_IPSCC_STRAIN,
+  FIXTURE_IPSCC_STRAIN_VIEW,
   FIXTURE_LOAD,
   FIXTURE_VIEWER_TIERS,
   fixtureAccount,
@@ -137,6 +140,7 @@ export default function WalletLayoutPrototypePage() {
   const [checks, setChecks] = React.useState<WalletTaskCheck[]>(() => fixtureEarlierChecks(new Date()))
   const [dueQueue, setDueQueue] = React.useState<WalletTask[]>(FIXTURE_DUE_TASKS)
   const [openRecord, setOpenRecord] = React.useState<PrototypeRecord | null>(null)
+  const [isIpsccLoadOpen, setIsIpsccLoadOpen] = React.useState(false)
   const previousDueRef = React.useRef<WalletTask[]>(FIXTURE_DUE_TASKS)
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(FIXTURE_DISPLAY_NAME), [])
   const account = React.useMemo(() => fixtureAccount(viewerTier), [viewerTier])
@@ -260,7 +264,9 @@ export default function WalletLayoutPrototypePage() {
             metaLines: fixtureMetaLines(seesEnrollees),
             isUploadingAvatar: false,
             avatarUploadError: null,
-            load: FIXTURE_LOAD
+            load: FIXTURE_LOAD,
+            ipsccStrain: FIXTURE_IPSCC_STRAIN,
+            onOpenLoadTable: () => setIsIpsccLoadOpen(true)
           }}
           cards={FIXTURE_CARDS}
           onOpenCard={(cardId) => {
@@ -344,6 +350,13 @@ export default function WalletLayoutPrototypePage() {
               </div>
             </div>
           </div>
+        ) : null}
+        {isIpsccLoadOpen ? (
+          <WalletIpsccLoadOverlay
+            isOpen={isIpsccLoadOpen}
+            view={FIXTURE_IPSCC_STRAIN_VIEW}
+            onClose={() => setIsIpsccLoadOpen(false)}
+          />
         ) : null}
       </div>
     </WorkspaceFrame>

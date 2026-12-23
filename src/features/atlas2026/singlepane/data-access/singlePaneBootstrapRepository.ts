@@ -287,27 +287,18 @@ export function projectRememberedEnrollee(profile: SinglePaneEnrolleeProfileReco
 /** Narrow enrollee list for My Wallet person circles. Does not load domain loads or strip logs. */
 export async function loadWalletAssignedEnrollees(role: AtlasRole): Promise<EnrolleeProfile[]> {
   if (role === 'partner' || !hasSupabaseConfig || !supabase || !isSinglePaneSupabaseBootstrapEnabled) return []
-  const [profiles, navigatorAssignedEnrollees, navigatorPersonId] = await Promise.all([
+  const [profiles, assignedEnrollees, personId] = await Promise.all([
     withOptionalSupabaseFallback('singlepane.walletEnrolleeProfiles', () => fetchSinglePaneEnrolleeProfiles(supabase), []),
-    isNavigatorTier(role)
-      ? withOptionalSupabaseFallback('singlepane.navigatorAssignedEnrollees', () => fetchNavigatorAssignedEnrollees(supabase), [])
-      : Promise.resolve([]),
-    isNavigatorTier(role)
-      ? withOptionalSupabaseFallback('singlepane.navigatorPersonFromMetadata', () => resolveSessionPersonIdFromMetadata(), null)
-      : Promise.resolve(null)
+    withOptionalSupabaseFallback('singlepane.navigatorAssignedEnrollees', () => fetchNavigatorAssignedEnrollees(supabase), []),
+    withOptionalSupabaseFallback('singlepane.navigatorPersonFromMetadata', () => resolveSessionPersonIdFromMetadata(), null)
   ])
-  const navigatorEnrollmentIds =
-    isNavigatorTier(role)
-      ? new Set(
-          navigatorAssignedEnrollees
-            .filter((record) => (navigatorPersonId ? record.navigatorPersonId === navigatorPersonId : true))
-            .map((record) => record.enrollmentId)
-        )
-      : null
-  const visibleProfiles =
-    isNavigatorTier(role)
-      ? profiles.filter((profile) => navigatorEnrollmentIds?.has(profile.enrollmentId))
-      : profiles
+  // Keep enrollments whose current assignment names the signed-in person.
+  const navigatorEnrollmentIds = new Set(
+    assignedEnrollees
+      .filter((record) => Boolean(personId) && record.navigatorPersonId === personId)
+      .map((record) => record.enrollmentId)
+  )
+  const visibleProfiles = profiles.filter((profile) => navigatorEnrollmentIds.has(profile.enrollmentId))
   return dedupeProfilesByEnrollmentId(visibleProfiles).map(toEnrolleeProfile)
 }
 

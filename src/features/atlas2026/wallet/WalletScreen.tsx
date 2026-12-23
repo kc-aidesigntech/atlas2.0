@@ -23,7 +23,6 @@ export default function WalletScreen() {
     replaceAccountProfileImage,
     currentNavigatorName,
     navigatorAggregateLoad,
-    enrollees,
     navigatorEnrollmentAssignments,
     navigatorEnrollmentAssignmentsError,
     viewerCanAccessAssignmentBoard,
@@ -71,21 +70,18 @@ export default function WalletScreen() {
     setActiveMenu
   } = session
 
-  const [walletEnrollees, setWalletEnrollees] = React.useState<EnrolleeProfile[]>(enrollees)
+  const [walletEnrollees, setWalletEnrollees] = React.useState<EnrolleeProfile[]>([])
   React.useEffect(() => {
-    if (enrollees.length) {
-      setWalletEnrollees(enrollees)
-      return
-    }
     if (!hasPermission('enrollee_profile.write') && !hasPermission('wallet.access')) return
     let cancelled = false
+    // My Wallet person circles list the signed-in person's current assignments.
     void loadWalletAssignedEnrollees(viewerRole).then((rows) => {
       if (!cancelled) setWalletEnrollees(rows)
     })
     return () => {
       cancelled = true
     }
-  }, [enrollees, hasPermission, viewerRole])
+  }, [hasPermission, viewerRole])
 
   const isNavigatorUi = isNavigatorExperience(viewerRole)
   const canClaimPickup = viewerCanUseAssignmentActions && hasPermission('pickup.claim')

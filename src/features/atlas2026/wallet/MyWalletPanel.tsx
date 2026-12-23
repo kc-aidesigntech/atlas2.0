@@ -42,6 +42,8 @@ import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
 import NavigatorCardOverlay from './ui/NavigatorCardOverlay'
 import WalletAssignmentsOverlay from './ui/WalletAssignmentsOverlay'
 import { NAVIGATOR_WALLET_CARD_ENTRIES, type WalletCardTarget } from './ui/walletCards'
+import { useIpsccDomainStrain } from './hooks/useIpsccDomainStrain'
+import WalletIpsccLoadOverlay from './ui/WalletIpsccLoadOverlay'
 import WalletLayout from './ui/WalletLayout'
 import WalletPriorityTaskOverlay, { type WalletPriorityDraft } from './ui/WalletPriorityTaskOverlay'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
@@ -184,6 +186,7 @@ export default function MyWalletPanel({
   /** The supervisor form a pad row opened, and the navigator that row named. */
   const [openSupervisor, setOpenSupervisor] = React.useState<{ overlayId: SupervisorProfileOverlayKey; navigatorId: string } | null>(null)
   const [isAssignmentsOpen, setIsAssignmentsOpen] = React.useState(false)
+  const [isIpsccLoadOpen, setIsIpsccLoadOpen] = React.useState(false)
   const [selectedPersonId, setSelectedPersonId] = React.useState<string | null>(null)
 
   // The same fn_my_tier row the role view uses. The pane role fills in until that call answers.
@@ -219,6 +222,11 @@ export default function MyWalletPanel({
   // A chosen person who is no longer among the circles filters nothing.
   const shownSelectedPersonId = people.some((person) => person.id === selectedPersonId) ? selectedPersonId : null
 
+  const ipsccStrain = useIpsccDomainStrain({
+    selfAssessments: navigator.ipsSelfAssessments,
+    encounters: navigator.ipsccEncounterSubmissions ?? [],
+    privacy: navigator.ipsccEnrolleeFeedbackPrivacy
+  })
   // The workspace merges pilot seed records into these four lists. The pad reads only the records a person saved,
   // so a seed dated today does not hide a form that has no record.
   const savedRecords = React.useMemo(() => {
@@ -386,7 +394,11 @@ export default function MyWalletPanel({
           avatarUploadError,
           onReplaceAvatar,
           load: navigator.aggregateLoad,
-          onOpenLoadTable: navigator.onOpenLoadTable
+          ipsccStrain: {
+            self: ipsccStrain.selfLoad,
+            enrollee: ipsccStrain.enrolleeLoad
+          },
+          onOpenLoadTable: () => setIsIpsccLoadOpen(true)
         }}
         cards={cards}
         onOpenCard={(cardId) => setOpenCard(cardEntries.find((entry) => entry.card.id === cardId)?.target ?? null)}
@@ -452,6 +464,13 @@ export default function MyWalletPanel({
         />
         </React.Suspense>
       </div>
+      {isIpsccLoadOpen ? (
+        <WalletIpsccLoadOverlay
+          isOpen={isIpsccLoadOpen}
+          view={ipsccStrain}
+          onClose={() => setIsIpsccLoadOpen(false)}
+        />
+      ) : null}
       {openCard ? (
         <NavigatorCardOverlay
           key={`${openCard.overlayId}:${openCard.enrolleeId ?? ''}`}

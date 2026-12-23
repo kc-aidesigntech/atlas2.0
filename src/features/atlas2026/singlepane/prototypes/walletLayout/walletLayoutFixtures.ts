@@ -3,6 +3,10 @@
  * is invented. The page reads this module and sends no request.
  */
 import type { AccountSettings, DomainLoad } from '@/features/atlas2026/shared/contracts'
+import {
+  DEFAULT_IPSCC_DOMAIN_CROSSWALK,
+  type IpsccDomainStrainView
+} from '@/features/atlas2026/wallet/domain/ipsccDomainStrain'
 import { TIER_DEFINITIONS, type TierKey, type TierStanding } from '@/features/atlas2026/shared/tiers'
 import type { WalletSponsee } from '@/features/atlas2026/wallet/domain/walletSponsees'
 import type { WalletTaskCheck } from '@/features/atlas2026/wallet/domain/walletTaskChecks'
@@ -38,6 +42,79 @@ export const FIXTURE_LOAD: DomainLoad = {
   habitat: 4.2,
   work: 3.1,
   socialNetworks: 5.4
+}
+
+/** Dual-series strain on the three spokes: higher numbers are worse. */
+export const FIXTURE_IPSCC_STRAIN = {
+  self: { habitat: 2.1, work: 2.8, socialNetworks: 3.4 },
+  enrollee: { habitat: 2.4, work: 3.9, socialNetworks: 3.1 }
+}
+
+function fixtureCompetency(key: (typeof DEFAULT_IPSCC_DOMAIN_CROSSWALK)[number]['competencyKey'], self: number, enrollee: number) {
+  const row = DEFAULT_IPSCC_DOMAIN_CROSSWALK.find((entry) => entry.competencyKey === key)!
+  const disparity = Number(Math.abs(self - enrollee).toFixed(2))
+  return {
+    competencyKey: row.competencyKey,
+    label: row.label,
+    mappedDomain: row.mappedDomain,
+    selfMovingAverage: self,
+    selfLastThree: [self, Number((self + 0.2).toFixed(2)), Number((self - 0.1).toFixed(2))],
+    enrolleeMovingAverage: enrollee,
+    enrolleeLastThree: [enrollee, Number((enrollee - 0.1).toFixed(2)), Number((enrollee + 0.2).toFixed(2))],
+    disparity,
+    coachingNeeded: disparity >= 1
+  }
+}
+
+/** Invented spoke scores for the prototype overlay. */
+export const FIXTURE_IPSCC_STRAIN_VIEW: IpsccDomainStrainView = {
+  spokes: [
+    {
+      domain: 'habitat',
+      label: 'habitat',
+      selfMovingAverage: 2.1,
+      enrolleeMovingAverage: 2.4,
+      disparity: 0.3,
+      coachingNeeded: false,
+      competencies: [
+        fixtureCompetency('competency_3_worldview_awareness', 2.0, 2.3),
+        fixtureCompetency('competency_8_self_reflection', 2.2, 2.5)
+      ]
+    },
+    {
+      domain: 'work',
+      label: 'work',
+      selfMovingAverage: 2.8,
+      enrolleeMovingAverage: 3.9,
+      disparity: 1.1,
+      coachingNeeded: true,
+      competencies: [
+        fixtureCompetency('competency_2_learning_together', 2.6, 3.8),
+        fixtureCompetency('competency_6_hope_and_possibility', 2.9, 4.0),
+        fixtureCompetency('competency_7_moving_towards', 2.9, 3.9)
+      ]
+    },
+    {
+      domain: 'socialNetworks',
+      label: 'social networks',
+      selfMovingAverage: 3.4,
+      enrolleeMovingAverage: 3.1,
+      disparity: 0.3,
+      coachingNeeded: false,
+      competencies: [
+        fixtureCompetency('competency_1_connection', 3.2, 3.0),
+        fixtureCompetency('competency_4_relationship_focus', 3.5, 3.1),
+        fixtureCompetency('competency_5_mutuality', 3.4, 3.2),
+        fixtureCompetency('competency_9_feedback', 3.6, 3.0),
+        fixtureCompetency('competency_10_co_reflection', 3.3, 3.2)
+      ]
+    }
+  ],
+  selfLoad: FIXTURE_IPSCC_STRAIN.self,
+  enrolleeLoad: FIXTURE_IPSCC_STRAIN.enrollee,
+  enrolleeAveragesRevealed: true,
+  enrolleeSubmissionCount: 12,
+  privacyFloor: 10
 }
 
 /** The top band's count lines. The enrollee count is left out for a viewer who is shown no enrollee tasks. */

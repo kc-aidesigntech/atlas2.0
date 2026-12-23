@@ -10,6 +10,7 @@ import type {
 } from '@/features/atlas2026/shared/contracts'
 import { LEGACY_COMPETENCY_ALIGNED_INSTRUMENT } from '@/features/atlas2026/singlepane/data/intentionalPeerSupportCatalog'
 import { hasSupabaseConfig, supabase } from '@/lib/supabaseClient'
+import { toSupabaseErrorMessage } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 
 function records() {
   if (!hasSupabaseConfig || !supabase) throw new Error('Sign in to save navigator records.')
@@ -76,9 +77,9 @@ export async function saveNavigatorIpsccEncounterSubmission(
     instrument_key: record.instrument || LEGACY_COMPETENCY_ALIGNED_INSTRUMENT,
     encounter_note: record.note
   })
-  if (error) throw error
+  if (error) throw new Error(toSupabaseErrorMessage(error, 'Unable to save this encounter.'))
   const receipt = await records().rpc('fn_my_navigator_encounters').eq('id', id).single()
-  if (receipt.error) throw receipt.error
+  if (receipt.error) throw new Error(toSupabaseErrorMessage(receipt.error, 'Unable to load the saved encounter.'))
   return mapEncounter(receipt.data as Record<string, unknown>)
 }
 

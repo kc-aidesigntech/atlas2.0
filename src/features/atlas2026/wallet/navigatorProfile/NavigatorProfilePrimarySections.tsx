@@ -23,6 +23,7 @@ import IpsPointOfCareSurvey, {
   type PointOfCareScoreList
 } from '@/features/atlas2026/singlepane/components/IpsPointOfCareSurvey'
 import { IPS_COMPETENCY_SCALE_INSTRUMENT } from '@/features/atlas2026/singlepane/data/intentionalPeerSupportCatalog'
+import { toSupabaseErrorMessage } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 import {
   CREATE_HISTORY_FIELDS,
   createRecordId,
@@ -50,7 +51,7 @@ async function runSave(
     setMessage(successMessage)
   } catch (error) {
     setState('error')
-    setMessage(error instanceof Error ? error.message : 'Unable to save this entry.')
+    setMessage(toSupabaseErrorMessage(error, 'Unable to save this entry.'))
   }
 }
 

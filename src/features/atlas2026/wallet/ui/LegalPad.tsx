@@ -2,8 +2,9 @@
  * The legal pad that holds My Wallet's task list: a black header with the
  * Atlas logo, a ruled white page with a red margin line, and colored tabs
  * hanging under the page. The tab behavior comes from the shared Radix `Tabs`
- * wrapper; the pad look, the round checkboxes, the chainlink on a linked row,
- * the row flags and the three row kinds are defined in this file and nowhere else.
+ * wrapper; the pad look, the round checkboxes, the arrow inside a linked row's
+ * checkbox, the chainlink on a linked row, the row flags and the three row
+ * kinds are defined in this file and nowhere else.
  */
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
@@ -93,6 +94,28 @@ export default function LegalPad({ tabs, activeTabKey, onSelectTab, pageRef, pag
   )
 }
 
+/** The round checkbox printed in a pad row's margin. */
+function PadCheckboxCircle({
+  checked = false,
+  focusClassName,
+  children
+}: {
+  checked?: boolean
+  focusClassName?: string
+  children?: React.ReactNode
+}) {
+  return (
+    <span
+      aria-hidden
+      data-pad-checkbox=""
+      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 ${focusClassName ?? ''}`}
+      style={checked ? { backgroundColor: SP_COLORS.yellow, borderColor: '#00000080' } : { borderColor: '#00000073' }}
+    >
+      {children}
+    </span>
+  )
+}
+
 interface PadCheckRowProps {
   checked: boolean
   onToggle: () => void
@@ -121,13 +144,12 @@ export function PadCheckRow({
     <label className={`flex items-center ${disabled ? 'cursor-default' : 'cursor-pointer'}`} style={{ height: ROW_PX }}>
       <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
         <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} disabled={disabled} />
-        <span
-          aria-hidden
-          className="flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black"
-          style={checked ? { backgroundColor: SP_COLORS.yellow, borderColor: '#00000080' } : { borderColor: '#00000073' }}
+        <PadCheckboxCircle
+          checked={checked}
+          focusClassName="peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black"
         >
           {checked ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} color={INK_COLOR} /> : null}
-        </span>
+        </PadCheckboxCircle>
       </span>
       <span
         className={`flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px] ${
@@ -155,7 +177,7 @@ interface PadLinkRowProps {
   children: React.ReactNode
 }
 
-/** One ruled row that is a button: an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. */
+/** One ruled row that is a button: a round checkbox with an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. */
 export function PadLinkRow({ onPress, trailing, actions, flag = null, children }: PadLinkRowProps) {
   const link = (
     <button
@@ -166,8 +188,11 @@ export function PadLinkRow({ onPress, trailing, actions, flag = null, children }
       style={{ height: ROW_PX, color: INK_COLOR }}
     >
       <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
-        {/* `brightness(0)` prints the arrow image black on the white page. */}
-        <AtlasArrowIcon direction="right" className="h-4 w-4 shrink-0" style={{ filter: 'brightness(0)' }} />
+        {/* The arrow in the checkbox marks a row that opens a record to complete. */}
+        <PadCheckboxCircle>
+          {/* `brightness(0)` prints the arrow image black on the white page. */}
+          <AtlasArrowIcon direction="right" className="h-3.5 w-3.5 shrink-0" style={{ filter: 'brightness(0)' }} />
+        </PadCheckboxCircle>
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px]">{children}</span>
       {trailing ? <span className="shrink-0 whitespace-nowrap pr-3 text-[12px] opacity-60">{trailing}</span> : null}

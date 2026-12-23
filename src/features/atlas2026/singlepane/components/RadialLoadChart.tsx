@@ -1,22 +1,37 @@
 /**
  * Compact radial load visualization for habitat/work/social domains used by
  * profile and station panels, with optional click-through behavior.
+ * My Wallet passes dualStrain so the same spokes overlay self-assessment
+ * strain and enrollee Intentional Peer Support Core Competencies (IPSCC) strain.
  */
 import React from 'react'
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts'
 import type { DomainLoad } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 
+interface RadialStrainLoad {
+  habitat: number
+  work: number
+  socialNetworks: number
+}
+
 interface RadialLoadChartProps {
   load: DomainLoad | null
   onClick?: () => void
   size?: 'default' | 'large'
+  /** When set, the chart overlays self-assessment strain and enrollee strain on the three spokes. */
+  dualStrain?: {
+    self: RadialStrainLoad | null
+    enrollee: RadialStrainLoad | null
+  } | null
 }
 
 interface ChartAxisPoint {
   axis: string
   label: string
   value: number
+  self?: number
+  enrollee?: number
 }
 
 interface RadarPoint {
@@ -247,10 +262,17 @@ function SpectrumRadarShape(props: {
   )
 }
 
-export default function RadialLoadChart({ load, onClick, size = 'default' }: RadialLoadChartProps) {
-  const habitat = load?.habitat || 0
-  const work = load?.work || 0
-  const social = load?.socialNetworks || 0
+export default function RadialLoadChart({ load, onClick, size = 'default', dualStrain = null }: RadialLoadChartProps) {
+  const isDualStrain = Boolean(dualStrain)
+  const habitat = isDualStrain ? 0 : load?.habitat || 0
+  const work = isDualStrain ? 0 : load?.work || 0
+  const social = isDualStrain ? 0 : load?.socialNetworks || 0
+  const selfHabitat = dualStrain?.self?.habitat || 0
+  const selfWork = dualStrain?.self?.work || 0
+  const selfSocial = dualStrain?.self?.socialNetworks || 0
+  const enrolleeHabitat = dualStrain?.enrollee?.habitat || 0
+  const enrolleeWork = dualStrain?.enrollee?.work || 0
+  const enrolleeSocial = dualStrain?.enrollee?.socialNetworks || 0
   const habitatSocialBlend = (habitat + social) / 2
   const socialWorkBlend = (social + work) / 2
   const workHabitatBlend = (work + habitat) / 2
@@ -261,20 +283,35 @@ export default function RadialLoadChart({ load, onClick, size = 'default' }: Rad
     socialWorkBlend,
     work,
     workHabitatBlend,
+    selfHabitat,
+    selfWork,
+    selfSocial,
+    enrolleeHabitat,
+    enrolleeWork,
+    enrolleeSocial,
     1
   )
-  const chartDomainMax = Math.max(6, Math.min(9, Math.ceil(maxDomainValue + 2)))
+  const chartDomainMax = isDualStrain ? 5 : Math.max(6, Math.min(9, Math.ceil(maxDomainValue + 2)))
 
   // Keep vertex order aligned with domain-spectrum controls so clockwise
   // orientation is consistent anywhere we render habitat/social/work.
-  const data: ChartAxisPoint[] = [
-    { axis: 'habitat', label: 'habitat', value: habitat },
-    { axis: 'habitat-social-blend', label: '', value: habitatSocialBlend },
-    { axis: 'social-networks', label: 'social networks', value: social },
-    { axis: 'social-work-blend', label: '', value: socialWorkBlend },
-    { axis: 'work', label: 'work', value: work },
-    { axis: 'work-habitat-blend', label: '', value: workHabitatBlend }
-  ]
+  const data: ChartAxisPoint[] = isDualStrain
+    ? [
+        { axis: 'habitat', label: 'habitat', value: Math.max(selfHabitat, enrolleeHabitat), self: selfHabitat, enrollee: enrolleeHabitat },
+        { axis: 'habitat-social-blend', label: '', value: Math.max((selfHabitat + selfSocial) / 2, (enrolleeHabitat + enrolleeSocial) / 2), self: (selfHabitat + selfSocial) / 2, enrollee: (enrolleeHabitat + enrolleeSocial) / 2 },
+        { axis: 'social-networks', label: 'social networks', value: Math.max(selfSocial, enrolleeSocial), self: selfSocial, enrollee: enrolleeSocial },
+        { axis: 'social-work-blend', label: '', value: Math.max((selfSocial + selfWork) / 2, (enrolleeSocial + enrolleeWork) / 2), self: (selfSocial + selfWork) / 2, enrollee: (enrolleeSocial + enrolleeWork) / 2 },
+        { axis: 'work', label: 'work', value: Math.max(selfWork, enrolleeWork), self: selfWork, enrollee: enrolleeWork },
+        { axis: 'work-habitat-blend', label: '', value: Math.max((selfWork + selfHabitat) / 2, (enrolleeWork + enrolleeHabitat) / 2), self: (selfWork + selfHabitat) / 2, enrollee: (enrolleeWork + enrolleeHabitat) / 2 }
+      ]
+    : [
+        { axis: 'habitat', label: 'habitat', value: habitat },
+        { axis: 'habitat-social-blend', label: '', value: habitatSocialBlend },
+        { axis: 'social-networks', label: 'social networks', value: social },
+        { axis: 'social-work-blend', label: '', value: socialWorkBlend },
+        { axis: 'work', label: 'work', value: work },
+        { axis: 'work-habitat-blend', label: '', value: workHabitatBlend }
+      ]
   const axisLabelMap = React.useMemo(() => new Map(data.map((point) => [point.axis, point.label])), [data])
   const tickCount = Math.min(Math.max(Math.ceil(chartDomainMax), 3), 6)
   const Wrapper = onClick ? 'button' : 'div'
@@ -320,7 +357,7 @@ export default function RadialLoadChart({ load, onClick, size = 'default' }: Rad
       className={`${layoutClasses} relative overflow-visible ${wrapperClassName} ${
         onClick ? 'cursor-pointer rounded-[28px] transition-opacity hover:opacity-90' : ''
       }`}
-      aria-label={onClick ? 'Open radial load source table' : undefined}
+      aria-label={onClick ? (isDualStrain ? 'Open competency strain scores' : 'Open radial load source table') : undefined}
       onMouseEnter={(e) => setLoadScaleTooltip({ x: e.clientX, y: e.clientY })}
       onMouseMove={(e) => setLoadScaleTooltip({ x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setLoadScaleTooltip(null)}
@@ -358,36 +395,77 @@ export default function RadialLoadChart({ load, onClick, size = 'default' }: Rad
                 axisLine={false}
                 tickLine={false}
               />
-              <Radar
-                dataKey="value"
-                stroke="transparent"
-                fill={SP_COLORS.white}
-                fillOpacity={0.5}
-                strokeOpacity={1}
-                strokeWidth={radarStrokeWidth}
-                isAnimationActive={false}
-                dot={false}
-                shape={(shapeProps) => (
-                  <SpectrumRadarShape
-                    points={shapeProps.points as RadarPoint[]}
-                    fill={shapeProps.fill as string}
-                    fillOpacity={shapeProps.fillOpacity as number}
-                    strokeWidth={shapeProps.strokeWidth as number}
-                    dotRadius={radarDotRadius}
-                    lowHex={loadScaleLowHex}
-                    midHex={loadScaleMidHex}
-                    highHex={loadScaleHighHex}
-                    valueMin={1}
-                    valueMax={9}
-                    gradientPrefix={radarGradientPrefix}
-                  />
-                )}
-              />
+              {isDualStrain ? (
+                <>
+                  {dualStrain?.self ? (
+                    <Radar
+                      name="Self"
+                      dataKey="self"
+                      stroke={SP_COLORS.blue}
+                      fill={SP_COLORS.blue}
+                      fillOpacity={0.28}
+                      strokeWidth={radarStrokeWidth}
+                      isAnimationActive={false}
+                      dot={{ r: radarDotRadius, fill: SP_COLORS.blue, stroke: SP_COLORS.white, strokeWidth: 1 }}
+                    />
+                  ) : null}
+                  {dualStrain?.enrollee ? (
+                    <Radar
+                      name="Enrollee"
+                      dataKey="enrollee"
+                      stroke={SP_COLORS.red}
+                      fill={SP_COLORS.red}
+                      fillOpacity={0.16}
+                      strokeWidth={radarStrokeWidth}
+                      isAnimationActive={false}
+                      dot={{ r: radarDotRadius, fill: SP_COLORS.red, stroke: SP_COLORS.white, strokeWidth: 1 }}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <Radar
+                  dataKey="value"
+                  stroke="transparent"
+                  fill={SP_COLORS.white}
+                  fillOpacity={0.5}
+                  strokeOpacity={1}
+                  strokeWidth={radarStrokeWidth}
+                  isAnimationActive={false}
+                  dot={false}
+                  shape={(shapeProps) => (
+                    <SpectrumRadarShape
+                      points={shapeProps.points as RadarPoint[]}
+                      fill={shapeProps.fill as string}
+                      fillOpacity={shapeProps.fillOpacity as number}
+                      strokeWidth={shapeProps.strokeWidth as number}
+                      dotRadius={radarDotRadius}
+                      lowHex={loadScaleLowHex}
+                      midHex={loadScaleMidHex}
+                      highHex={loadScaleHighHex}
+                      valueMin={1}
+                      valueMax={9}
+                      gradientPrefix={radarGradientPrefix}
+                    />
+                  )}
+                />
+              )}
             </RadarChart>
           </ResponsiveContainer>
         </div>
       </div>
-      {loadScaleTooltip ? (
+      {isDualStrain ? (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-3 text-[11px] text-[#9eacb9]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SP_COLORS.blue }} />
+            Self
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: SP_COLORS.red }} />
+            Enrollee
+          </span>
+        </div>
+      ) : null}
+      {loadScaleTooltip && !isDualStrain ? (
         <div
           className="pointer-events-none fixed z-[80] w-[min(92vw,240px)] rounded-[14px] border px-3 py-2.5 shadow-lg"
           style={{
@@ -433,7 +511,9 @@ export default function RadialLoadChart({ load, onClick, size = 'default' }: Rad
         </div>
       ) : null}
       {onClick ? (
-        <small className={helperClassName}>click chart to inspect source rows</small>
+        <small className={helperClassName}>
+          {isDualStrain ? 'click chart to inspect competency scores' : 'click chart to inspect source rows'}
+        </small>
       ) : null}
     </Wrapper>
   )
