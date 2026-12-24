@@ -123,23 +123,6 @@ export interface RouteCandidateParentSummaryRecord {
   matchedChildZCodes: string[];
 }
 
-export interface PartnerLoadBreakdownRecord {
-  subjectId: string;
-  subjectLabel: string;
-  sourceKind: "partnerSurvey";
-  sourceLabel: string;
-  habitatTotal: number;
-  workTotal: number;
-  socialNetworksTotal: number;
-  rows: Array<{
-    id: string;
-    zCodeGroup: string;
-    parentCode: string;
-    mappedDomain: "habitat" | "work" | "socialNetworks";
-    rawCount: number;
-  }>;
-}
-
 export interface SinglePaneEnrollmentRequestRecord {
   id: string;
   submittedAt: string;
@@ -793,88 +776,77 @@ export async function fetchSinglePaneRouteCandidates(
   );
 }
 
-export async function fetchPartnerLoadBreakdown(client: AnySupabaseClient) {
-  const { data, error } = await (client as SupabaseClient<any>)
-    .schema("atlas")
-    .from("partner_z_code_capabilities")
-    .select("partner_id,z_code_id,z_codes!inner(z_group)")
-    .eq("is_active", true)
-    .eq("relation_type", "specialize");
-  if (error) throw error;
+export interface PartnerCapacitySourceRecord {
+  partnerId: string;
+  organizationName: string;
+  burdenScores: Array<{ zCode: string; burdenScore: number }>;
+  specialtyZCodes: string[];
+}
 
-  const groupCounts = new Map<number, number>();
-  for (const row of data || []) {
-    const record = asRecord(row);
-    const zCodesRecord = asRecord(record.z_codes);
-    const groupValue = Number(zCodesRecord.z_group || 0);
-    if (!Number.isFinite(groupValue) || groupValue <= 0) continue;
-    groupCounts.set(groupValue, (groupCounts.get(groupValue) || 0) + 1);
+function normalizePartnerOrganizationName(value: string) {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export async function fetchPartnerCapacitySource(
+  client: AnySupabaseClient,
+  options: { partnerId?: string | null; organizationName?: string | null },
+): Promise<PartnerCapacitySourceRecord | null> {
+  const requestedPartnerId = (options.partnerId || "").trim();
+  const organizationName = (options.organizationName || "").trim();
+  let partnerId = requestedPartnerId && requestedPartnerId !== "local-partner-profile" ? requestedPartnerId : "";
+  let resolvedOrganizationName = organizationName;
+
+  if (!partnerId && organizationName) {
+    const { data: partnerRows, error: partnerError } = await (client as SupabaseClient<any>)
+      .schema("atlas")
+      .from("partners")
+      .select("id,organization_name")
+      .eq("organization_name_normalized", normalizePartnerOrganizationName(organizationName))
+      .limit(1);
+    if (partnerError) throw partnerError;
+    const partnerRow = asRecord((partnerRows || [])[0]);
+    partnerId = typeof partnerRow.id === "string" ? partnerRow.id : "";
+    if (typeof partnerRow.organization_name === "string" && partnerRow.organization_name.trim()) {
+      resolvedOrganizationName = partnerRow.organization_name.trim();
+    }
   }
 
-  const groups = Array.from(groupCounts.keys()).sort((left, right) => left - right);
-  if (!groups.length) {
-    return {
-      subjectId: "partner-network",
-      subjectLabel: "Partner network",
-      sourceKind: "partnerSurvey",
-      sourceLabel: "Supabase partner capability network",
-      habitatTotal: 0,
-      workTotal: 0,
-      socialNetworksTotal: 0,
-      rows: [],
-    } satisfies PartnerLoadBreakdownRecord;
-  }
+  if (!partnerId) return null;
 
-  const { data: headerRows, error: headerError } = await (client as SupabaseClient<any>)
-    .schema("atlas")
-    .from("z_code_headers")
-    .select("z_group")
-    .in("z_group", groups);
-  if (headerError) throw headerError;
-
-  const validGroups = new Set(
-    (headerRows || [])
-      .map((row) => Number(asRecord(row).z_group || 0))
-      .filter((value) => Number.isFinite(value) && value > 0),
-  );
-
-  const rows = groups
-    .filter((groupValue) => validGroups.has(groupValue))
-    .map((groupValue) => {
-      const parentCode = `Z${String(groupValue).padStart(2, "0")}`;
-      const mappedDomain =
-        groupValue >= 55 && groupValue <= 57
-          ? "work"
-          : groupValue >= 58 && groupValue <= 59
-            ? "habitat"
-            : "socialNetworks";
-      return {
-        id: `partner-network:${parentCode}`,
-        zCodeGroup: parentCode,
-        parentCode,
-        mappedDomain,
-        rawCount: groupCounts.get(groupValue) || 0,
-      } satisfies PartnerLoadBreakdownRecord["rows"][number];
-    });
-
-  const totals = rows.reduce(
-    (acc, row) => {
-      acc[row.mappedDomain] += row.rawCount;
-      return acc;
-    },
-    { habitat: 0, work: 0, socialNetworks: 0 },
-  );
+  const [{ data: scoreRows, error: scoreError }, { data: specialtyRows, error: specialtyError }] = await Promise.all([
+    (client as SupabaseClient<any>)
+      .schema("atlas")
+      .from("partner_z_code_burden_scores")
+      .select("z_code,burden_score")
+      .eq("partner_id", partnerId),
+    (client as SupabaseClient<any>)
+      .schema("atlas")
+      .from("partner_z_code_capabilities")
+      .select("z_code_id,z_codes!inner(z_code)")
+      .eq("partner_id", partnerId)
+      .eq("is_active", true)
+      .eq("relation_type", "specialize"),
+  ]);
+  if (scoreError) throw scoreError;
+  if (specialtyError) throw specialtyError;
 
   return {
-    subjectId: "partner-network",
-    subjectLabel: "Partner network",
-    sourceKind: "partnerSurvey",
-    sourceLabel: "Supabase partner capability network",
-    habitatTotal: totals.habitat,
-    workTotal: totals.work,
-    socialNetworksTotal: totals.socialNetworks,
-    rows,
-  } satisfies PartnerLoadBreakdownRecord;
+    partnerId,
+    organizationName: resolvedOrganizationName || partnerId,
+    burdenScores: (scoreRows || []).flatMap((row) => {
+      const record = asRecord(row);
+      const zCode = typeof record.z_code === "string" ? record.z_code : "";
+      const burdenScore = Number(record.burden_score);
+      if (!zCode || !Number.isFinite(burdenScore)) return [];
+      return [{ zCode, burdenScore }];
+    }),
+    specialtyZCodes: (specialtyRows || []).flatMap((row) => {
+      const record = asRecord(row);
+      const zCodesRecord = asRecord(record.z_codes);
+      const zCode = typeof zCodesRecord.z_code === "string" ? zCodesRecord.z_code : "";
+      return zCode ? [zCode] : [];
+    }),
+  };
 }
 
 export async function fetchSinglePaneEnrollmentRequests(client: AnySupabaseClient) {

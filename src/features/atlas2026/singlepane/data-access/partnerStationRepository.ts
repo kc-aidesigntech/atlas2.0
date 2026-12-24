@@ -3,10 +3,13 @@ import type {
   DomainLoadBreakdown,
   PartnerStationProfile
 } from '@/features/atlas2026/shared/contracts'
-import { fetchPartnerLoadBreakdown } from '@atlas/shared'
+import { fetchPartnerCapacitySource } from '@atlas/shared'
 import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled, supabase } from '@/lib/supabaseClient'
 import { ensurePartnerIdentifierRecordForSurvey } from '@/features/atlas2026/singlepane/data-access/partnerServiceCapacityRepository'
-import { toNormalizedRadialDomainLoad } from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
+import {
+  buildPartnerCapacityLoadBreakdown,
+  toNormalizedRadialDomainLoad
+} from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
 import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 import { splitFullName } from '@/features/atlas2026/singlepane/personNameUtils'
 
@@ -18,14 +21,36 @@ export interface NavigatorStationContext {
   countyName: string | null
 }
 
-export async function loadPartnerRadialLoad(): Promise<DomainLoad | null> {
-  const breakdown = await loadPartnerRadialLoadBreakdown()
+export async function loadPartnerRadialLoad(options?: {
+  partnerId?: string | null
+  organizationName?: string | null
+}): Promise<DomainLoad | null> {
+  const breakdown = await loadPartnerRadialLoadBreakdown(options)
   return toNormalizedRadialDomainLoad(breakdown)
 }
 
-export async function loadPartnerRadialLoadBreakdown(): Promise<DomainLoadBreakdown | null> {
+export async function loadPartnerRadialLoadBreakdown(options?: {
+  partnerId?: string | null
+  organizationName?: string | null
+}): Promise<DomainLoadBreakdown | null> {
   if (!hasSupabaseConfig || !supabase || !isSinglePaneSupabaseBootstrapEnabled) return null
-  return withOptionalSupabaseFallback('singlepane.partnerLoadBreakdown', () => fetchPartnerLoadBreakdown(supabase), null)
+  const partnerId = options?.partnerId || ''
+  const organizationName = options?.organizationName || ''
+  return withOptionalSupabaseFallback(
+    `singlepane.partnerLoadBreakdown:${partnerId || organizationName || 'unscoped'}`,
+    async () => {
+      // Capacity rows stay on this partner; the chart does not aggregate the whole network.
+      const source = await fetchPartnerCapacitySource(supabase, { partnerId, organizationName })
+      if (!source) return null
+      return buildPartnerCapacityLoadBreakdown({
+        subjectId: source.partnerId,
+        subjectLabel: source.organizationName,
+        burdenScores: source.burdenScores,
+        specialtyZCodes: source.specialtyZCodes
+      })
+    },
+    null
+  )
 }
 
 function normalizeOrganizationName(value: string) {

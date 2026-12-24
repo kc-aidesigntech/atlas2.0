@@ -249,7 +249,7 @@ Use these expectations when the demo identity can read all five seeded enrollmen
 - **Active dots** for SV, SP, and YP-FEP (the three with route assignments to the Harborview station).
 - **Success history**: one record — SV reached renewal.
 - **Station markers**: completed Harborview stops for SV (3), SP (2), and YP-FEP (1) via `atlas.v_enrollment_station_markers`.
-- **Radial load**: partner capability network signal from the seeded Harborview specialization rows; enrollee radial loads from the per-phenotype Z-code sets above.
+- **Radial load**: Harborview **My Station** uses that partner's specialty Z-codes on habitat, work, and social networks when no completed capacity survey is stored; enrollee radial loads come from the per-phenotype Z-code sets above.
 - One `atlas.station_metric_snapshots` row (5 active enrollments, 12 Z-codes resolved) backing the station metrics view.
 
 ## Provisioning order

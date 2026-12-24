@@ -16,6 +16,10 @@ If submission was not confirmed, keep the same form open and retry with the same
 
 Domain-spectrum answers inform the chart; they do not create specialty coins. Nullifying or restoring a domain-spectrum answer is an administrator review action, not an edit to a completed partner survey. Existing links to `/service-capacity-survey`, `/zcode-domain` and `/z-code-domain-survey` redirect to the matching tab of `/z-code-surveys`.
 
+## Read the station load chart
+
+**My Station** shows this organization's Z-code service capacity on habitat, work, and social networks. Z55–Z57 map to work, Z58–Z59 map to habitat, and every other Z-code maps to social networks. A completed burden survey uses the last three completed submissions and inverts each 1–9 score (`9 - score`) so a higher chart value is remaining load. If no completed survey is on file, the chart uses this partner's stored burden scores the same way, or else counts this partner's specialty Z-codes on those three spokes. The chart does not roll up other organizations.
+
 ## Read the station timeline
 
 Where the station has scoped records, select a Z-code marker to see its definition, phase, date and whether it came from a referral or an active route. The date uses phase-entry evidence first, then route assignment and referral time where available. Overlapping markers can stack. A marker is not a grant of access to an enrollee's clinical record.

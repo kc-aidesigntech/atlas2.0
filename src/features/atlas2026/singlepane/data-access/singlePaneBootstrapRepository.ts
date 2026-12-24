@@ -26,7 +26,7 @@ import {
   loadTimelineConfigs
 } from '@/features/atlas2026/singlepane/data-access/localStateRepository'
 import { loadLocalLogs } from '@/features/atlas2026/singlepane/data-access/routeLogRepository'
-import { mapZCodeToDomainBucket } from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
+import { buildEnrolleeZCodeLoadBreakdown } from '@/features/atlas2026/singlepane/data-access/domainLoadMapping'
 import { withOptionalSupabaseFallback } from '@/features/atlas2026/singlepane/data-access/supabaseOptionalData'
 import { resolveSessionPersonIdFromMetadata } from '@/features/atlas2026/singlepane/data-access/enrollmentAssignmentRepository'
 import {
@@ -219,51 +219,14 @@ function buildEnrolleeBreakdown(
   profile: SinglePaneEnrolleeProfileRecord,
   fallbackRows: SinglePaneDomainLoadBreakdownRowRecord[] = []
 ): DomainLoadBreakdown {
-  const canonicalRows = profile.activeZCodeDetails.flatMap((detail) => {
-    const normalizedZCode = detail.zCode.trim().toUpperCase()
-    if (!normalizedZCode) return []
-    const parentCode = detail.parentCode.trim().toUpperCase()
-    return [
-      {
-        id: detail.enrolleeZCodeId,
-        zCodeGroup: normalizedZCode,
-        parentCode,
-        mappedDomain: mapZCodeToDomainBucket(parentCode, normalizedZCode),
-        rawCount: 1,
-        responseCount: 1,
-        drilldownTarget: {
-          kind: 'enrolleeZCode' as const,
-          enrolleeId: profile.enrolleeId,
-          enrollmentId: profile.enrollmentId,
-          enrolleeZCodeId: detail.enrolleeZCodeId,
-          normalizedZCode
-        }
-      }
-    ]
+  // Active enrollee Z-code (external-cause / social-need code) rows are the documented burden for the three load-chart spokes.
+  return buildEnrolleeZCodeLoadBreakdown({
+    enrolleeId: profile.enrolleeId,
+    enrollmentId: profile.enrollmentId,
+    fullName: profile.fullName,
+    activeZCodeDetails: profile.activeZCodeDetails,
+    fallbackRows
   })
-  const rows = canonicalRows.length ? canonicalRows : fallbackRows.map((row) => ({
-    id: `${profile.enrolleeId}:${row.zCodeGroup}`,
-    zCodeGroup: row.zCodeGroup,
-    mappedDomain: row.mappedDomain,
-    rawCount: row.rawCount
-  }))
-  const totals = rows.reduce(
-    (accumulator, row) => {
-      if (row.mappedDomain === 'habitat') accumulator.habitatTotal += row.rawCount
-      if (row.mappedDomain === 'work') accumulator.workTotal += row.rawCount
-      if (row.mappedDomain === 'socialNetworks') accumulator.socialNetworksTotal += row.rawCount
-      return accumulator
-    },
-    { habitatTotal: 0, workTotal: 0, socialNetworksTotal: 0 }
-  )
-  return {
-    subjectId: profile.enrolleeId,
-    subjectLabel: profile.fullName,
-    sourceKind: 'enrolleeRecords',
-    sourceLabel: 'Supabase enrollee z-codes',
-    ...totals,
-    rows
-  }
 }
 
 function enrolleeTimeline(profile: SinglePaneEnrolleeProfileRecord, timelineTemplate: TimelineConfig): TimelineConfig {

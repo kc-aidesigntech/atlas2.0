@@ -39,6 +39,171 @@ export function mapZCodeToDomainBucket(parentCode: string, normalizedZCode?: str
   return 'socialNetworks'
 }
 
+function parentCodeFromZCode(zCode: string) {
+  const normalized = normalizeZCode(zCode)
+  const match = normalized.match(/^Z(\d{2})/)
+  return match ? `Z${match[1]}` : ''
+}
+
+export interface EnrolleeZCodeLoadDetail {
+  enrolleeZCodeId: string
+  parentCode: string
+  zCode: string
+}
+
+export interface EnrolleeZCodeLoadFallbackRow {
+  zCodeGroup: string
+  mappedDomain: DomainLoadBucket
+  rawCount: number
+}
+
+/** Documented enrollee Z-codes (external-cause / social-need codes) become one burden unit on habitat, work, or social networks. */
+export function buildEnrolleeZCodeLoadBreakdown(options: {
+  enrolleeId: string
+  enrollmentId: string
+  fullName: string
+  activeZCodeDetails: EnrolleeZCodeLoadDetail[]
+  fallbackRows?: EnrolleeZCodeLoadFallbackRow[]
+}): DomainLoadBreakdown {
+  const canonicalRows = options.activeZCodeDetails.flatMap((detail) => {
+    const normalizedZCode = normalizeZCode(detail.zCode)
+    if (!normalizedZCode) return []
+    const parentCode = detail.parentCode.trim().toUpperCase() || parentCodeFromZCode(normalizedZCode)
+    return [
+      {
+        id: detail.enrolleeZCodeId,
+        zCodeGroup: normalizedZCode,
+        parentCode,
+        mappedDomain: mapZCodeToDomainBucket(parentCode, normalizedZCode),
+        rawCount: 1,
+        responseCount: 1,
+        drilldownTarget: {
+          kind: 'enrolleeZCode' as const,
+          enrolleeId: options.enrolleeId,
+          enrollmentId: options.enrollmentId,
+          enrolleeZCodeId: detail.enrolleeZCodeId,
+          normalizedZCode
+        }
+      }
+    ]
+  })
+  const rows = canonicalRows.length
+    ? canonicalRows
+    : (options.fallbackRows || []).map((row) => ({
+        id: `${options.enrolleeId}:${row.zCodeGroup}`,
+        zCodeGroup: row.zCodeGroup,
+        mappedDomain: row.mappedDomain,
+        rawCount: row.rawCount
+      }))
+  const totals = rows.reduce(
+    (accumulator, row) => {
+      if (row.mappedDomain === 'habitat') accumulator.habitatTotal += row.rawCount
+      if (row.mappedDomain === 'work') accumulator.workTotal += row.rawCount
+      if (row.mappedDomain === 'socialNetworks') accumulator.socialNetworksTotal += row.rawCount
+      return accumulator
+    },
+    { habitatTotal: 0, workTotal: 0, socialNetworksTotal: 0 }
+  )
+  return {
+    subjectId: options.enrolleeId,
+    subjectLabel: options.fullName,
+    sourceKind: 'enrolleeRecords',
+    sourceLabel: 'documented enrollee z-codes',
+    ...totals,
+    rows
+  }
+}
+
+export interface PartnerCapacityScoreRow {
+  zCode: string
+  burdenScore: number
+}
+
+/**
+ * Partner station capacity on the three load-chart spokes.
+ * Burden scores invert (9 - score) so a higher chart value is remaining load.
+ * Specialty rows without scores count as documented Z-code service capacity.
+ */
+export function buildPartnerCapacityLoadBreakdown(options: {
+  subjectId: string
+  subjectLabel: string
+  burdenScores: PartnerCapacityScoreRow[]
+  specialtyZCodes: string[]
+}): DomainLoadBreakdown | null {
+  const scoreRows = options.burdenScores.flatMap((row) => {
+    const normalizedZCode = normalizeZCode(row.zCode)
+    const parentCode = parentCodeFromZCode(normalizedZCode)
+    if (!normalizedZCode || !parentCode || !Number.isFinite(row.burdenScore)) return []
+    return [
+      {
+        id: normalizedZCode,
+        zCodeGroup: normalizedZCode,
+        parentCode,
+        mappedDomain: mapZCodeToDomainBucket(parentCode, normalizedZCode),
+        rawCount: Math.max(0, 9 - row.burdenScore),
+        responseCount: 1,
+        drilldownTarget: {
+          kind: 'zCodeSurveyHistory' as const,
+          normalizedZCode
+        }
+      }
+    ]
+  })
+  if (scoreRows.length) {
+    const totals = toDomainTotals(scoreRows)
+    return {
+      subjectId: options.subjectId,
+      subjectLabel: options.subjectLabel,
+      sourceKind: 'partnerSurvey',
+      sourceLabel: 'partner z-code service capacity',
+      rows: scoreRows.sort((left, right) => sortCodes(left.zCodeGroup, right.zCodeGroup)),
+      ...totals
+    }
+  }
+
+  const specialtyCounts = new Map<string, { parentCode: string; mappedDomain: DomainLoadBucket; rawCount: number }>()
+  options.specialtyZCodes.forEach((zCode) => {
+    const normalizedZCode = normalizeZCode(zCode)
+    const parentCode = parentCodeFromZCode(normalizedZCode)
+    if (!normalizedZCode || !parentCode) return
+    const current = specialtyCounts.get(parentCode) || {
+      parentCode,
+      mappedDomain: mapZCodeToDomainBucket(parentCode, normalizedZCode),
+      rawCount: 0
+    }
+    current.rawCount += 1
+    specialtyCounts.set(parentCode, current)
+  })
+  const specialtyRows = Array.from(specialtyCounts.values())
+    .sort((left, right) => sortCodes(left.parentCode, right.parentCode))
+    .map((row) => ({
+      id: `${options.subjectId}:${row.parentCode}`,
+      zCodeGroup: row.parentCode,
+      parentCode: row.parentCode,
+      mappedDomain: row.mappedDomain,
+      rawCount: row.rawCount,
+      responseCount: row.rawCount
+    }))
+  if (!specialtyRows.length) return null
+  const totals = specialtyRows.reduce(
+    (accumulator, row) => {
+      if (row.mappedDomain === 'habitat') accumulator.habitatTotal += row.rawCount
+      if (row.mappedDomain === 'work') accumulator.workTotal += row.rawCount
+      if (row.mappedDomain === 'socialNetworks') accumulator.socialNetworksTotal += row.rawCount
+      return accumulator
+    },
+    { habitatTotal: 0, workTotal: 0, socialNetworksTotal: 0 }
+  )
+  return {
+    subjectId: options.subjectId,
+    subjectLabel: options.subjectLabel,
+    sourceKind: 'partnerSurvey',
+    sourceLabel: 'partner z-code specialty capacity',
+    rows: specialtyRows,
+    ...totals
+  }
+}
+
 function average(values: number[]) {
   if (!values.length) return 0
   return values.reduce((sum, value) => sum + value, 0) / values.length

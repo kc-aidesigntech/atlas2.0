@@ -216,17 +216,22 @@ async function loadCriticalBootstrapPayload(
   const stationOrganizationName =
     (isNavigatorTier(role) ? navigatorStationContext?.organizationName : nextAccountSettings.organization)?.trim() ||
     nextAccountSettings.organization
-  // Wave 2: station profile + (for partner) My Station radial from survey history,
-  // in parallel now that organization identity is known.
-  const needsPartnerStationLoad = role === 'partner'
-  const [stationProfile, partnerSurveyHistory] = await Promise.all([
+  // Wave 2: station profile + My Station radial from survey history or this partner's Z-code (external-cause / social-need code) capacity.
+  const needsPartnerStationLoad = role === 'partner' || needsPartnerStation(scopes)
+  const [stationProfile, partnerSurveyHistory, partnerCapacityBreakdown] = await Promise.all([
     loadPartnerStationProfile(stationOrganizationName, {
       fullName: nextAccountSettings.fullName,
       email: nextAccountSettings.email
     }),
     needsPartnerStationLoad
       ? loadPartnerServiceCapacitySurveyHistory(stationOrganizationName)
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    needsPartnerStationLoad
+      ? loadPartnerRadialLoadBreakdown({
+          partnerId: navigatorStationContext?.partnerId,
+          organizationName: stationOrganizationName
+        })
+      : Promise.resolve(null)
   ])
   const completedPartnerSurveyHistory = needsPartnerStationLoad
     ? selectCompletedPartnerSurveysNewestFirst(partnerSurveyHistory)
@@ -239,7 +244,7 @@ async function loadCriticalBootstrapPayload(
     ? buildPartnerBurdenBreakdownFromHistory(completedPartnerSurveyHistory, {
         subjectId: latestCompletedPartnerSurvey?.partnerId || nextAccountSettings.organization,
         subjectLabel: latestCompletedPartnerSurvey?.header.organizationName || nextAccountSettings.organization
-      })
+      }) || partnerCapacityBreakdown
     : null
   const partnerViewLoad = partnerViewLoadBreakdown ? toNormalizedRadialDomainLoad(partnerViewLoadBreakdown) : null
   return {
@@ -311,7 +316,6 @@ async function loadBootstrapPayload(
       savedIntakes,
       savedRouteAssignments,
       savedNavigatorAssessments,
-      legacyPartnerViewLoadBreakdown,
       latestEnrolleeSurveySubmissions,
       navigatorStationContext
     ] = await Promise.all([
@@ -324,7 +328,6 @@ async function loadBootstrapPayload(
       includeStrip ? loadEnrolleeIntakes() : Promise.resolve({}),
       includeStrip ? loadRouteAssignments() : Promise.resolve({}),
       includeWallet ? loadNavigatorCompetencyAssessments() : Promise.resolve([]),
-      includePartner ? loadPartnerRadialLoadBreakdown() : Promise.resolve(null),
       includeStrip ? loadLatestEnrolleeBurdenSurveySubmissions() : Promise.resolve([]),
       // Navigator station resolves from explicit navigator->partner linkage; other roles
       // resolve their station from the account organization below, so skip the call entirely.
@@ -353,15 +356,19 @@ async function loadBootstrapPayload(
       nextAccountSettings.organization
     // Survey history and station profile depend only on the resolved organization (not on each
     // other), so resolve them together rather than back-to-back.
-    const [partnerSurveyHistory, stationProfile] = includePartner
+    const [partnerSurveyHistory, stationProfile, partnerCapacityBreakdown] = includePartner
       ? await Promise.all([
           loadPartnerServiceCapacitySurveyHistory(stationOrganizationName),
           loadPartnerStationProfile(stationOrganizationName, {
             fullName: nextAccountSettings.fullName,
             email: nextAccountSettings.email
+          }),
+          loadPartnerRadialLoadBreakdown({
+            partnerId: navigatorStationContext?.partnerId,
+            organizationName: stationOrganizationName
           })
         ])
-      : [[] as PartnerServiceCapacitySubmissionRecord[], null as PartnerStationProfile | null]
+      : [[] as PartnerServiceCapacitySubmissionRecord[], null as PartnerStationProfile | null, null]
     const completedPartnerSurveyHistory = selectCompletedPartnerSurveysNewestFirst(partnerSurveyHistory)
     const latestCompletedPartnerSurvey = completedPartnerSurveyHistory[0] || null
     const partnerStationSpecialties = derivePartnerStationSpecialtyGroups(latestCompletedPartnerSurvey)
@@ -369,7 +376,7 @@ async function loadBootstrapPayload(
       buildPartnerBurdenBreakdownFromHistory(completedPartnerSurveyHistory, {
         subjectId: latestCompletedPartnerSurvey?.partnerId || nextAccountSettings.organization,
         subjectLabel: latestCompletedPartnerSurvey?.header.organizationName || nextAccountSettings.organization
-      }) || legacyPartnerViewLoadBreakdown
+      }) || partnerCapacityBreakdown
     const partnerViewLoad = toNormalizedRadialDomainLoad(partnerViewLoadBreakdown)
 
     const payload: SinglePaneBootstrapPayload = {

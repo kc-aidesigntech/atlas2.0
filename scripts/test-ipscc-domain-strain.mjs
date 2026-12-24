@@ -94,6 +94,19 @@ try {
   assert.equal(locked.enrolleeLoad, null)
   assert.equal(locked.spokes[0].competencies[0].enrolleeMovingAverage, null)
 
+  assert.equal(strain.ipsccStrainRailPercent(1), 0)
+  assert.equal(strain.ipsccStrainRailPercent(5), 100)
+  assert.equal(strain.ipsccStrainRailPercent(3), 50)
+  assert.equal(strain.ipsccStrainRailDirection(2, 3), 'Enrollee higher strain')
+  assert.equal(strain.ipsccStrainRailDirection(3.2, 3.15), 'Tied')
+  assert.equal(strain.ipsccStrainRailDirection(2, null), '')
+
+  const largest = strain.largestIpsccDisparityRows(view)
+  assert.equal(largest.length, 4)
+  assert.equal(largest[0].disparity >= largest[1].disparity, true)
+  assert.equal(largest.every((row) => typeof row.disparity === 'number'), true)
+  assert.deepEqual(strain.largestIpsccDisparityRows(locked), [])
+
   console.log('ipscc domain strain ok')
 } finally {
   await server.close()

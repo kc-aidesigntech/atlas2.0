@@ -26,11 +26,11 @@ import { buildPartnerServiceCapacityDefaultHeader, buildSupervisorNavigatorCompe
 import { buildResolvedZCodeStripMarkers } from '@/features/atlas2026/singlepane/domain/phaseAndZCodes'
 import { mergeNavigatorProgramState } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
 import { buildPendingReferralAssignmentRows } from '@/features/atlas2026/singlepane/domain/enrollmentPickup'
-import { buildNavigatorRouteBoardLoadBreakdown, deriveNavigatorLoad, deriveNavigatorLoadBreakdown, deriveNavigatorLoadContributors } from '@/features/atlas2026/singlepane/domain/loadsRoutes'
+import { deriveNavigatorLoad, deriveNavigatorLoadBreakdown, deriveNavigatorLoadContributors } from '@/features/atlas2026/singlepane/domain/loadsRoutes'
 import { buildPartnerStripJourneyModel } from '@/features/atlas2026/singlepane/domain/partnerStripJourney'
 import { buildSupervisorTeamBurdenModel } from '@/features/atlas2026/singlepane/domain/supervisorTeamBurden'
 import { normalizeOrganizationKey } from '@/features/atlas2026/singlepane/domain/dates'
-import { dedupeMenus, isNavigatorTier, isSupervisorClaimableTier, isSupervisorExperience, isSupervisorTier } from '@/features/atlas2026/singlepane/domain/roles'
+import { dedupeMenus, isSupervisorClaimableTier, isSupervisorExperience, isSupervisorTier } from '@/features/atlas2026/singlepane/domain/roles'
 
 interface SupervisorNavigatorDirectoryEntry {
   navigatorPersonId: string
@@ -108,8 +108,8 @@ export function useSinglePaneWorkspaceDerivedState({
       }
     },
   })
-  const navigatorRouteBoardLoadBreakdown = useMemo(() => (isNavigatorTier(viewerRole) ? buildNavigatorRouteBoardLoadBreakdown(selectedEnrollee, routeCandidates) : null), [routeCandidates, selectedEnrollee, viewerRole])
-  const effectiveSelectedLoadBreakdown = useMemo(() => navigatorRouteBoardLoadBreakdown || selectedLoadBreakdown, [navigatorRouteBoardLoadBreakdown, selectedLoadBreakdown])
+  // Enrollee journey keeps documented Z-code (external-cause / social-need code) burden; partner station keeps this station's capacity.
+  const effectiveSelectedLoadBreakdown = selectedLoadBreakdown
   const effectiveSelectedLoad = useMemo(() => toNormalizedRadialDomainLoad(effectiveSelectedLoadBreakdown) || selectedLoad, [effectiveSelectedLoadBreakdown, selectedLoad])
 
   // Base role menus before partner My Station debut commissioning is applied. Troubleshooting

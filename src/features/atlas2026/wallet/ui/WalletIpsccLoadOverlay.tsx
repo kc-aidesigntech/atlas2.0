@@ -1,7 +1,11 @@
 import React from 'react'
 import { AtlasCloseButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
-import type { IpsccDomainStrainView } from '@/features/atlas2026/wallet/domain/ipsccDomainStrain'
+import {
+  largestIpsccDisparityRows,
+  type IpsccDomainStrainView
+} from '@/features/atlas2026/wallet/domain/ipsccDomainStrain'
+import WalletIpsccDualMarkerRail, { WalletIpsccRailLegend } from '@/features/atlas2026/wallet/ui/WalletIpsccDualMarkerRail'
 
 interface WalletIpsccLoadOverlayProps {
   isOpen: boolean
@@ -19,12 +23,17 @@ function formatLastThree(values: number[]) {
 }
 
 /**
- * Spoke detail for the My Wallet radial chart. Each habitat, work, or social
- * networks group lists competency moving averages and the last three strain
- * scores. Higher numbers are more strain.
+ * Spoke detail for the My Wallet radial chart. Dual-marker rails show the
+ * largest self–enrollee Intentional Peer Support Core Competencies (IPSCC)
+ * gaps first. Each habitat, work, or social networks group then lists
+ * competency moving averages and the last three strain scores. Higher
+ * numbers are more strain.
  */
 export default function WalletIpsccLoadOverlay({ isOpen, view, onClose }: WalletIpsccLoadOverlayProps) {
   if (!isOpen) return null
+
+  // Largest gaps become the short rail list; empty when a pair is still missing.
+  const largestGapRows = largestIpsccDisparityRows(view)
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 px-5 py-6 backdrop-blur-[2px]" onClick={onClose}>
@@ -54,14 +63,45 @@ export default function WalletIpsccLoadOverlay({ isOpen, view, onClose }: Wallet
           </div>
         ) : null}
 
+        {largestGapRows.length ? (
+          <div className="mb-5 rounded-[26px] border p-4" style={{ borderColor: '#ffffff25' }}>
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <small className="block text-[12px] uppercase tracking-[0.12em] text-[#bdbdbd]">largest gaps</small>
+                <small className="mt-1 block text-[12px] text-[#8f8f8f]">
+                  Two markers on each rail. Distance is the self–enrollee gap. Hover a marker for the moving average.
+                </small>
+              </div>
+              <WalletIpsccRailLegend />
+            </div>
+            <div className="space-y-4">
+              {largestGapRows.map((row) => (
+                <WalletIpsccDualMarkerRail
+                  key={row.competencyKey}
+                  label={row.label}
+                  selfValue={row.selfMovingAverage}
+                  enrolleeValue={row.enrolleeMovingAverage}
+                  coachingNeeded={row.coachingNeeded}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div className="space-y-4">
           {view.spokes.map((spoke) => (
             <div key={spoke.domain} className="rounded-[26px] border p-4" style={{ borderColor: '#ffffff25' }}>
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
                   <small className="block text-[12px] uppercase tracking-[0.12em] text-[#bdbdbd]">{spoke.label}</small>
                   <div className="mt-1 text-[13px] text-white">
                     Self {formatScore(spoke.selfMovingAverage)} · Enrollee {formatScore(spoke.enrolleeMovingAverage)} · Gap {formatScore(spoke.disparity)}
+                  </div>
+                  <div className="mt-3">
+                    <WalletIpsccDualMarkerRail
+                      selfValue={spoke.selfMovingAverage}
+                      enrolleeValue={spoke.enrolleeMovingAverage}
+                    />
                   </div>
                 </div>
                 {spoke.coachingNeeded ? (

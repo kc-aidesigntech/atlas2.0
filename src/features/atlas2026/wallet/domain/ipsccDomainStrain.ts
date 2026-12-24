@@ -15,6 +15,9 @@ import { mapItemScoresToCompetencyScores } from '@/features/atlas2026/singlepane
 
 export const IPSCC_STRAIN_MOVING_WINDOW = 3
 export const IPSCC_COACHING_GAP = 1
+export const IPSCC_STRAIN_RAIL_MIN = 1
+export const IPSCC_STRAIN_RAIL_MAX = 5
+export const IPSCC_LARGEST_GAP_RAIL_COUNT = 4
 
 export interface IpsccDomainCrosswalkRow {
   competencyKey: IpsccCompetencyKey
@@ -106,6 +109,36 @@ export function movingAverage(valuesNewestFirst: number[]): number | null {
 function disparityOf(selfValue: number | null, enrolleeValue: number | null): number | null {
   if (typeof selfValue !== 'number' || typeof enrolleeValue !== 'number') return null
   return Number(Math.abs(selfValue - enrolleeValue).toFixed(2))
+}
+
+/** Place a 1–5 strain value on the dual-marker rail. 1 sits at the left, 5 at the right. */
+export function ipsccStrainRailPercent(strain: number): number {
+  const clamped = Math.max(IPSCC_STRAIN_RAIL_MIN, Math.min(IPSCC_STRAIN_RAIL_MAX, strain))
+  return Number((((clamped - IPSCC_STRAIN_RAIL_MIN) / (IPSCC_STRAIN_RAIL_MAX - IPSCC_STRAIN_RAIL_MIN)) * 100).toFixed(2))
+}
+
+/** Name which marker sits farther toward more strain, or that the two markers share a point. */
+export function ipsccStrainRailDirection(selfValue: number | null, enrolleeValue: number | null): string {
+  if (typeof selfValue !== 'number' || typeof enrolleeValue !== 'number') return ''
+  const signed = Number((selfValue - enrolleeValue).toFixed(2))
+  if (Math.abs(signed) < 0.1) return 'Tied'
+  return signed > 0 ? 'Self higher strain' : 'Enrollee higher strain'
+}
+
+/**
+ * Competency rows with both moving averages, largest absolute gap first.
+ * The overlay uses this list for the short dual-marker rails.
+ */
+export function largestIpsccDisparityRows(
+  view: IpsccDomainStrainView,
+  limit = IPSCC_LARGEST_GAP_RAIL_COUNT
+): IpsccCompetencyStrainRow[] {
+  return view.spokes
+    .flatMap((spoke) => spoke.competencies)
+    .filter((row) => typeof row.disparity === 'number')
+    .slice()
+    .sort((left, right) => (right.disparity ?? 0) - (left.disparity ?? 0) || left.label.localeCompare(right.label))
+    .slice(0, limit)
 }
 
 function encounterCompetencyScore(

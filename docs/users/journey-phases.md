@@ -11,6 +11,10 @@ When both latest results pass, Atlas also attempts to log the local Lucid regula
 
 **Clinical scope:** The [assessment catalog](../../src/features/atlas2026/singlepane/data/assessmentCatalog.ts) labels both regulation forms as placeholders with internal Atlas thresholds. An Atlas “pass” is not a validated clinical assessment. See the [production go-live criteria](../production-go-live-hard-gates.md) for approved instruments or an explicit placeholder waiver.
 
+## Load chart
+
+The chart on the enrollee page is that person's documented Z-code (external-cause / social-need code) burden. Each active code counts once on **habitat**, **work**, or **social networks**: Z55–Z57 map to work, Z58–Z59 map to habitat, and every other Z-code maps to social networks. A press opens the source table for those codes. Route-planning partner scores do not replace this chart.
+
 ## Readiness: plan and resolve
 
 With clearance, open **route planning** for the selected enrollee. Review partner candidates against the enrollee's active Z-codes. Assign a station, then open its completion/resolution control to mark the codes actually resolved and record the partner and any note. Highlighting a candidate does not save an assignment. A parent-code group is complete when all its active child codes are resolved. Ongoing regulation reviews still apply.
