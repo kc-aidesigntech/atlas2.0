@@ -3,8 +3,8 @@
  * Atlas logo, a ruled white page with a red margin line, and colored tabs
  * hanging under the page. The tab behavior comes from the shared Radix `Tabs`
  * wrapper; the pad look, the round checkboxes, the arrow inside a linked row's
- * checkbox, the chainlink on a linked row, the row flags and the three row
- * kinds are defined in this file and nowhere else.
+ * checkbox, the chainlink on a linked row, the row flags and the row kinds
+ * are defined in this file and nowhere else.
  */
 import React from 'react'
 import { usesLightTextOnZCodeColor } from '@atlas/shared'
@@ -125,6 +125,8 @@ interface PadCheckRowProps {
   disabled?: boolean
   /** Printed small after the row's text. */
   trailing?: React.ReactNode
+  /** Buttons after the flag. A press on these does not check the row. */
+  actions?: React.ReactNode
   /** The row's category flag: its fill color and the category name read to screen readers. Null prints no flag. */
   flag?: { color: string; label: string } | null
   children: React.ReactNode
@@ -137,11 +139,12 @@ export function PadCheckRow({
   fadeWhenChecked = true,
   disabled = false,
   trailing,
+  actions,
   flag = null,
   children
 }: PadCheckRowProps) {
-  return (
-    <label className={`flex items-center ${disabled ? 'cursor-default' : 'cursor-pointer'}`} style={{ height: ROW_PX }}>
+  const row = (
+    <label className={`flex min-w-0 flex-1 items-center ${disabled ? 'cursor-default' : 'cursor-pointer'}`} style={{ height: ROW_PX }}>
       <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
         <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} disabled={disabled} />
         <PadCheckboxCircle
@@ -165,6 +168,8 @@ export function PadCheckRow({
       </span>
     </label>
   )
+  if (!actions) return row
+  return <div className="flex w-full items-center" style={{ height: ROW_PX }}>{row}<span className="flex shrink-0 items-center pr-2">{actions}</span></div>
 }
 
 interface PadLinkRowProps {
@@ -174,11 +179,17 @@ interface PadLinkRowProps {
   /** Buttons after the flag. A press on these does not run the row's link. */
   actions?: React.ReactNode
   flag?: { color: string; label: string } | null
+  /** When set, the margin checkbox checks the row and a press on the rest of the row still opens the link. */
+  checked?: boolean
+  onToggle?: () => void
+  /** Read to screen readers on the checkbox when `onToggle` is set. */
+  checkLabel?: string
   children: React.ReactNode
 }
 
-/** One ruled row that is a button: a round checkbox with an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. */
-export function PadLinkRow({ onPress, trailing, actions, flag = null, children }: PadLinkRowProps) {
+/** One ruled row that is a button: a round checkbox with an arrow in the margin, the row's text, a chainlink, small trailing text, then the flag. A row with `onToggle` uses a real checkbox instead of the arrow. */
+export function PadLinkRow({ onPress, trailing, actions, flag = null, checked = false, onToggle, checkLabel, children }: PadLinkRowProps) {
+  const canCheck = typeof onToggle === 'function'
   const link = (
     <button
       type="button"
@@ -187,14 +198,22 @@ export function PadLinkRow({ onPress, trailing, actions, flag = null, children }
       className="flex w-full min-w-0 flex-1 items-center text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
       style={{ height: ROW_PX, color: INK_COLOR }}
     >
-      <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
-        {/* The arrow in the checkbox marks a row that opens a record to complete. */}
-        <PadCheckboxCircle>
-          {/* `brightness(0)` prints the arrow image black on the white page. */}
-          <AtlasArrowIcon direction="right" className="h-3.5 w-3.5 shrink-0" style={{ filter: 'brightness(0)' }} />
-        </PadCheckboxCircle>
+      {canCheck ? null : (
+        <span className="flex shrink-0 items-center justify-center" style={{ width: MARGIN_PX }}>
+          {/* The arrow in the checkbox marks a row that opens a record to complete. */}
+          <PadCheckboxCircle>
+            {/* `brightness(0)` prints the arrow image black on the white page. */}
+            <AtlasArrowIcon direction="right" className="h-3.5 w-3.5 shrink-0" style={{ filter: 'brightness(0)' }} />
+          </PadCheckboxCircle>
+        </span>
+      )}
+      <span
+        className={`flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px] ${
+          canCheck && checked ? 'opacity-45' : ''
+        }`}
+      >
+        {children}
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden whitespace-nowrap pl-3 pr-3 text-[16px]">{children}</span>
       {trailing ? <span className="shrink-0 whitespace-nowrap pr-3 text-[12px] opacity-60">{trailing}</span> : null}
       {/* The chainlink marks a row that opens a record; a press on the link area runs that link. */}
       <span aria-hidden data-pad-chainlink="" className="flex shrink-0 items-center pr-2">
@@ -205,11 +224,22 @@ export function PadLinkRow({ onPress, trailing, actions, flag = null, children }
       </span>
     </button>
   )
-  if (!actions) return link
+  if (!canCheck && !actions) return link
   return (
     <div className="flex w-full items-center" style={{ height: ROW_PX }}>
+      {canCheck ? (
+        <label className="flex shrink-0 cursor-pointer items-center justify-center" style={{ width: MARGIN_PX, height: ROW_PX }}>
+          <input type="checkbox" className="peer sr-only" checked={checked} onChange={onToggle} aria-label={checkLabel} />
+          <PadCheckboxCircle
+            checked={checked}
+            focusClassName="peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black"
+          >
+            {checked ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} color={INK_COLOR} /> : null}
+          </PadCheckboxCircle>
+        </label>
+      ) : null}
       {link}
-      <span className="flex shrink-0 items-center pr-2">{actions}</span>
+      {actions ? <span className="flex shrink-0 items-center pr-2">{actions}</span> : null}
     </div>
   )
 }

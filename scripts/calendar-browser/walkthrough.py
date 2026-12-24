@@ -552,6 +552,136 @@ def mobile_editor(page, _):
     expect(agenda).not_to_contain_text("Still assigned · needs coverage")
 
 
+def availability_on_call(page, _):
+    mobile = page.viewport_size["width"] < 600
+    goto_calendar(page)
+    agenda = page.get_by_role("region", name="Published agenda")
+    expect(agenda).not_to_contain_text("Available")
+    expect(agenda).not_to_contain_text("Blocked")
+    for view in ("month", "week", "day"):
+        button(page, "month").click()
+        page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).click()
+        button(page, view).click()
+        expect(agenda).to_contain_text("Available")
+        expect(agenda).to_contain_text("12a-5p, 9p-12a")
+        expect(agenda).to_contain_text("5p-9p")
+        expect(page.get_by_text("12a-5p, 9p-12a").first).to_be_visible()
+        if view != "day":
+            expect(page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).first).to_have_attribute(
+                "aria-label", re.compile("available 12a-5p, 9p-12a"))
+        button(page, "month").click()
+        page.get_by_role("button", name=re.compile("Saturday, December 19, 2026")).click()
+        button(page, view).click()
+        expect(agenda).to_contain_text("Blocked")
+        expect(agenda).not_to_contain_text("Available")
+    button(page, "month").click()
+    page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).click()
+    hide = button(page, "Unavailability")
+    expect(hide).to_have_attribute("aria-pressed", "true")
+    if mobile:
+        hide.tap()
+    else:
+        hide.click()
+    expect(hide).to_have_attribute("aria-pressed", "false")
+    expect(agenda).to_contain_text("Available")
+    expect(agenda).to_contain_text("12a-5p, 9p-12a")
+    expect(agenda).not_to_contain_text("5p-9p")
+    expect(agenda).not_to_contain_text("Unavailable")
+    expect(page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).first).to_have_attribute(
+        "aria-label", re.compile("available 12a-5p, 9p-12a"))
+    expect(page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).first).not_to_have_attribute(
+        "aria-label", re.compile("unavailable"))
+    if mobile:
+        hide.tap()
+    else:
+        hide.click()
+    expect(hide).to_have_attribute("aria-pressed", "true")
+    expect(agenda).to_contain_text("5p-9p")
+    button(page, "month").click()
+    button(page, "Team schedule").click()
+    page.get_by_role("button", name=re.compile("Tuesday, December 15, 2026")).click()
+    expect(agenda).not_to_contain_text("Available")
+    expect(agenda).not_to_contain_text("12a-5p")
+    button(page, "My schedule").click()
+    page.get_by_role("button", name=re.compile("Sunday, December 20, 2026")).click()
+    expect(agenda).to_contain_text("Sunday respite")
+    expect(agenda).to_contain_text("on call")
+    expect(agenda.get_by_role("button")).to_have_count(1)
+    button(page, "Team schedule").click()
+    agenda.get_by_role("button", name=re.compile("Sunday warm line")).click()
+    claim = button(page, "Claim on-call")
+    if mobile:
+        claim.tap()
+    else:
+        claim.click()
+    expect(page.get_by_role("heading", name="Sunday warm line")).to_have_count(0)
+    assert calls(page, "fn_shift_on_call_claim")[-1]["target_slot_id"].endswith("017")
+    button(page, "My schedule").click()
+    expect(agenda.get_by_role("button")).to_have_count(2)
+    switch_viewer(page, "scheduler")
+    goto_calendar(page)
+    button(page, "month").click()
+    page.get_by_role("button", name=re.compile("Sunday, December 20, 2026")).click()
+    agenda = page.get_by_role("region", name="Published agenda")
+    agenda.get_by_role("button", name=re.compile("Sunday respite")).click()
+    page.get_by_label("On-call backup").select_option(label="Chris Moss")
+    button(page, "Save on-call").click()
+    assert calls(page, "fn_shift_on_call_assign")[-1]["target_person_id"].endswith("003")
+    tab(page, "Planner").click()
+    dialog, board, opener = scheduler_shortcut(page, mobile)
+    board.get_by_role("button", name=re.compile("Sunday warm line")).click()
+    expect(dialog.get_by_label("On-call backup")).to_be_visible()
+    dialog.get_by_label("On-call backup").select_option(label="Chris Moss")
+    button(dialog, "Save to draft").click()
+    expect(board).to_contain_text("on call · Chris Moss")
+    close_settings(page, dialog, opener)
+
+
+def add_event(page, _):
+    mobile = page.viewport_size["width"] < 600
+    goto_calendar(page)
+    agenda = page.get_by_role("region", name="Published agenda")
+    add = button(page, "Add event")
+    if mobile:
+        add.tap()
+    else:
+        add.click()
+    page.get_by_label("title").fill("Call the pharmacy")
+    save = button(page, "Save event")
+    if mobile:
+        save.tap()
+    else:
+        save.click()
+    expect(agenda).to_contain_text("Call the pharmacy")
+    expect(agenda).to_contain_text("task")
+    assert calls(page, "fn_calendar_save_block")[-1]["block_kind"] == "task"
+    add = button(page, "Add event")
+    if mobile:
+        add.tap()
+    else:
+        add.click()
+    page.get_by_label("kind").select_option("meeting")
+    page.get_by_label("title").fill("Team huddle")
+    page.get_by_label("Meet link").fill("https://meet.google.com/atlas-test")
+    save = button(page, "Save event")
+    if mobile:
+        save.tap()
+    else:
+        save.click()
+    expect(agenda).to_contain_text("Team huddle")
+    agenda.get_by_role("button", name=re.compile("Team huddle")).click()
+    expect(page.get_by_role("link", name="Join Meet")).to_have_attribute("href", "https://meet.google.com/atlas-test")
+    button(page, "close").click()
+    add = button(page, "Add event")
+    if mobile:
+        add.tap()
+    else:
+        add.click()
+    page.get_by_label("kind").select_option("shift")
+    button(page, "Continue").click()
+    expect(page.get_by_role("heading", name="source a stay")).to_be_visible()
+
+
 CASES = {
     "timeline": (1600, 1220, "employee&example=1", visual),
     "clock-changes": (1440, 980, "employee", clock_changes),
@@ -564,4 +694,8 @@ CASES = {
     "time-off-touch": (375, 812, "employee", time_off),
     "batch-touch": (375, 812, "scheduler", batch),
     "ineligible": (320, 740, "ineligible", excluded),
+    "availability-on-call": (1440, 1040, "employee", availability_on_call),
+    "availability-on-call-touch": (375, 812, "employee", availability_on_call),
+    "add-event": (1440, 1040, "employee", add_event),
+    "add-event-touch": (375, 812, "employee", add_event),
 }

@@ -24,6 +24,9 @@ export interface ShiftSlot {
   assigneeTierKey: TierKey | null
   offeredByPersonId: string | null
   sourcedByPersonId: string | null
+  onCallPersonId: string | null
+  onCallName: string | null
+  onCallTierKey: TierKey | null
   note: string | null
   conflicts?: string[]
 }
@@ -107,6 +110,18 @@ export interface DayNote {
   createdAt: string
 }
 
+export type CalendarBlockKind = 'task' | 'meeting'
+
+export interface CalendarBlock {
+  id: string
+  kind: CalendarBlockKind
+  title: string
+  startsAt: string
+  endsAt: string
+  taskId: string | null
+  meetUrl: string | null
+}
+
 export interface AttendanceRow {
   id: string
   slotId: string
@@ -127,6 +142,7 @@ export interface ShiftBoard {
   reports: ShiftReport[]
   dayNotes: DayNote[]
   attendance: AttendanceRow[]
+  calendarBlocks: CalendarBlock[]
 }
 
 export interface EligiblePerson {
@@ -163,6 +179,25 @@ function isDayMark(value: unknown): value is DayMark {
   return value === 'it_sucked' || value === 'good_day' || value === 'helpful' || value === 'confused'
 }
 
+function isBlockKind(value: unknown): value is CalendarBlockKind {
+  return value === 'task' || value === 'meeting'
+}
+
+function parseBlock(row: Record<string, unknown>): CalendarBlock | null {
+  if (typeof row.id !== 'string' || !isBlockKind(row.kind) || typeof row.starts_at !== 'string' || typeof row.ends_at !== 'string') {
+    return null
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: text(row.title) || row.kind,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    taskId: text(row.task_id),
+    meetUrl: text(row.meet_url)
+  }
+}
+
 function rows(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : []
 }
@@ -183,6 +218,9 @@ function parseSlot(row: Record<string, unknown>): ShiftSlot | null {
     assigneeTierKey: isTierKey(row.assignee_tier_key) ? row.assignee_tier_key : null,
     offeredByPersonId: text(row.offered_by_person_id),
     sourcedByPersonId: text(row.sourced_by_person_id),
+    onCallPersonId: text(row.on_call_person_id),
+    onCallName: text(row.on_call_name),
+    onCallTierKey: isTierKey(row.on_call_tier_key) ? row.on_call_tier_key : null,
     note: text(row.note)
   }
 }
@@ -272,6 +310,10 @@ function parseBoard(data: unknown): ShiftBoard {
         body: typeof entry.body === 'string' ? entry.body : '',
         createdAt: typeof entry.created_at === 'string' ? entry.created_at : ''
       }]
+    }),
+    calendarBlocks: rows(row.calendar_blocks).flatMap((entry) => {
+      const block = parseBlock(entry)
+      return block ? [block] : []
     }),
     attendance: rows(row.attendance).flatMap((entry) => {
       if (typeof entry.id !== 'string' || typeof entry.slot_id !== 'string' || (entry.kind !== 'callout' && entry.kind !== 'no_call_no_show')) return []
@@ -375,6 +417,18 @@ export function takeShift(slotId: string): Promise<unknown> {
   return callRpc('fn_shift_take', { target_slot_id: slotId })
 }
 
+export function assignOnCall(slotId: string, personId: string | null): Promise<unknown> {
+  return callRpc('fn_shift_on_call_assign', { target_slot_id: slotId, target_person_id: personId })
+}
+
+export function claimOnCall(slotId: string): Promise<unknown> {
+  return callRpc('fn_shift_on_call_claim', { target_slot_id: slotId })
+}
+
+export function releaseOnCall(slotId: string): Promise<unknown> {
+  return callRpc('fn_shift_on_call_release', { target_slot_id: slotId })
+}
+
 export function offerShift(slotId: string): Promise<unknown> {
   return callRpc('fn_shift_offer', { target_slot_id: slotId })
 }
@@ -405,6 +459,38 @@ export function saveShiftReport(slotId: string, kind: 'huddle' | 'eotd', payload
 
 export function saveDayNote(onDate: string, body: string): Promise<unknown> {
   return callRpc('fn_shift_save_day_note', { on_date: onDate, body })
+}
+
+export function saveCalendarBlock(input: {
+  id: string | null
+  kind: CalendarBlockKind
+  title: string
+  startsAt: string
+  endsAt: string
+  taskId: string | null
+  meetUrl: string | null
+}): Promise<unknown> {
+  return callRpc('fn_calendar_save_block', {
+    target_id: input.id,
+    block_kind: input.kind,
+    block_title: input.title,
+    block_starts: input.startsAt,
+    block_ends: input.endsAt,
+    block_task_id: input.taskId,
+    block_meet_url: input.meetUrl
+  })
+}
+
+export function deleteCalendarBlock(id: string): Promise<unknown> {
+  return callRpc('fn_calendar_delete_block', { target_id: id })
+}
+
+export async function listMyCalendarBlocks(): Promise<CalendarBlock[]> {
+  const data = await callRpc('fn_calendar_my_blocks', {})
+  return rows(data).flatMap((entry) => {
+    const block = parseBlock(entry)
+    return block ? [block] : []
+  })
 }
 
 export function updateDayNote(id: string, body: string): Promise<unknown> {

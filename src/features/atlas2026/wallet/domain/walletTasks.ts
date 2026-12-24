@@ -128,6 +128,44 @@ export function taskCompletesWhenCleared(task: WalletTask): boolean {
  * the matching card, assessment, lead, shift planner, huddle, end of the
  * day (EOTD) form, or priority line.
  */
+/** Short title used when a pad task is given a calendar time. */
+export function taskTitle(task: WalletTask): string {
+  switch (task.kind) {
+    case 'ipscc_due':
+      return `${task.personName} · ipscc due`
+    case 'self_reflection_due':
+      return 'self-reflection due'
+    case 'create_session_due':
+      return 'supervisor c.r.e.a.t.e. session due'
+    case 'instrument_due':
+      return `${task.personName} · ${task.instrument === 'mh_sca' ? 'mh-sca due' : 'svs due'}`
+    case 'navigator_review_due':
+      return `${task.personName} · weekly review due`
+    case 'navigator_create_session_due':
+      return `${task.personName} · c.r.e.a.t.e. session due`
+    case 'contact_bridgeline':
+      return 'contact bridgeline'
+    case 'huddle_due':
+      return 'huddle'
+    case 'eotd_due':
+      return 'eotd'
+    case 'lead_follow':
+      return task.displayName
+    case 'pick_up_leads':
+      return 'pick up leads'
+    case 'pick_up_respite_shift':
+      return 'pick up respite shift'
+    case 'follow_up':
+      return task.text
+    case 'priority':
+      return task.text
+    default: {
+      const exhaustive: never = task
+      return exhaustive
+    }
+  }
+}
+
 export function taskPress(task: WalletTask): TaskPress {
   switch (task.kind) {
     case 'huddle_due':

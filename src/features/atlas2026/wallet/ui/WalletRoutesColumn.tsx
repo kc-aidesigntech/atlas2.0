@@ -1,5 +1,5 @@
 import React from 'react'
-import { History, Pencil } from 'lucide-react'
+import { Calendar, History, Pencil } from 'lucide-react'
 import AtlasArrowIcon from '@/features/atlas2026/components/AtlasArrowIcon'
 import { AtlasIconButton, AtlasPanel } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
@@ -11,6 +11,7 @@ import {
   filterTasksByTab,
   taskFlag,
   taskPress,
+  taskTitle,
   type RegulationInstrument,
   type WalletPerson,
   type WalletTab,
@@ -70,6 +71,10 @@ export interface WalletRoutesColumnProps {
   onAddPriority?: () => void
   /** The pencil on a priority row opens that line for the author to edit or delete. */
   onEditPriority?: (noteId: string) => void
+  /** The calendar button on a row gives that task a date and time on My schedule. */
+  onScheduleTask?: (task: WalletTask) => void
+  /** Scheduled windows keyed by pad task id, printed as the row's trailing time. */
+  scheduledTimes?: ReadonlyMap<string, string>
   /** The tasks checked on an earlier day. */
   completed: CompletedTask[]
   onReopenTask: (taskId: string, reason: string) => void
@@ -84,6 +89,20 @@ export interface WalletRoutesColumnProps {
 }
 
 const NO_SPONSEES: WalletSponsee[] = []
+
+function ScheduleTaskButton({ task, onSchedule }: { task: WalletTask; onSchedule: (task: WalletTask) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Schedule ${taskTitle(task)}`}
+      title="schedule this task"
+      className="flex h-8 w-8 items-center justify-center rounded-full text-black/70"
+      onClick={() => onSchedule(task)}
+    >
+      <Calendar className="h-4 w-4" strokeWidth={2.2} />
+    </button>
+  )
+}
 
 /**
  * Column 2 of My Wallet: the person filter row, then the legal pad with its
@@ -112,6 +131,8 @@ export default function WalletRoutesColumn({
   onOpenPriority,
   onAddPriority,
   onEditPriority,
+  onScheduleTask,
+  scheduledTimes,
   completed,
   onReopenTask,
   selectedPersonId,
@@ -199,6 +220,40 @@ export default function WalletRoutesColumn({
                 const press = taskPress(task)
                 const flag = taskFlag(task, flagTabs)
                 const checked = checkedTaskIds.has(task.id)
+                const scheduled = scheduledTimes?.get(task.id)
+                const scheduleAction = onScheduleTask ? <ScheduleTaskButton task={task} onSchedule={onScheduleTask} /> : null
+                // A priority keeps its link and pencil after a check, so it is not rewritten as a disabled check row.
+                if (task.kind === 'priority') {
+                  return (
+                    <PadLinkRow
+                      key={task.id}
+                      checked={checked}
+                      onToggle={() => onToggleTask(task)}
+                      checkLabel={`Check off priority ${task.text}`}
+                      onPress={() => onOpenPriority?.(task.noteId, task.onDate)}
+                      trailing={scheduled}
+                      actions={
+                        <>
+                          {scheduleAction}
+                          {onEditPriority ? (
+                            <button
+                              type="button"
+                              aria-label={`Edit priority ${task.text}`}
+                              title="edit this priority"
+                              className="flex h-8 w-8 items-center justify-center rounded-full text-black/70"
+                              onClick={() => onEditPriority(task.noteId)}
+                            >
+                              <Pencil className="h-4 w-4" strokeWidth={2.2} />
+                            </button>
+                          ) : null}
+                        </>
+                      }
+                      flag={flag}
+                    >
+                      <WalletTaskText task={task} />
+                    </PadLinkRow>
+                  )
+                }
                 // A linked row that is already checked stays a checked line for the rest of the day.
                 if (press.kind === 'check' || checked) {
                   return (
@@ -208,6 +263,8 @@ export default function WalletRoutesColumn({
                       // Completing the linked record checked this row; a press does not uncheck it.
                       disabled={press.kind !== 'check'}
                       onToggle={() => onToggleTask(task)}
+                      trailing={scheduled}
+                      actions={scheduleAction}
                       flag={flag}
                     >
                       <WalletTaskText task={task} />
@@ -251,7 +308,7 @@ export default function WalletRoutesColumn({
                           onOpenRespite?.()
                           return
                         case 'priority':
-                          onOpenPriority?.(press.noteId, press.onDate)
+                          // Priority rows are rendered above, with a checkbox and this same open.
                           return
                         default: {
                           const exhaustive: never = press
@@ -259,19 +316,8 @@ export default function WalletRoutesColumn({
                         }
                       }
                     }}
-                    actions={
-                      task.kind === 'priority' && onEditPriority ? (
-                        <button
-                          type="button"
-                          aria-label={`Edit priority ${task.text}`}
-                          title="edit this priority"
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-black/70"
-                          onClick={() => onEditPriority(task.noteId)}
-                        >
-                          <Pencil className="h-4 w-4" strokeWidth={2.2} />
-                        </button>
-                      ) : null
-                    }
+                    trailing={scheduled}
+                    actions={scheduleAction}
                     flag={flag}
                   >
                     <WalletTaskText task={task} />

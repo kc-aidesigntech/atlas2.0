@@ -208,15 +208,13 @@ function localDayBounds(day: Date) {
   return { startMs: +start, endMs: +next }
 }
 
-/** Off-hours that fall on this local day. A window covering midnight to midnight prints as Blocked. */
-export function dayOffLabel(windows: readonly { startsAt: string; endsAt: string }[], day: Date): string | null {
+function mergedDayClips(windows: readonly { startsAt: string; endsAt: string }[], day: Date) {
   const { startMs, endMs } = localDayBounds(day)
   const clips = windows.flatMap((window) => {
     const lo = Math.max(Date.parse(window.startsAt), startMs)
     const hi = Math.min(Date.parse(window.endsAt), endMs)
     return hi > lo ? [{ lo, hi }] : []
   }).sort((left, right) => left.lo - right.lo)
-  if (!clips.length) return null
   const merged: Array<{ lo: number; hi: number }> = []
   for (const clip of clips) {
     const last = merged[merged.length - 1]
@@ -224,12 +222,45 @@ export function dayOffLabel(windows: readonly { startsAt: string; endsAt: string
     if (last && clip.lo <= last.hi) last.hi = Math.max(last.hi, clip.hi)
     else merged.push({ ...clip })
   }
-  if (merged.length === 1 && merged[0].lo <= startMs && merged[0].hi >= endMs) return 'Blocked'
-  return `off ${merged.map((clip) => {
+  return { startMs, endMs, merged }
+}
+
+function spanList(clips: Array<{ lo: number; hi: number }>, endMs: number): string {
+  return clips.map((clip) => {
     const startLabel = compactClock(new Date(clip.lo))
     const endLabel = clip.hi >= endMs ? '12a' : compactClock(new Date(clip.hi))
     return `${startLabel}-${endLabel}`
-  }).join(', ')}`
+  }).join(', ')
+}
+
+/** Off-hours that fall on this local day. A window covering midnight to midnight prints as Blocked. */
+export function dayOffLabel(windows: readonly { startsAt: string; endsAt: string }[], day: Date): string | null {
+  const hours = dayOffHoursLabel(windows, day)
+  if (!hours) return null
+  return hours === 'Blocked' ? 'Blocked' : `off ${hours}`
+}
+
+/** Blocked hours on this local day, without the off prefix. A full local day prints as Blocked. */
+export function dayOffHoursLabel(windows: readonly { startsAt: string; endsAt: string }[], day: Date): string | null {
+  const { startMs, endMs, merged } = mergedDayClips(windows, day)
+  if (!merged.length) return null
+  if (merged.length === 1 && merged[0].lo <= startMs && merged[0].hi >= endMs) return 'Blocked'
+  return spanList(merged, endMs)
+}
+
+/** Open hours left after unavailability on this local day. A fully open or fully blocked day returns null. */
+export function dayOpenLabel(windows: readonly { startsAt: string; endsAt: string }[], day: Date): string | null {
+  const { startMs, endMs, merged } = mergedDayClips(windows, day)
+  if (!merged.length) return null
+  if (merged.length === 1 && merged[0].lo <= startMs && merged[0].hi >= endMs) return null
+  const open: Array<{ lo: number; hi: number }> = []
+  let cursor = startMs
+  for (const clip of merged) {
+    if (clip.lo > cursor) open.push({ lo: cursor, hi: clip.lo })
+    cursor = Math.max(cursor, clip.hi)
+  }
+  if (cursor < endMs) open.push({ lo: cursor, hi: endMs })
+  return open.length ? spanList(open, endMs) : null
 }
 
 export function coversLocalDay(window: { startsAt: string; endsAt: string }, day: Date): boolean {

@@ -188,6 +188,7 @@ function WeekBoard({ selected, onSelectDay, onPublished, initialSlotIds, days, z
                 : editable ? <AtlasTextButton className="max-w-full whitespace-normal break-words" onClick={() => startEditor(day,s)}>{s.label}</AtlasTextButton>
                   : <span>{s.label}</span>}
               {(!showShiftRows || !editable) && <p>{time} · {statusLabel(s.status)}</p>}
+              {s.on_call_person_id && <p>on call · {s.on_call_name || staffRows.get(s.on_call_person_id) || 'Staff member'}</p>}
               <p>{[s.kind === 'warmline' ? 'Warm line' : 'Respite', s.completed_at ? 'completed' : null,
                 carry ? 'edit in starting week' : null, s.change === 'new' ? 'new in draft' : s.change === 'revise' ? 'revised in draft' : null
               ].filter(Boolean).join(' · ')}</p>

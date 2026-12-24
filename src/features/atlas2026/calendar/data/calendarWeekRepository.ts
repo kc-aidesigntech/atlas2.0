@@ -10,6 +10,8 @@ export interface DraftShift {
   ends_at: string
   assignee_person_id: string | null
   assignee_name: string | null
+  on_call_person_id: string | null
+  on_call_name: string | null
   sourced_by_person_id: string | null
   note: string | null
   completed_at: string | null
@@ -18,7 +20,7 @@ export interface DraftShift {
   conflicts: string[]
 }
 
-export type ShiftFields = Pick<DraftShift, 'kind' | 'label' | 'starts_at' | 'ends_at' | 'assignee_person_id'>
+export type ShiftFields = Pick<DraftShift, 'kind' | 'label' | 'starts_at' | 'ends_at' | 'assignee_person_id' | 'on_call_person_id'>
 export type WeekStaff = Awaited<ReturnType<typeof loadWeekStaff>>
 export interface WeekDraft {
   id: string

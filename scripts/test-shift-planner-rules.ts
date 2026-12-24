@@ -22,6 +22,8 @@ import {
   compactClockMinutes,
   coversLocalDay,
   dayOffLabel,
+  dayOffHoursLabel,
+  dayOpenLabel,
   hourTickLabel,
   shiftTimeLabel,
   touchesLocalDay,
@@ -119,5 +121,14 @@ assert.equal(dayOffLabel([allDay], new Date(2026, 11, 19)), 'Blocked')
 assert.equal(coversLocalDay(allDay, new Date(2026, 11, 19)), true)
 assert.equal(coversLocalDay(evening, tuesday), false)
 assert.equal(dayOffLabel([evening], new Date(2026, 11, 16)), null)
+assert.equal(dayOffHoursLabel([evening], tuesday), '5p-9p')
+assert.equal(dayOpenLabel([evening], tuesday), '12a-5p, 9p-12a')
+assert.equal(dayOpenLabel([allDay], new Date(2026, 11, 19)), null)
+assert.equal(dayOffHoursLabel([allDay], new Date(2026, 11, 19)), 'Blocked')
+assert.equal(dayOpenLabel([], tuesday), null)
+assert.equal(dayOpenLabel([evening], new Date(2026, 11, 16)), null)
+const splitMorning = { startsAt: new Date(2026, 11, 15, 8).toISOString(), endsAt: new Date(2026, 11, 15, 12).toISOString() }
+assert.equal(dayOpenLabel([splitMorning, evening], tuesday), '12a-8a, 12p-5p, 9p-12a')
+assert.equal(dayOffHoursLabel([splitMorning, evening], tuesday), '8a-12p, 5p-9p')
 
 console.log('shift planner rules ok')

@@ -104,18 +104,42 @@ function respond(name, args) {
         person_id: account, standing: 'clear', slots, busy_windows: busy(account, lo, hi),
         assignment_conflicts: slots.flatMap(s => conflicts(s).map(reason => ({ slot_id: s.id, reason }))),
         unavailability: db.legacy.filter(w => w.person_id === account && overlaps(w, { starts_at: iso(lo), ends_at: iso(hi) })),
-        swaps: [], reports: [], day_notes: [], attendance: [], notices: [],
+        calendar_blocks: (db.calendarBlocks ?? []).filter(b => overlaps(b, { starts_at: iso(lo), ends_at: iso(hi) })),
+        swaps: [], reports: [], day_notes: db.dayNotes ?? [], attendance: [], notices: [],
       }
     }
     case 'fn_shift_eligible_staff': return staff
+    case 'fn_shift_save_day_note': {
+      const note = { id: id(++db.sequence), person_id: account, on_date: args.on_date, body: args.body, created_at: new Date().toISOString() }
+      db.dayNotes = [...(db.dayNotes ?? []), note]
+      return note.id
+    }
+    case 'fn_calendar_my_blocks':
+      return db.calendarBlocks ?? []
+    case 'fn_calendar_save_block': {
+      const existing = args.block_task_id
+        ? (db.calendarBlocks ?? []).find(b => b.task_id === args.block_task_id)
+        : (db.calendarBlocks ?? []).find(b => b.id === args.target_id)
+      const block = {
+        id: existing?.id ?? args.target_id ?? id(++db.sequence),
+        kind: args.block_kind, title: args.block_title, starts_at: args.block_starts, ends_at: args.block_ends,
+        task_id: args.block_task_id, meet_url: args.block_kind === 'meeting' ? args.block_meet_url : null,
+      }
+      db.calendarBlocks = [...(db.calendarBlocks ?? []).filter(b => b.id !== block.id), block]
+      return block.id
+    }
+    case 'fn_calendar_delete_block':
+      db.calendarBlocks = (db.calendarBlocks ?? []).filter(b => b.id !== args.target_id)
+      return args.target_id
     case 'fn_shift_publish': {
-      scheduler()
+      if (viewer !== 'scheduler' && args.next_sourced_by_person_id !== account) scheduler()
       const owner = staff.find(p => p.person_id === args.next_assignee_person_id)
       const slot = {
         id: id(++db.sequence), kind: args.slot_kind, label: args.slot_label,
         starts_at: args.slot_starts, ends_at: args.slot_ends, note: args.slot_note,
         assignee_person_id: owner?.person_id ?? null, assignee_name: owner?.display_name ?? null,
         assignee_tier_key: owner?.tier_key ?? null,
+        on_call_person_id: null, on_call_name: null, on_call_tier_key: null,
         status: owner ? 'covered' : 'open', sourced_by_person_id: null, completed_at: null,
       }
       db.slots.push(slot)
@@ -146,7 +170,60 @@ function respond(name, args) {
       Object.assign(old, { starts_at: args.window_starts, ends_at: args.window_ends, note: args.window_note })
       return old.id
     }
+    case 'fn_shift_on_call_assign': {
+      scheduler()
+      const slot = db.slots.find(s => s.id === args.target_slot_id)
+      if (!slot?.assignee_person_id) throw Error('on-call needs a covered shift')
+      const backup = staff.find(p => p.person_id === args.target_person_id) ?? null
+      if (backup && backup.person_id === slot.assignee_person_id) throw Error('the primary holder cannot also be on call')
+      Object.assign(slot, {
+        on_call_person_id: backup?.person_id ?? null,
+        on_call_name: backup?.display_name ?? null,
+        on_call_tier_key: backup?.tier_key ?? null,
+      })
+      return slot.id
+    }
+    case 'fn_shift_on_call_claim': {
+      const slot = db.slots.find(s => s.id === args.target_slot_id)
+      if (!slot?.assignee_person_id || slot.status !== 'covered') throw Error('on-call needs a covered shift')
+      if (slot.on_call_person_id) throw Error('that on-call seat is taken')
+      if (slot.assignee_person_id === account) throw Error('the primary holder cannot also be on call')
+      Object.assign(slot, { on_call_person_id: account, on_call_name: person.display_name, on_call_tier_key: person.tier_key })
+      return slot.id
+    }
+    case 'fn_shift_on_call_release': {
+      const slot = db.slots.find(s => s.id === args.target_slot_id)
+      if (!slot) throw Error('shift not found')
+      if (slot.on_call_person_id !== account && viewer !== 'scheduler') throw Error('only the backup or a scheduler can release on-call')
+      Object.assign(slot, { on_call_person_id: null, on_call_name: null, on_call_tier_key: null })
+      return slot.id
+    }
     case 'fn_calendar_week_open': return openWeek(args)
+    case 'fn_calendar_week_edit': {
+      const draft = currentDraft(args)
+      const row = draft.rows.find(s => s.id === args.slot_id)
+      if (args.operation === 'preview' || args.operation === 'save') {
+        const owner = staff.find(p => p.person_id === args.fields.assignee_person_id) ?? null
+        const backup = staff.find(p => p.person_id === args.fields.on_call_person_id) ?? null
+        const next = {
+          ...(row ?? { id: args.slot_id, sourced_by_person_id: null, note: null, completed_at: null }),
+          kind: args.fields.kind, label: args.fields.label, starts_at: args.fields.starts_at, ends_at: args.fields.ends_at,
+          assignee_person_id: owner?.person_id ?? null, assignee_name: owner?.display_name ?? null,
+          assignee_tier_key: owner?.tier_key ?? null,
+          on_call_person_id: owner && backup && backup.person_id !== owner.person_id ? backup.person_id : null,
+          on_call_name: owner && backup && backup.person_id !== owner.person_id ? backup.display_name : null,
+          status: owner ? 'covered' : 'open', change: row ? 'revise' : 'new',
+        }
+        next.conflicts = conflicts(next)
+        if (args.operation === 'preview') {
+          return { ...draft, rows: row ? draft.rows.map(s => s.id === next.id ? next : s) : [...draft.rows, next] }
+        }
+        if (row) draft.rows[draft.rows.findIndex(s => s.id === next.id)] = next
+        else draft.rows.push(next)
+      }
+      draft.version++
+      return draft
+    }
     case 'fn_calendar_batch': return simulateBatch(args)
     case 'fn_calendar_batch_undo': {
       const draft = currentDraft(args)

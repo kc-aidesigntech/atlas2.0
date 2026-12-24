@@ -18,6 +18,9 @@ import {
   blockHeldShifts,
   updateOneOff,
   takeShift,
+  assignOnCall,
+  claimOnCall,
+  releaseOnCall,
   type EligiblePerson,
   type ShiftBoard,
   type ShiftSlot
@@ -41,6 +44,7 @@ interface PlannerDialogsProps {
   busy: boolean
   canSupervise: boolean
   canTake: (slot: ShiftSlot) => boolean
+  canClaimOnCall: (slot: ShiftSlot) => boolean
   onClose: () => void
   onSwap: (slotId: string) => void
   run: (action: () => Promise<unknown>) => Promise<boolean>
@@ -50,7 +54,7 @@ function slotById(board: ShiftBoard, slotId: string): ShiftSlot | null {
   return board.slots.find((slot) => slot.id === slotId) ?? null
 }
 
-export default function PlannerDialogs({ dialog, board, busy, canSupervise, canTake, onClose, onSwap, run }: PlannerDialogsProps) {
+export default function PlannerDialogs({ dialog, board, busy, canSupervise, canTake, canClaimOnCall, onClose, onSwap, run }: PlannerDialogsProps) {
   async function commit(action: () => Promise<unknown>) {
     const saved = await run(action)
     if (saved) onClose()
@@ -83,12 +87,16 @@ export default function PlannerDialogs({ dialog, board, busy, canSupervise, canT
           busy={busy}
           canSupervise={canSupervise}
           canTake={canTake}
+          canClaimOnCall={canClaimOnCall}
           onClose={onClose}
           onTake={(slotId) => commit(() => takeShift(slotId))}
           onOffer={(slotId) => commit(() => offerShift(slotId))}
           onReclaim={(slotId) => commit(() => reclaimShift(slotId))}
           onSwap={onSwap}
           onAttendance={(slotId, personId, kind) => commit(() => logAttendance(slotId, personId, kind, ''))}
+          onAssignOnCall={(slotId, personId) => commit(() => assignOnCall(slotId, personId))}
+          onClaimOnCall={(slotId) => commit(() => claimOnCall(slotId))}
+          onReleaseOnCall={(slotId) => commit(() => releaseOnCall(slotId))}
         />
       )
     case 'designation':
@@ -403,39 +411,69 @@ function DetailForm({
   busy,
   canSupervise,
   canTake,
+  canClaimOnCall,
   onClose,
   onTake,
   onOffer,
   onReclaim,
   onSwap,
-  onAttendance
+  onAttendance,
+  onAssignOnCall,
+  onClaimOnCall,
+  onReleaseOnCall
 }: {
   slot: ShiftSlot | null
   board: ShiftBoard
   busy: boolean
   canSupervise: boolean
   canTake: (slot: ShiftSlot) => boolean
+  canClaimOnCall: (slot: ShiftSlot) => boolean
   onClose: () => void
   onTake: (slotId: string) => void
   onOffer: (slotId: string) => void
   onReclaim: (slotId: string) => void
   onSwap: (slotId: string) => void
   onAttendance: (slotId: string, personId: string, kind: 'callout' | 'no_call_no_show') => void
+  onAssignOnCall: (slotId: string, personId: string | null) => void
+  onClaimOnCall: (slotId: string) => void
+  onReleaseOnCall: (slotId: string) => void
 }) {
+  const [people, setPeople] = React.useState<EligiblePerson[]>([])
+  const [backupId, setBackupId] = React.useState(slot?.onCallPersonId ?? '')
+  React.useEffect(() => {
+    setBackupId(slot?.onCallPersonId ?? '')
+    if (!canSupervise || !slot?.assigneePersonId) {
+      setPeople([])
+      return
+    }
+    let cancelled = false
+    void loadEligibleStaff(slot.kind).then((rows) => {
+      if (!cancelled) setPeople(rows.filter((person) => person.personId !== slot.assigneePersonId))
+    }).catch(() => {
+      if (!cancelled) setPeople([])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [canSupervise, slot])
   if (!slot) return <PlannerOverlay title="shift" onClose={onClose}><p className="text-sm text-white/70">that shift is outside this month.</p></PlannerOverlay>
   const color = statusColor(slot.status)
   const mine = slot.assigneePersonId === board.personId
+  const backup = slot.onCallPersonId === board.personId
   const logged = board.attendance.filter((row) => row.slotId === slot.id)
   return (
     <PlannerOverlay title={slot.label} onClose={onClose}>
       <p className="text-sm text-white/70">{slot.kind} · {statusLabel(slot.status)} · {new Date(slot.startsAt).toLocaleString()}</p>
       {slot.assigneeName ? <p className="mt-1 text-sm">on the hook: {slot.assigneeName}</p> : <p className="mt-1 text-sm" style={{ color }}>open</p>}
+      <p className="mt-1 text-sm">{slot.onCallName ? `on call: ${slot.onCallName}` : 'on-call seat open'}</p>
       {slot.conflicts?.length ? <p role="status" className="mt-2 text-sm">Coverage conflict: {slot.conflicts.join(', ')}. The shift is still assigned.</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {canTake(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onTake(slot.id)}>take shift</button> : null}
         {mine && slot.status === 'covered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onOffer(slot.id)}>offer up</button> : null}
         {mine && slot.status === 'covered' && <AtlasTextButton disabled={busy} onClick={() => onSwap(slot.id)}>Propose swap</AtlasTextButton>}
         {mine && slot.status === 'offered' ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onReclaim(slot.id)}>take it back</button> : null}
+        {canClaimOnCall(slot) ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onClaimOnCall(slot.id)}>Claim on-call</button> : null}
+        {backup ? <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onReleaseOnCall(slot.id)}>Release on-call</button> : null}
         {canSupervise && slot.assigneePersonId ? (
           <>
             <button type="button" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm" onClick={() => onAttendance(slot.id, slot.assigneePersonId!, 'callout')}>log callout</button>
@@ -443,6 +481,22 @@ function DetailForm({
           </>
         ) : null}
       </div>
+      {canSupervise && slot.assigneePersonId ? (
+        <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => {
+          event.preventDefault()
+          onAssignOnCall(slot.id, backupId || null)
+        }}>
+          <PlannerField label="On-call backup">
+            <select className={plannerInputClass} value={backupId} onChange={(event) => setBackupId(event.target.value)}>
+              <option value="">Open on-call seat</option>
+              {backupId && !people.some((person) => person.personId === backupId) &&
+                <option value={backupId}>{slot.onCallName || 'Current backup'}</option>}
+              {people.map((person) => <option key={person.personId} value={person.personId}>{person.displayName}</option>)}
+            </select>
+          </PlannerField>
+          <button type="submit" disabled={busy} className="rounded-full border border-white/20 px-4 py-2 text-sm disabled:opacity-40">Save on-call</button>
+        </form>
+      ) : null}
       {logged.length ? (
         <ul className="mt-4 text-xs text-white/60">
           {logged.map((row) => <li key={row.id}>{row.kind === 'callout' ? 'callout' : 'no-call no-show'} · {row.personName}</li>)}

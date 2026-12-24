@@ -58,6 +58,7 @@ export default function SchedulerShiftForm({ slotId, shift, day, draft, staff, b
   const [kind, setKind] = React.useState<ShiftKind>(shift?.kind ?? 'respite')
   const [label, setLabel] = React.useState(shift?.label ?? '')
   const [holder, setHolder] = React.useState(shift?.assignee_person_id ?? '')
+  const [backup, setBackup] = React.useState(shift?.on_call_person_id ?? '')
   const localHour = (hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
   const start = useWallTime(toLocalInput(shift ? new Date(shift.starts_at) : localHour(9)), shift?.starts_at)
   const end = useWallTime(toLocalInput(shift ? new Date(shift.ends_at) : localHour(17)), shift?.ends_at)
@@ -85,7 +86,7 @@ export default function SchedulerShiftForm({ slotId, shift, day, draft, staff, b
     if (!previewKey) return
     let active = true
     const timer = window.setTimeout(() => {
-      void editWeek(draft,'preview',slotId,{ kind, label: kind, starts_at: startsAt, ends_at: endsAt, assignee_person_id: holder })
+      void editWeek(draft,'preview',slotId,{ kind, label: kind, starts_at: startsAt, ends_at: endsAt, assignee_person_id: holder, on_call_person_id: backup || null })
         .then(result => { if (active) setPreview({key: previewKey, conflicts: result.rows.find(s => s.id === slotId)?.conflicts ?? []}) })
         .catch((e: unknown) => { if (active) setPreview({key: previewKey, conflicts: [], error: e instanceof Error ? e.message : 'Cross-week check failed.'}) })
     }, 250)
@@ -99,7 +100,8 @@ export default function SchedulerShiftForm({ slotId, shift, day, draft, staff, b
   return <form className="my-4 space-y-3" onSubmit={event => {
     event.preventDefault()
     if (!invalid && label.trim() && start.value && end.value) onSave({
-      kind, label: label.trim(), starts_at: start.value, ends_at: end.value, assignee_person_id: holder || null
+      kind, label: label.trim(), starts_at: start.value, ends_at: end.value, assignee_person_id: holder || null,
+      on_call_person_id: holder && backup && backup !== holder ? backup : null
     })
   }}>
     <h4 ref={heading} tabIndex={-1} className="font-semibold">{shift ? 'Revise shift' : 'New shift'}</h4>
@@ -113,6 +115,14 @@ export default function SchedulerShiftForm({ slotId, shift, day, draft, staff, b
         <option value="">Open shift</option>
         {holder && !person && <option value={holder}>{shift?.assignee_person_id === holder ? shift.assignee_name : 'Current selection'} (ineligible)</option>}
         {staff[kind].map(p => <option value={p.personId} key={p.personId}>{p.displayName}{p.standing !== 'clear' ? ' (restricted standing)' : ''}</option>)}
+      </select></PlannerField>
+      <PlannerField label="On-call backup"><select className={plannerInputClass} value={holder ? backup : ''} disabled={!holder}
+        onChange={event => setBackup(event.target.value)}>
+        <option value="">Open on-call seat</option>
+        {backup && holder && backup !== holder && !staff[kind].some(p => p.personId === backup) &&
+          <option value={backup}>{shift?.on_call_person_id === backup ? shift.on_call_name : 'Current backup'}</option>}
+        {staff[kind].filter(p => p.personId !== holder).map(p =>
+          <option value={p.personId} key={p.personId}>{p.displayName}{p.standing !== 'clear' ? ' (restricted standing)' : ''}</option>)}
       </select></PlannerField>
     </fieldset>
     {shift?.note && <p className="text-sm">Shift note: {shift.note}</p>}

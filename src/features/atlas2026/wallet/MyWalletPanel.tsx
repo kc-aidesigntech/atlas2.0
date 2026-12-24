@@ -11,7 +11,7 @@ import {
 import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
 import { listMyWalletLeads } from '@/features/atlas2026/wallet/data/walletLeadsRepository'
 import { isSeedProgramRecordId } from '@/features/atlas2026/singlepane/domain/ipsccSeeds'
-import { dayKey } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
+import { dayKey, shiftTimeLabel } from '@/features/atlas2026/calendar/domain/shiftPlannerRules'
 import { buildWalletTasks } from '@/features/atlas2026/wallet/domain/walletTaskBuilder'
 import {
   checkedTodayIds,
@@ -24,6 +24,7 @@ import {
   parseWalletTask,
   tabsForViewer,
   taskCompletesWhenCleared,
+  taskTitle,
   tasksForViewer,
   WALLET_TABS,
   type WalletPerson,
@@ -37,6 +38,7 @@ import type { WalletSponsorship } from '@/features/atlas2026/wallet/data/walletR
 import { useWalletOverview } from '@/features/atlas2026/wallet/hooks/useWalletOverview'
 import { useWalletSponsees } from '@/features/atlas2026/wallet/hooks/useWalletSponsees'
 import { useWalletPriorities } from '@/features/atlas2026/wallet/hooks/useWalletPriorities'
+import { useWalletCalendarBlocks } from '@/features/atlas2026/wallet/hooks/useWalletCalendarBlocks'
 import { useBusinessDayClock, useWalletTaskChecks } from '@/features/atlas2026/wallet/hooks/useWalletTaskChecks'
 import type { NavigatorMyProfilePanelProps } from './NavigatorMyProfilePanel'
 import NavigatorCardOverlay from './ui/NavigatorCardOverlay'
@@ -46,6 +48,7 @@ import { useIpsccDomainStrain } from './hooks/useIpsccDomainStrain'
 import WalletIpsccLoadOverlay from './ui/WalletIpsccLoadOverlay'
 import WalletLayout from './ui/WalletLayout'
 import WalletPriorityTaskOverlay, { type WalletPriorityDraft } from './ui/WalletPriorityTaskOverlay'
+import WalletScheduleTaskOverlay, { saveScheduledTask, scheduleDraftForTask, type WalletScheduleDraft } from './ui/WalletScheduleTaskOverlay'
 import { SUPERVISOR_PROFILE_CARDS, type SupervisorWalletProps } from './supervisorProfile/model'
 import SupervisorProfileOverlay, { type SupervisorProfileOverlayKey } from './supervisorProfile/SupervisorProfileOverlay'
 
@@ -181,6 +184,10 @@ export default function MyWalletPanel({
   const sponsees = useWalletSponsees({ sponsorships: overview?.sponsorshipsGiven ?? NO_SPONSORSHIPS, schedules, now })
   const { checks, storage, error: checkError, checkTask, uncheckTask, reopenTask } = useWalletTaskChecks()
   const priorities = useWalletPriorities()
+  const calendarBlocks = useWalletCalendarBlocks()
+  const [scheduleDraft, setScheduleDraft] = React.useState<WalletScheduleDraft | null>(null)
+  const [scheduleBusy, setScheduleBusy] = React.useState(false)
+  const [scheduleError, setScheduleError] = React.useState<string | null>(null)
   const fallbackAvatar = React.useMemo(() => createFallbackAvatarDataUrl(displayName), [displayName])
   const [openCard, setOpenCard] = React.useState<WalletCardTarget | null>(null)
   /** The supervisor form a pad row opened, and the navigator that row named. */
@@ -437,6 +444,17 @@ export default function MyWalletPanel({
             setPriorityWriteError(null)
             setPriorityDraft({ noteId: note.id, onDate: note.onDate, text: note.body })
           },
+          onScheduleTask: (task) => {
+            const block = calendarBlocks.blocks.find((entry) => entry.taskId === task.id)
+            const day = task.kind === 'priority'
+              ? new Date(`${task.onDate}T09:00:00`)
+              : now
+            setScheduleError(null)
+            setScheduleDraft(scheduleDraftForTask(task.id, taskTitle(task), block, day))
+          },
+          scheduledTimes: new Map(calendarBlocks.blocks.flatMap((block) =>
+            block.taskId ? [[block.taskId, shiftTimeLabel(block.startsAt, block.endsAt)]] : []
+          )),
           completed,
           onReopenTask: reopenCompletedTask,
           selectedPersonId: shownSelectedPersonId,
@@ -460,7 +478,14 @@ export default function MyWalletPanel({
           onReportRequestHandled={() => setReportRequest(null)}
           priorityRequest={priorityRequest}
           onPriorityRequestHandled={() => setPriorityRequest(null)}
-          onPrioritiesChanged={() => { void priorities.reload() }}
+          onPrioritiesChanged={() => { void priorities.reload(); void calendarBlocks.reload() }}
+          onOpenScheduledTask={(taskId) => {
+            if (!taskId.startsWith('priority:')) return
+            const note = priorities.notes.find((entry) => entry.id === taskId.slice('priority:'.length))
+            if (!note) return
+            setPriorityRequest({ noteId: note.id, onDate: note.onDate })
+            plannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
         />
         </React.Suspense>
       </div>
@@ -526,6 +551,31 @@ export default function MyWalletPanel({
             if (priorityBusy) return
             setPriorityDraft(null)
             setPriorityWriteError(null)
+          }}
+        />
+      ) : null}
+      {scheduleDraft ? (
+        <WalletScheduleTaskOverlay
+          draft={scheduleDraft}
+          busy={scheduleBusy}
+          error={scheduleError}
+          onChange={setScheduleDraft}
+          onSave={() => {
+            if (scheduleBusy) return
+            setScheduleBusy(true)
+            setScheduleError(null)
+            void saveScheduledTask(scheduleDraft).then(() => {
+              setScheduleDraft(null)
+              void calendarBlocks.reload()
+              setPlannerReloadKey((current) => current + 1)
+            }).catch((caught) => {
+              setScheduleError(caught instanceof Error ? caught.message : 'that time did not save')
+            }).finally(() => setScheduleBusy(false))
+          }}
+          onClose={() => {
+            if (scheduleBusy) return
+            setScheduleDraft(null)
+            setScheduleError(null)
           }}
         />
       ) : null}

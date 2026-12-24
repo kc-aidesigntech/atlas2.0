@@ -55,6 +55,14 @@ try {
   const deletedPriority = checks.linkedTasksCompletedSince([priority], [], [])
   assert.deepEqual(deletedPriority, [])
 
+  const checkedAt = new Date(2026, 11, 23, 12, 0, 0)
+  const checkedPriority = checks.padTasks(
+    [priority],
+    [{ taskId: priority.id, task: priority, doneAtIso: checkedAt.toISOString() }],
+    checkedAt
+  )
+  assert.deepEqual(checkedPriority.map((task) => task.id), [priority.id])
+
   console.log('wallet task links ok')
 } finally {
   await server.close()

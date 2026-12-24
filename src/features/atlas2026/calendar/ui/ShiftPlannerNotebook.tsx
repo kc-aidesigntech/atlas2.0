@@ -35,6 +35,7 @@ import { useShiftPlanner } from '@/features/atlas2026/calendar/hooks/useShiftPla
 import PlannerDialogs, { type PlannerDialog } from './ShiftPlannerForms'
 import PlannerDateNavigator, { type CalendarNavigation } from './PlannerDateNavigator'
 import WorkCalendarPage from './WorkCalendarPage'
+import { CalendarAddEventForm, CalendarBlockDetail } from './CalendarEventForm'
 import ScheduleSettings, { type SettingsSection } from './ScheduleSettings'
 import {
   ActionCard,
@@ -64,6 +65,8 @@ interface ShiftPlannerNotebookProps {
   /** Set from the task pad. The notebook opens the priorities tab on that day and then clears the request. */
   priorityRequest?: { noteId: string; onDate: string } | null
   onPriorityRequestHandled?: () => void
+  /** Opens a scheduled pad task from a calendar block. */
+  onOpenScheduledTask?: (taskId: string) => void
   /** Called after a priority line is filed, changed or removed, so the task pad can reload. */
   onPrioritiesChanged?: () => void
   /** Incremented after the pad writes a priority line, so this notebook reloads the board. */
@@ -91,6 +94,7 @@ export default function ShiftPlannerNotebook({
   onReportRequestHandled,
   priorityRequest = null,
   onPriorityRequestHandled,
+  onOpenScheduledTask,
   onPrioritiesChanged,
   reloadToken = 0
 }: ShiftPlannerNotebookProps) {
@@ -102,6 +106,8 @@ export default function ShiftPlannerNotebook({
   const [selected, setSelected] = React.useState(() => new Date())
   const [selectedSlotId, setSelectedSlotId] = React.useState<string | null>(null)
   const [dialog, setDialog] = React.useState<PlannerDialog | null>(null)
+  const [addingEvent, setAddingEvent] = React.useState(false)
+  const [selectedBlockId, setSelectedBlockId] = React.useState<string | null>(null)
   const [settings, setSettings] = React.useState<SettingsSection | null>(null)
   const settingsOpener = React.useRef<HTMLElement | null>(null)
   const [hint, setHint] = React.useState<string | null>(null)
@@ -155,6 +161,13 @@ export default function ShiftPlannerNotebook({
       unavailable: viewerIsUnavailable(slot, board),
       kindAllowed: kindAllowed(slot.kind, canTakeRespite, canTakeWarmline)
     })
+  }
+
+  function allowClaimOnCall(slot: ShiftSlot): boolean {
+    if (!board) return false
+    // Covered shift, open seat, viewer is not the primary holder, and the kind is allowed.
+    return slot.status === 'covered' && Boolean(slot.assigneePersonId) && slot.assigneePersonId !== board.personId
+      && !slot.onCallPersonId && kindAllowed(slot.kind, canTakeRespite, canTakeWarmline)
   }
 
   function offerSelected() {
@@ -324,7 +337,8 @@ export default function ShiftPlannerNotebook({
               />
             ) : null}
             {tab === 'calendar' && hasCalendar && <WorkCalendarPage {...navigation} board={board} canSupervise={canSupervise}
-              onSettings={() => openSettings('availability')} onSelectSlot={openSlot} />}
+              onSettings={() => openSettings('availability')} onSelectSlot={openSlot}
+              onSelectBlock={setSelectedBlockId} onAddEvent={() => setAddingEvent(true)} />}
             {tab === 'myShifts' && !hideMyShifts ? (
               <MyShiftsPage
                 board={board}
@@ -361,6 +375,20 @@ export default function ShiftPlannerNotebook({
                 }}
               />
             ) : null}
+            {addingEvent && board ? (
+              <CalendarAddEventForm day={selected} busy={planner.busy} canSupervise={canSupervise}
+                onClose={() => setAddingEvent(false)}
+                onShift={() => { setAddingEvent(false); setDialog(canSupervise ? { type: 'manage', day: selected } : { type: 'source' }) }}
+                onSaved={async () => { await planner.reload(); onPrioritiesChanged?.() }} />
+            ) : null}
+            {selectedBlockId && board?.calendarBlocks.find(block => block.id === selectedBlockId) ? (
+              <CalendarBlockDetail
+                block={board.calendarBlocks.find(block => block.id === selectedBlockId)!}
+                busy={planner.busy}
+                onClose={() => setSelectedBlockId(null)}
+                onOpenTask={onOpenScheduledTask}
+                onSaved={() => planner.reload()} />
+            ) : null}
             {dialog && board ? (
               <PlannerDialogs
                 key={`${dialog.type}-${'slotId' in dialog ? dialog.slotId : ''}`}
@@ -369,6 +397,7 @@ export default function ShiftPlannerNotebook({
                 busy={planner.busy}
                 canSupervise={canSupervise}
                 canTake={allowTake}
+                canClaimOnCall={allowClaimOnCall}
                 onClose={() => setDialog(null)}
                 onSwap={slotId => setDialog({ type: 'swap', slotId })}
                 run={runAndRefreshWallet}
