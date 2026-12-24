@@ -39,6 +39,7 @@ import {
 import { createDefaultTimelineConfig } from '@/features/atlas2026/singlepane/timelineConfigUtils'
 import { menuListIncludesScribe, setScribeOnMenuList } from '@/features/atlas2026/scribe/scribeMenuVisibility'
 import { TIER_MENU_SCREEN_IDS as REGISTRY_TIER_MENU_SCREEN_IDS } from '@/features/atlas2026/shell/screenRegistry'
+import { orderAdminTopMenus } from '@/features/atlas2026/singlepane/domain/adminMenuGroups'
 
 export interface SinglePaneBootstrapData {
   enrollees: EnrolleeProfile[]
@@ -417,7 +418,9 @@ export async function loadSinglePaneBootstrap(
   )
   const roleConfigs = normalizedRoleConfigs.map((item) => {
     if (!isSystemAdmin(item.role)) return item
-    const topMenus = setScribeOnMenuList(adminSuperset.topMenus, administratorHasScribe)
+    // Scribe is applied first, then the union is rewritten into caseload /
+    // practice / shifts / supervision / partners order.
+    const topMenus = orderAdminTopMenus(setScribeOnMenuList(adminSuperset.topMenus, administratorHasScribe))
     return { ...item, topMenus, actionMenus: adminSuperset.actionMenus }
   })
 

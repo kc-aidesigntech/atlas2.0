@@ -4,6 +4,7 @@ import { hasSupabaseConfig, isSinglePaneSupabaseBootstrapEnabled } from '../../.
 import { AtlasCloseButton, AtlasTextButton } from '../../components/AtlasPrimitives'
 import RoleMenus from '../components/RoleMenus'
 import TopNav from '../components/TopNav'
+import EnrolleeSwitchCircles from '../components/EnrolleeSwitchCircles'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { AtlasRole, DomainLoadDrilldownTarget, RouteCandidateRecord, StabilizationPhase } from '@/features/atlas2026/shared/contracts'
 import { useWorkspaceSession } from '@/features/atlas2026/shell/WorkspaceSession'
@@ -824,6 +825,18 @@ export default function SinglePaneWorkspace() {
               />
             </div>
           </div>
+        ) : null}
+        {isStandardEnrolleePage || activeMenu === 'assigned enrollees' ? (
+          <EnrolleeSwitchCircles
+            enrollees={navigatorDropdownEnrollees}
+            selectedEnrolleeId={navigatorEnrolleeView === 'add' ? '' : selectedEnrolleeId}
+            syncingEnrolleeIds={syncingEnrolleeIds}
+            onSelectEnrollee={(enrolleeId) => {
+              // Circle press opens that assigned enrollee and leaves the add-enrollees board.
+              setNavigatorEnrolleeView('my')
+              setSelectedEnrolleeId(enrolleeId)
+            }}
+          />
         ) : null}
         <section
           className="relative mx-auto min-h-[calc(100vh-112px)] w-full rounded-[38px] border bg-black px-[20px] pb-[12px] pt-[14px]"

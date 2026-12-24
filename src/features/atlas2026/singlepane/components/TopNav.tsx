@@ -5,6 +5,7 @@ import type { AtlasPermissionKey, AtlasRole, EnrolleeProfile, RoleMenuConfig } f
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { tierDisplayLabel } from '@/features/atlas2026/shared/tiers'
 import { isAdministratorExperience, isNavigatorExperience } from '../domain/roles'
+import { groupAdminTopMenus } from '../domain/adminMenuGroups'
 import PrayPhoneListenButton from './PrayPhoneListenButton'
 
 interface TopNavProps {
@@ -42,7 +43,7 @@ export default function TopNav({
 }: TopNavProps) {
   const firstMenu = roleConfig.topMenus[0] || ''
   const hasSyncingEnrollees = syncingEnrolleeIds.length > 0
-  // t3a gets the enrollee dropdown with "add enrollees"; t4plus gets the collapsed admin chrome.
+  // t3a gets the enrollee dropdown with "add enrollees"; t4plus prints menus in work-area groups.
   const isNavigatorShell = isNavigatorExperience(role)
   const isAdministratorShell = isAdministratorExperience(role)
   const showEnrolleeSelector = firstMenu === 'enrollees' && (enrollees.length > 0 || isNavigatorShell)
@@ -78,6 +79,19 @@ export default function TopNav({
         return normalized !== 'system operations' && normalized !== 'governance'
       })
     : roleConfig.topMenus
+  // Administrator menus print as work-area clusters; other shells keep the flat row.
+  const adminMenuGroups = isAdministratorShell ? groupAdminTopMenus(visibleMenus) : []
+
+  const renderMenuButton = (menu: string) => (
+    <button
+      key={menu}
+      className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
+      onClick={() => onMenuSelect(menu)}
+      style={{ textDecoration: activeMenu === menu ? 'underline' : 'none' }}
+    >
+      {menu}
+    </button>
+  )
 
   return (
     <header className="border-b bg-black" style={{ borderColor: '#ffffff70' }}>
@@ -110,11 +124,139 @@ export default function TopNav({
         </div>
       </div>
 
-      <div className="atlas-shell-edge-buffer flex h-[54px] items-center overflow-x-auto text-white">
-        <div className="flex min-w-max items-center gap-6 text-white">
-          <div className="flex items-center gap-2 pl-2">
-            {showEnrolleeSelector ? (
-              <div className="flex items-center gap-3">
+      <div className={`atlas-shell-edge-buffer flex items-center text-white ${isAdministratorShell ? 'min-h-[54px] flex-wrap py-2' : 'h-[54px] overflow-x-auto'}`}>
+        {isAdministratorShell ? (
+          <nav className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 text-white" aria-label="Coordinator menus">
+            {adminMenuGroups.map((group, groupIndex) => (
+              <div key={group.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {groupIndex > 0 ? <span className="hidden h-4 w-px bg-white/25 sm:block" aria-hidden /> : null}
+                <small className="atlas-overline whitespace-nowrap text-[#b9b9b9]">{group.label}</small>
+                {group.menus.map((menu) => {
+                  const isEnrolleeMenu = menu.trim().toLowerCase() === 'enrollees' || menu.trim().toLowerCase() === 'assigned enrollees'
+                  // The enrollee picker stays on the caseload cluster when the roster has names.
+                  if (isEnrolleeMenu && enrollees.length > 0) {
+                    return (
+                      <div key={menu} className="flex items-center gap-3">
+                        {renderMenuButton(menu)}
+                        <div className="relative inline-flex items-center">
+                          <select
+                            value={enrolleeSelectorValue}
+                            onChange={(event) => {
+                              onMenuSelect(menu)
+                              onSelectEnrollee(event.target.value)
+                            }}
+                            className="atlas-select min-h-[34px] w-auto appearance-none rounded-full border-white/30 bg-black pl-3 text-[15px] font-medium text-white"
+                            style={{
+                              textTransform: 'none',
+                              width: `${enrolleeSelectorWidthCh}ch`,
+                              maxWidth: 'min(80vw, 42ch)',
+                              paddingRight: hasSyncingEnrollees ? '3.2rem' : '2.5rem'
+                            }}
+                            aria-label="Assigned enrollees"
+                          >
+                            {enrollees.map((enrollee) => {
+                              const isSyncing = syncingEnrolleeIds.includes(enrollee.id)
+                              return (
+                                <option key={enrollee.id} value={enrollee.id} className="bg-black text-white">
+                                  {isSyncing ? `${enrollee.fullName} • syncing…` : enrollee.fullName}
+                                </option>
+                              )
+                            })}
+                          </select>
+                          {hasSyncingEnrollees ? (
+                            <Loader2
+                              size={14}
+                              className="pointer-events-none absolute right-8 animate-spin"
+                              style={{ color: SP_COLORS.yellow }}
+                              aria-hidden
+                            />
+                          ) : null}
+                          <ChevronDown size={15} className="pointer-events-none absolute right-3 text-white" />
+                        </div>
+                      </div>
+                    )
+                  }
+                  return renderMenuButton(menu)
+                })}
+              </div>
+            ))}
+            <div className="flex items-center gap-x-4">
+              <span className="hidden h-4 w-px bg-white/25 sm:block" aria-hidden />
+              <small className="atlas-overline whitespace-nowrap text-[#b9b9b9]">admin</small>
+              <button
+                className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
+                onClick={() => onMenuSelect(adminControlsMenu)}
+                style={{ textDecoration: isAdminControlsActive ? 'underline' : 'none' }}
+              >
+                admin controls
+              </button>
+            </div>
+          </nav>
+        ) : (
+          <div className="flex min-w-max items-center gap-6 text-white">
+            <div className="flex items-center gap-2 pl-2">
+              {showEnrolleeSelector ? (
+                <div className="flex items-center gap-3">
+                  <button
+                    className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
+                    onClick={() => onMenuSelect(visibleMenus[0] || firstMenu)}
+                    style={{ textDecoration: activeMenu === (visibleMenus[0] || firstMenu) ? 'underline' : 'none' }}
+                  >
+                    {visibleMenus[0] || firstMenu}
+                  </button>
+                  <div className="relative inline-flex items-center">
+                    <select
+                      value={enrolleeSelectorValue}
+                      onChange={(event) => {
+                        onMenuSelect(firstMenu)
+                        if (isNavigatorShell) {
+                          if (event.target.value === ADD_ENROLLEES_OPTION_VALUE) {
+                            onNavigatorEnrolleeViewChange?.('add')
+                            return
+                          }
+                          onNavigatorEnrolleeViewChange?.('my')
+                        }
+                        onSelectEnrollee(event.target.value)
+                      }}
+                      className="atlas-select min-h-[34px] w-auto appearance-none rounded-full border-white/30 bg-black pl-3 text-[15px] font-medium text-white"
+                      style={{
+                        textTransform: 'none',
+                        width: `${enrolleeSelectorWidthCh}ch`,
+                        maxWidth: 'min(80vw, 42ch)',
+                        paddingRight: hasSyncingEnrollees ? '3.2rem' : '2.5rem'
+                      }}
+                      aria-label="Assigned enrollees"
+                    >
+                      {isNavigatorShell ? (
+                        <option value={ADD_ENROLLEES_OPTION_VALUE} className="bg-black text-white">
+                          add enrollees
+                        </option>
+                      ) : null}
+                      {enrollees.map((enrollee) => {
+                        // Native <option> cannot host an animated spinner, so a syncing enrollee is
+                        // marked textually here; the animated wheel lives in the control below.
+                        const isSyncing = syncingEnrolleeIds.includes(enrollee.id)
+                        return (
+                          <option key={enrollee.id} value={enrollee.id} className="bg-black text-white">
+                            {isSyncing ? `${enrollee.fullName} • syncing…` : enrollee.fullName}
+                          </option>
+                        )
+                      })}
+                    </select>
+                    {hasSyncingEnrollees ? (
+                      // Spinning wheel inside the dropdown control: immediate confirmation that an
+                      // "assign to me" click registered, shown until the database-synced roster lands.
+                      <Loader2
+                        size={14}
+                        className="pointer-events-none absolute right-8 animate-spin"
+                        style={{ color: SP_COLORS.yellow }}
+                        aria-hidden
+                      />
+                    ) : null}
+                    <ChevronDown size={15} className="pointer-events-none absolute right-3 text-white" />
+                  </div>
+                </div>
+              ) : (
                 <button
                   className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
                   onClick={() => onMenuSelect(visibleMenus[0] || firstMenu)}
@@ -122,89 +264,12 @@ export default function TopNav({
                 >
                   {visibleMenus[0] || firstMenu}
                 </button>
-                <div className="relative inline-flex items-center">
-                  <select
-                    value={enrolleeSelectorValue}
-                    onChange={(event) => {
-                      onMenuSelect(firstMenu)
-                      if (isNavigatorShell) {
-                        if (event.target.value === ADD_ENROLLEES_OPTION_VALUE) {
-                          onNavigatorEnrolleeViewChange?.('add')
-                          return
-                        }
-                        onNavigatorEnrolleeViewChange?.('my')
-                      }
-                      onSelectEnrollee(event.target.value)
-                    }}
-                    className="atlas-select min-h-[34px] w-auto appearance-none rounded-full border-white/30 bg-black pl-3 text-[15px] font-medium text-white"
-                    style={{
-                      textTransform: 'none',
-                      width: `${enrolleeSelectorWidthCh}ch`,
-                      maxWidth: 'min(80vw, 42ch)',
-                      paddingRight: hasSyncingEnrollees ? '3.2rem' : '2.5rem'
-                    }}
-                    aria-label="Assigned enrollees"
-                  >
-                    {isNavigatorShell ? (
-                      <option value={ADD_ENROLLEES_OPTION_VALUE} className="bg-black text-white">
-                        add enrollees
-                      </option>
-                    ) : null}
-                    {enrollees.map((enrollee) => {
-                      // Native <option> cannot host an animated spinner, so a syncing enrollee is
-                      // marked textually here; the animated wheel lives in the control below.
-                      const isSyncing = syncingEnrolleeIds.includes(enrollee.id)
-                      return (
-                        <option key={enrollee.id} value={enrollee.id} className="bg-black text-white">
-                          {isSyncing ? `${enrollee.fullName} • syncing…` : enrollee.fullName}
-                        </option>
-                      )
-                    })}
-                  </select>
-                  {hasSyncingEnrollees ? (
-                    // Spinning wheel inside the dropdown control: immediate confirmation that an
-                    // "assign to me" click registered, shown until the database-synced roster lands.
-                    <Loader2
-                      size={14}
-                      className="pointer-events-none absolute right-8 animate-spin"
-                      style={{ color: SP_COLORS.yellow }}
-                      aria-hidden
-                    />
-                  ) : null}
-                  <ChevronDown size={15} className="pointer-events-none absolute right-3 text-white" />
-                </div>
-              </div>
-            ) : (
-              <button
-                className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-                onClick={() => onMenuSelect(visibleMenus[0] || firstMenu)}
-                style={{ textDecoration: activeMenu === (visibleMenus[0] || firstMenu) ? 'underline' : 'none' }}
-              >
-                {visibleMenus[0] || firstMenu}
-              </button>
-            )}
-          </div>
+              )}
+            </div>
 
-          {visibleMenus.slice(1).map((menu) => (
-            <button
-              key={menu}
-              className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-              onClick={() => onMenuSelect(menu)}
-              style={{ textDecoration: activeMenu === menu ? 'underline' : 'none' }}
-            >
-              {menu}
-            </button>
-          ))}
-          {isAdministratorShell ? (
-            <button
-              className="atlas-font-body whitespace-nowrap text-[15px] font-medium text-white"
-              onClick={() => onMenuSelect(adminControlsMenu)}
-              style={{ textDecoration: isAdminControlsActive ? 'underline' : 'none' }}
-            >
-              admin controls
-            </button>
-          ) : null}
-        </div>
+            {visibleMenus.slice(1).map((menu) => renderMenuButton(menu))}
+          </div>
+        )}
       </div>
     </header>
   )
