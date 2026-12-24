@@ -38,15 +38,12 @@ export default function AdminEnrolleesSection({
   selectedEnrolleeId,
   setSelectedEnrolleeId,
   setEnrolleeDraft,
-  createPortalId,
-  buildBlankCustomEnrollee,
   navigators,
   enrolleeDraft,
   selectedDraftParentCodes,
   openZCodePicker,
   selectedDraftZCodes,
   handleSaveEnrolleeDraft,
-  handleArchiveEnrollee,
   isSubmittingEnrollee,
   CUSTOM_ENROLLEE_STATUS_OPTIONS,
   setDraftFromUpdater,
@@ -58,20 +55,6 @@ export default function AdminEnrolleesSection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const id = createPortalId('custom-enrollee')
-              const next = { kind: 'custom' as const, id, record: buildBlankCustomEnrollee(id) }
-              setEnrolleeDraft(next)
-              setSelectedEnrolleeId(next.id)
-            }}
-            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
-          >
-            New enrollee
-          </button>
-        </div>
         <RecordTableComponent
           columns={['enrollee', 'navigator', 'source', 'status']}
           rows={visibleEnrollees.map((row) => ({ id: row.id }))}
@@ -274,17 +257,10 @@ export default function AdminEnrolleesSection({
               >
                 {isSubmittingEnrollee ? 'Saving' : 'Save'}
               </button>
-              <button
-                type="button"
-                onClick={() => void handleArchiveEnrollee(enrolleeDraft)}
-                className="text-[13px] font-medium text-[#ff5c5c]"
-              >
-                Archive
-              </button>
             </div>
           </div>
         ) : (
-          <small className="text-[13px] text-[var(--foreground-secondary)]">Select an enrollee row or create a new draft to start editing.</small>
+          <small className="text-[13px] text-[var(--foreground-secondary)]">Select an enrollee row to edit intake.</small>
         )}
       </AtlasInsetCard>
     </div>

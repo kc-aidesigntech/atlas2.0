@@ -46,7 +46,7 @@ Sources: [tier grants](../supabase/migrations/20261104190300_tier_permissions.sq
 
 ## Set or end a tier
 
-Use the tier standing editor on an existing person in Admin Directory or the person-to-tier matrix. `atlas.fn_can_manage_tiers()` recognizes a system administrator or the `t4`/`t4plus` caller roles (from normalized claims or active assignments). New sign-ups with no open assignment get `t1`; an ordinary sign-up is not automatically a commissioned partner.
+Use the tier standing editor on an existing person in Admin Directory or the person-to-tier matrix. Admin Records reads live people, and a person's role is the active `atlas.people_role_assignments` row. `atlas.fn_can_manage_tiers()` recognizes a system administrator or the `t4`/`t4plus` caller roles (from normalized claims or active assignments). New sign-ups with no open assignment get `t1`; an ordinary sign-up is not automatically a commissioned partner.
 
 - Set the tier with the `atlas.fn_set_person_tier` Remote Procedure Call (RPC). It keeps the tier row and role assignments together. Do not edit `people_tiers.tier_key` or a tier role assignment by hand. The Lucid employee flag (`is_lucid_employee`) is the one field a tier manager updates directly.
 - Inserting a cohort enrollment advances an **active Candidate standing** to Apprentice. A missing standing row, an alum or a higher tier is not promoted by that trigger.

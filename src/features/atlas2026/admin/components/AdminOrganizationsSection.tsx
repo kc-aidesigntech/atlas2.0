@@ -35,15 +35,6 @@ export default function AdminOrganizationsSection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => setOrganizationDraft(buildBlankOrganization())}
-            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
-          >
-            New organization
-          </button>
-        </div>
         <RecordTableComponent
           columns={['organization', 'type', 'primary contact', 'status']}
           rows={combinedOrganizations.map((organization) => ({ id: organization.id }))}

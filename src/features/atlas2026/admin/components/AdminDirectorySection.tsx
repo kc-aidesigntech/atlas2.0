@@ -29,7 +29,6 @@ interface AdminDirectorySectionProps extends Omit<AdminDirectorySectionDataProps
 
 export default function AdminDirectorySection({
   setPersonDraft,
-  buildBlankPerson,
   combinedPeople,
   selectedPersonId,
   setSelectedPersonId,
@@ -39,7 +38,6 @@ export default function AdminDirectorySection({
   supervisors,
   onOpenPerson,
   handleSavePersonDraft,
-  handleDeletePerson,
   tierRecords,
   isSavingTier,
   onSavePersonTier,
@@ -64,15 +62,6 @@ export default function AdminDirectorySection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => setPersonDraft(buildBlankPerson())}
-            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
-          >
-            New person
-          </button>
-        </div>
         <RecordTableComponent
           columns={['person', 'tier', 'roles', 'organization', 'status']}
           rows={combinedPeople.map((person) => ({ id: person.id }))}
@@ -196,9 +185,12 @@ export default function AdminDirectorySection({
                 onSetDesignation={onSavePersonDesignation}
               />
             </FieldComponent>
-            <FieldComponent label="roles">
+            <FieldComponent
+              label="roles"
+              info="Partner and enrollee write the live role assignment. Staff tier stays on tier standing."
+            >
               <div className="space-y-2">
-                {ROLE_OPTIONS.map((role) => {
+                {ROLE_OPTIONS.filter((role) => role === 'partner' || role === 'enrollee').map((role) => {
                   const isActive = personDraft.roles.includes(role)
                   return (
                     <label key={role} className="flex items-center gap-2 text-[13px] text-white">
@@ -295,17 +287,10 @@ export default function AdminDirectorySection({
               >
                 Save
               </button>
-              <button
-                type="button"
-                onClick={() => void handleDeletePerson(personDraft)}
-                className="text-[13px] font-medium text-[#ff5c5c]"
-              >
-                Delete
-              </button>
             </div>
           </div>
         ) : (
-          <small className="text-[13px] text-[var(--foreground-secondary)]">Select a directory row or create a new person to edit role coverage.</small>
+          <small className="text-[13px] text-[var(--foreground-secondary)]">Select a directory row to edit.</small>
         )}
       </AtlasInsetCard>
     </div>

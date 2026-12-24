@@ -84,7 +84,7 @@ export async function loadAccessMatrixDataset(): Promise<AccessMatrixDataset> {
         (supabase as any)
           .schema('atlas')
           .from('v_active_enrollment_roster')
-          .select('enrollment_id, enrollee_id, enrollee_name, case_id, navigator_person_ids')
+          .select('enrollment_id, enrollee_id, enrollee_person_id, enrollee_name, case_id, navigator_person_ids')
           .order('enrollee_name', { ascending: true }),
         (supabase as any)
           .schema('atlas')
@@ -127,6 +127,7 @@ export async function loadAccessMatrixDataset(): Promise<AccessMatrixDataset> {
     const enrollmentAssignments: AccessMatrixEnrollmentRecord[] = (enrollmentResult.data || []).map((row: any) => ({
       enrollmentId: row.enrollment_id,
       enrolleeId: row.enrollee_id,
+      enrolleePersonId: row.enrollee_person_id || '',
       enrolleeName: row.enrollee_name || 'unnamed enrollee',
       caseId: row.case_id || '',
       navigatorPersonIds: normalizePersonIds(Array.isArray(row.navigator_person_ids) ? row.navigator_person_ids : [])

@@ -411,6 +411,8 @@ export interface PersonTierRecord extends TierStanding {
 export interface AccessMatrixEnrollmentRecord {
   enrollmentId: string
   enrolleeId: string
+  /** `atlas.enrollees.person_id` for the enrolled person. */
+  enrolleePersonId: string
   enrolleeName: string
   caseId: string
   navigatorPersonIds: string[]

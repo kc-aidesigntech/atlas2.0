@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type {
   AccessMatrixDataset,
   AccountSettings,
-  AdminPortalPersonRecord,
   AdminPortalPersonRole,
   AdminPortalRegistry,
   AtlasRole,
@@ -23,7 +22,7 @@ import {
   setPersonLucidEmployee as persistPersonLucidEmployee,
   setPersonTier as persistPersonTier
 } from '@/features/atlas2026/singlepane/data-access/singlepaneRepository'
-import { isAtlasRole, isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
+import { isSystemAdmin } from '@/features/atlas2026/singlepane/domain/roles'
 
 interface AdminAccessMatrixStateInput {
   viewerRole: AtlasRole
@@ -43,7 +42,6 @@ interface AdminAccessMatrixStateInput {
  */
 export function useAdminAccessMatrixState({
   viewerRole,
-  role,
   sessionEmail,
   accountSettings,
   remoteSessionActive,
@@ -86,52 +84,31 @@ export function useAdminAccessMatrixState({
           person.email.trim().toLowerCase() === normalizedEmail ||
           person.linkedEmails.map((value) => value.trim().toLowerCase()).includes(normalizedEmail)
       ) || null
-    const normalizedRole: AdminPortalPersonRole = isAtlasRole(role) ? role : 't3a'
-    const createdPerson: AdminPortalPersonRecord = {
-      id: `person-${Date.now().toString(36)}`,
-      fullName: accountSettings.fullName.trim() || normalizedEmail,
-      email: normalizedEmail,
-      title: '',
-      roles: [normalizedRole],
-      canViewNavigatorAssignmentNames: isSystemAdmin(normalizedRole),
-      approvalState: 'pending',
-      identityGroupId: `identity-${normalizedEmail}`,
-      linkedEmails: [normalizedEmail],
-      featurePolicy: { screenToggles: {}, cardToggles: {}, actionToggles: {} },
-      organizationId: null,
-      reportsToPersonId: null,
-      linkedEnrolleeId: null,
-      status: 'active',
-      notes: 'Auto-created from auth signup continuity.'
+    // A missing registry row stays missing. Live people and role assignments
+    // already live in atlas.people and atlas.people_role_assignments.
+    if (!existingPerson) return
+    const registryToSave = {
+      ...adminPortalRegistry,
+      people: adminPortalRegistry.people.map((person) =>
+        person.id === existingPerson.id
+          ? {
+              ...person,
+              linkedEmails: Array.from(
+                new Set([normalizedEmail, ...person.linkedEmails.map((value) => value.trim().toLowerCase())])
+              ),
+              identityGroupId: person.identityGroupId.trim() || person.id,
+              featurePolicy: person.featurePolicy || { screenToggles: {}, cardToggles: {}, actionToggles: {} }
+            }
+          : person
+      ),
+      updatedAtIso: new Date().toISOString()
     }
-    const registryToSave = existingPerson
-      ? {
-          ...adminPortalRegistry,
-          people: adminPortalRegistry.people.map((person) =>
-            person.id === existingPerson.id
-              ? {
-                  ...person,
-                  linkedEmails: Array.from(
-                    new Set([normalizedEmail, ...person.linkedEmails.map((value) => value.trim().toLowerCase())])
-                  ),
-                  identityGroupId: person.identityGroupId.trim() || person.id,
-                  featurePolicy: person.featurePolicy || { screenToggles: {}, cardToggles: {}, actionToggles: {} }
-                }
-              : person
-          ),
-          updatedAtIso: new Date().toISOString()
-        }
-      : {
-          ...adminPortalRegistry,
-          people: [...adminPortalRegistry.people, createdPerson],
-          updatedAtIso: new Date().toISOString()
-        }
     if (JSON.stringify(registryToSave.people) === JSON.stringify(adminPortalRegistry.people)) return
     // Persist deterministic auth-email linkage so signup identity survives future sessions.
     void persistAdminPortalRegistry(registryToSave)
       .then((saved) => setAdminPortalRegistry(saved))
       .catch((error) => console.warn('Unable to persist signup/person continuity update.', error))
-  }, [accountSettings.email, accountSettings.fullName, adminPortalRegistry, remoteSessionActive, role, sessionEmail, viewerRole])
+  }, [accountSettings.email, adminPortalRegistry, remoteSessionActive, sessionEmail, viewerRole])
 
   useEffect(() => {
     if (!isSystemAdmin(viewerRole)) {

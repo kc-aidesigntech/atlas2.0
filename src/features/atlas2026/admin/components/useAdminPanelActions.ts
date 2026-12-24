@@ -6,7 +6,7 @@ import type { CombinedEnrolleeRow, NavigatorCoverageOption, RegulationReviewRost
 
 type AdminPanelActionContext = Pick<AdminDataControlPanelProps,
   | 'onSaveRegistry' | 'onOverrideEnrolleeZCodes' | 'onSaveIntake' | 'onSaveEnrollmentNavigators'
-  | 'onSaveIntervalAssessmentRule' | 'regulationReviewSettings' | 'onSaveRegulationReviewSettings'
+  | 'onSaveAccessMatrixPersonRoles' | 'onSaveIntervalAssessmentRule' | 'regulationReviewSettings' | 'onSaveRegulationReviewSettings'
 > & {
   effectiveRegistry: AdminPortalRegistry
   enrolleeDraft: CombinedEnrolleeRow | null
@@ -52,6 +52,7 @@ export function useAdminPanelActions(context: AdminPanelActionContext) {
     setOrganizationDraft,
     navigatorCoverageOptions,
     onSaveEnrollmentNavigators,
+    onSaveAccessMatrixPersonRoles,
     combinedPeople,
     intervalRuleDraft,
     onSaveIntervalAssessmentRule,
@@ -158,11 +159,23 @@ export function useAdminPanelActions(context: AdminPanelActionContext) {
 
   async function handleSavePersonDraft() {
     if (!personDraft) return
+    const livePerson = combinedPeople.find((entry) => entry.id === personDraft.id)
+    if (!livePerson) {
+      setPortalMessage('This directory row is not a live person, so it cannot be saved.')
+      return
+    }
     const primaryEmail = personDraft.email.trim().toLowerCase()
     const linkedEmails = Array.from(new Set([primaryEmail, ...personDraft.linkedEmails.map((value) => value.trim().toLowerCase())].filter(Boolean)))
+    // Tier keys stay on the live assignment. Partner and enrollee follow the draft.
+    const nextRoles = [
+      ...livePerson.roles.filter((role) => role !== 'partner' && role !== 'enrollee'),
+      ...personDraft.roles.filter((role) => role === 'partner' || role === 'enrollee')
+    ]
+    await onSaveAccessMatrixPersonRoles(personDraft.id, nextRoles)
     await commitRegistry(
       withRegistryPerson({
         ...personDraft,
+        roles: nextRoles,
         linkedEmails,
         identityGroupId: personDraft.identityGroupId.trim() || personDraft.id,
       }),
@@ -171,15 +184,7 @@ export function useAdminPanelActions(context: AdminPanelActionContext) {
   }
 
   async function handleDeletePerson(person: AdminPortalPersonRecord) {
-    await commitRegistry(
-      {
-        ...effectiveRegistry,
-        people: effectiveRegistry.people.filter((entry) => entry.id !== person.id),
-        archivedPersonIds: Array.from(new Set([...effectiveRegistry.archivedPersonIds, person.id])),
-      },
-      'Directory record removed from the active portal view.',
-    )
-    setPersonDraft(null)
+    setPortalMessage(`${person.fullName || 'This person'} stays on the live directory. Role and standing are changed on the person record.`)
   }
 
   function syncDirectoryDraftPermissions(personId: string, featurePolicy: AdminPortalFeaturePolicy, canViewNavigatorAssignmentNames: boolean) {

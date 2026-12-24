@@ -246,7 +246,7 @@ export function useSinglePaneWorkspaceState(initialRole: AtlasRole = 't3a') {
     ...workspaceActions,
     role: paneRole, viewerRole: paneRole, setRole, remoteSession, partnerTroubleshootingGrants,
     selectedEnrolleeId, setSelectedEnrolleeId, activeMenu, setActiveMenu,
-    isLoading, bootstrapError, enrollees: scopedEnrollees, selectedEnrollee,
+    isLoading, bootstrapError, enrollees: scopedEnrollees, rosterEnrollees: enrollees, selectedEnrollee,
     selectedLoad: derived.effectiveSelectedLoad,
     selectedLoadBreakdown: derived.effectiveSelectedLoadBreakdown,
     selectedLogs,

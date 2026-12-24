@@ -43,7 +43,7 @@ export default function AdminScreen() {
           isLoadingDeletableServiceCapacitySubmissions={workspace.isLoadingAdminDeletableServiceCapacitySubmissions}
           deletingServiceCapacitySubmissionId={workspace.deletingAdminServiceCapacitySubmissionId}
           serviceCapacityDeletionError={workspace.adminServiceCapacityDeletionError}
-          enrollees={workspace.enrollees}
+          enrollees={workspace.rosterEnrollees}
           intakeFormsByEnrolleeId={workspace.intakeFormsByEnrolleeId}
           selectedEnrollee={workspace.selectedEnrollee}
           accountSettings={workspace.accountSettings}

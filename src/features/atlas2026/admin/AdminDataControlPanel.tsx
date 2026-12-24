@@ -136,11 +136,9 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
   const previousZCodeOverlayHeightRef = useRef<number | null>(null)
   const { effectiveRegistry, combinedOrganizations, combinedPeople, visibleEnrollees, navigators, supervisedPeople, supervisors, navigatorCoverageOptions } = useAdminRegistryViewModel({
     registry,
-    accountSettings,
     accessMatrixDataset,
     enrollees,
     intakeFormsByEnrolleeId,
-    supervisorNavigatorCompetency,
   })
   useEffect(() => {
     // Keep first-row selection sticky for UX continuity when data loads/reset occurs.
@@ -264,7 +262,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     selectedDraftParentCodes, setActiveZCodeParentFilters, previousZCodeOverlayHeightRef,
     setIsZCodePickerOpen, enrolleeDraft, setIsSubmittingEnrollee, onOverrideEnrolleeZCodes,
     onSaveIntake, personDraft, setPersonDraft, organizationDraft,
-    setOrganizationDraft, navigatorCoverageOptions, onSaveEnrollmentNavigators, combinedPeople,
+    setOrganizationDraft, navigatorCoverageOptions, onSaveEnrollmentNavigators, onSaveAccessMatrixPersonRoles, combinedPeople,
     intervalRuleDraft, onSaveIntervalAssessmentRule, regulationReviewDraft, regulationReviewSettings,
     visibleEnrollees, setRegulationReviewDraft, setIsSavingRegulationReview,
     onSaveRegulationReviewSettings,
