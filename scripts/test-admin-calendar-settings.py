@@ -38,8 +38,9 @@ window.calls = []
 const props = {
   metrics: [], enrollees: [], enrollmentRequests: [], zCodeDomainSurveyHistorySummary: [],
   supervisorNavigatorCompetency: [], deletableServiceCapacitySubmissions: [],
-  navigatorProgramState: { pickupQueue: [], intervalAssessmentRules: [] },
-  regulationReviewSettings: { enrolleeSettings: {} },
+  navigatorProgramState: { pickupQueue: [], intervalAssessmentRules: [], ipsccEncounterSubmissions: [], selfAssessments: [], supervisionSessions: [] },
+  navigatorIntervalDueItems: [], regulationReviewDueItems: [],
+  regulationReviewSettings: { enrolleeSettings: {} }, intakeFormsByEnrolleeId: {},
   accountSettings: { fullName: 'Fixture operator', email: '', organization: '', enabledRoles: [] }
 }
 window.viewer = (id, admin) => root.render(<Panel key={id} {...props} canManageSystemSettings={admin} />)
@@ -86,17 +87,19 @@ def verify(directory):
             page.evaluate("([i,result]) => calls[i].resolve(result)",
                           [index, dict(data=data, error={"code": code} if code else None)])
 
-        settings = page.get_by_role("button", name=re.compile(r"^Settings\b"))
+        system = page.get_by_role("tab", name="System")
+        calendar = page.get_by_role("button", name=re.compile(r"^Calendar test"))
         switch = page.get_by_role("switch", name="Live Google Calendar subscription test")
         confirm = page.get_by_role("button", name="I saw this revision in Google Calendar")
         revise = page.get_by_role("button", name="Revise sample")
         address = page.get_by_role("textbox", name="Public test address")
         viewer("reader", False)
-        expect(page.get_by_text("Operational summary")).to_be_visible()
-        expect(settings).to_have_count(0)
+        expect(page.get_by_role("tab", name="Watch")).to_be_visible()
+        expect(system).to_have_count(0)
         expect(switch).to_have_count(0)
         viewer("coordinator", True)
-        settings.click()
+        system.click()
+        calendar.click()
         expect(switch).to_be_disabled()
         finish(pending("status"), code="42501")
         expect(page.get_by_text("System administrator access is required.")).to_be_visible()
@@ -141,12 +144,12 @@ def verify(directory):
         switch.click()
         old = pending("enable", retired)
         viewer("reader", False)
-        expect(page.get_by_text("Operational summary")).to_be_visible()
-        expect(settings).to_have_count(0)
+        expect(page.get_by_role("tab", name="Watch")).to_be_visible()
+        expect(system).to_have_count(0)
         expect(switch).to_have_count(0)
         assert page.evaluate("i => calls[i].signal.aborted", old)
         viewer("new-admin", True)
-        # A fresh account opens the remembered section but must read the server again.
+        # A fresh account opens the remembered card but must read the server again.
         index = pending("status")
         finish(old, sample(1))
         expect(address).to_have_count(0)
@@ -162,8 +165,8 @@ def verify(directory):
         expect(address).to_have_value(re.compile(restored["generation"] + r"\.ics$"))
         expect(confirm).to_be_disabled()
         viewer("new-admin", False)
-        expect(page.get_by_text("Operational summary")).to_be_visible()
-        expect(settings).to_have_count(0)
+        expect(page.get_by_role("tab", name="Watch")).to_be_visible()
+        expect(system).to_have_count(0)
         expect(address).to_have_count(0)
         assert page.evaluate("calls.length") == calls
         assert not errors and not network, json.dumps([errors, network])

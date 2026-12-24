@@ -1,5 +1,5 @@
 import React from 'react'
-import { AtlasInsetCard, AtlasMetricPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard, AtlasMetricPill } from '@/features/atlas2026/components/AtlasPrimitives'
 import AdminCardAgingCard from '@/features/atlas2026/admin/components/AdminCardAgingCard'
 import AdminFormSchedulesCard from '@/features/atlas2026/admin/components/AdminFormSchedulesCard'
 import AdminRegulationReviewCalendar from '@/features/atlas2026/admin/components/AdminRegulationReviewCalendar'
@@ -11,13 +11,17 @@ import type {
   FieldComponentType,
   StatusPillComponentType
 } from '@/features/atlas2026/admin/components/types'
+import type { AdminCardId } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
+import { AdminQuietAction } from '@/features/atlas2026/admin/components/AdminPlannerChrome'
 
 interface AdminAssessmentsSectionProps extends AdminAssessmentsSectionDataProps {
+  card: AdminCardId
   StatusPillComponent: StatusPillComponentType
   FieldComponent: FieldComponentType
 }
 
 export default function AdminAssessmentsSection({
+  card,
   setIntervalRuleDraft,
   buildBlankIntervalAssessmentRule,
   navigatorProgramState,
@@ -38,24 +42,25 @@ export default function AdminAssessmentsSection({
   StatusPillComponent,
   FieldComponent
 }: AdminAssessmentsSectionProps) {
-  return (
-    <div className="space-y-4">
+  if (card === 'form-schedules') return <AdminFormSchedulesCard />
+  if (card === 'card-aging') return <AdminCardAgingCard />
+  if (card === 'ipscc-ledger') {
+    return (
+      <AdminIpsccEncounterLedger
+        submissions={navigatorProgramState.ipsccEncounterSubmissions}
+        formatDateLabel={formatDateLabel}
+      />
+    )
+  }
+
+  if (card === 'interval-rules') {
+    return (
     <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">Interval assessment rules</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Define cadence, assignee scope, and rule metadata that drive recurring navigator assessments and supervision workflows.
-            </small>
-          </div>
-          <AtlasTextButton
-            onClick={() => setIntervalRuleDraft(buildBlankIntervalAssessmentRule())}
-            className="px-4 py-2 text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
-          >
-            new rule
-          </AtlasTextButton>
+          <AdminQuietAction tone="accent" onClick={() => setIntervalRuleDraft(buildBlankIntervalAssessmentRule())}>
+            New rule
+          </AdminQuietAction>
         </div>
         <div className="space-y-3">
           {navigatorProgramState.intervalAssessmentRules.map((rule) => (
@@ -200,38 +205,31 @@ export default function AdminAssessmentsSection({
               active rule
             </label>
             <div className="flex justify-end">
-              <AtlasTextButton
-                onClick={() => void handleSaveIntervalRule()}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
-              >
-                save rule
-              </AtlasTextButton>
+              <AdminQuietAction tone="accent" onClick={() => void handleSaveIntervalRule()}>
+                Save rule
+              </AdminQuietAction>
             </div>
           </div>
         ) : (
-          <small className="text-[13px] text-[var(--foreground-secondary)]">Select a rule or create a new one to edit interval cadence.</small>
+          <small className="text-[13px] text-[var(--foreground-secondary)]">Select a rule or create a new one.</small>
         )}
       </AtlasInsetCard>
+    </div>
+    )
+  }
 
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5 xl:col-span-2">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">Forced regulation review</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Active by default for new enrollees. Weekly Stress Vulnerability Scale (SVS) and Mental Health Self-Care
-              Agency (MH-SCA) cadence cannot be skipped — both instruments must be completed each cycle. Edit frequency or
-              disable per enrollee; the owning navigator keeps an open action item until both are done.
-            </small>
-          </div>
-          <AtlasTextButton
+  if (card === 'regulation-review') {
+    return (
+    <div className="space-y-4">
+      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+          <AdminQuietAction
+            tone="accent"
             onClick={() => void handleSaveRegulationReviewSettings()}
             disabled={!regulationReviewDraft || isSavingRegulationReview}
-            className="px-4 py-2 text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
           >
-            {isSavingRegulationReview ? 'saving...' : regulationReviewDraft ? 'save review settings' : 'saved'}
-          </AtlasTextButton>
+            {isSavingRegulationReview ? 'Saving' : regulationReviewDraft ? 'Save' : 'Saved'}
+          </AdminQuietAction>
         </div>
         {regulationReviewError ? (
           <AtlasInsetCard className="mb-4 rounded-[18px] border-[rgba(255,92,92,0.4)] bg-[rgba(255,92,92,0.08)] px-4 py-3">
@@ -283,7 +281,7 @@ export default function AdminAssessmentsSection({
                   <div>
                     <div className="text-[15px] font-medium text-white">{row.enrolleeName}</div>
                     <small className="block text-[12px] text-[var(--foreground-secondary)]">
-                      {entry ? 'explicit setting' : 'inherits default (active for new enrollees)'}
+                      {entry ? 'custom' : 'default'}
                     </small>
                   </div>
                   <div className="flex items-center gap-3">
@@ -320,7 +318,7 @@ export default function AdminAssessmentsSection({
           })}
           {!regulationReviewRoster.length ? (
             <small className="text-[13px] text-[var(--foreground-secondary)]">
-              No enrollees yet. New enrollees are added with the review active automatically.
+              No enrollees yet.
             </small>
           ) : null}
         </div>
@@ -330,13 +328,14 @@ export default function AdminAssessmentsSection({
         regulationReviewDueItems={regulationReviewDueItems}
         formatDateLabel={formatDateLabel}
       />
+    </div>
+    )
+  }
 
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5 xl:col-span-2">
-        <div className="mb-4 grid gap-4 lg:grid-cols-[1fr_1fr_1fr]">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">due monitor</small>
-            <div className="mt-1 text-[22px] font-medium text-white">Open and completed items</div>
-          </div>
+  if (card === 'due-monitor') {
+    return (
+      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
+        <div className="mb-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
           <AtlasMetricPill
             label="open due items"
             value={navigatorIntervalDueItems.filter((item) => item.status === 'open').length}
@@ -389,7 +388,7 @@ export default function AdminAssessmentsSection({
                 <AtlasMetricPill label="supervision notes" value={navigatorProgramState.supervisionSessions.length} accentColor={SP_COLORS.blue} className="rounded-[16px]" />
                 <AtlasMetricPill label="competency reviews" value={supervisorNavigatorCompetency.reduce((sum, item) => sum + item.assessmentCount, 0)} accentColor={SP_COLORS.deepGreen} className="rounded-[16px]" />
                 <AtlasMetricPill
-                  label="enrollee IPSCC"
+                  label="enrollee encounters"
                   value={navigatorProgramState.ipsccEncounterSubmissions.length}
                   accentColor={SP_COLORS.green}
                   className="rounded-[16px]"
@@ -399,16 +398,8 @@ export default function AdminAssessmentsSection({
           </div>
         </div>
       </AtlasInsetCard>
-    </div>
+    )
+  }
 
-      <AdminFormSchedulesCard />
-
-      <AdminCardAgingCard />
-
-      <AdminIpsccEncounterLedger
-        submissions={navigatorProgramState.ipsccEncounterSubmissions}
-        formatDateLabel={formatDateLabel}
-      />
-    </div>
-  )
+  return null
 }

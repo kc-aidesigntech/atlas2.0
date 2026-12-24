@@ -15,7 +15,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { AtlasTextButton, AtlasCloseButton, AtlasTextLink, AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives'
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
-import Sidebar from '@/features/atlas2026/admin/components/AdminControlPanelSidebar'
+import { AdminTabList } from '@/features/atlas2026/admin/components/AdminPlannerChrome'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectTrigger } from '@/components/ui/select'
@@ -28,8 +28,8 @@ console.log(renderToStaticMarkup(<main>
   <AtlasTextButton style={{'--button-border-color': SP_COLORS.yellow}}>Readiness</AtlasTextButton>
   <Input/><Textarea/><Select><SelectTrigger>Choose</SelectTrigger></Select>
   <input className="atlas-admin-input"/><input className="atlas-input"/>
-  <Sidebar accountSettings={{fullName: 'Example', organization: ''}} canManageSystemSettings
-    activeSection="matrix-person-roles" onSelectSection={() => {}} portalMessage={null} registryError={null}/>
+  <AdminTabList tabs={[{id: 'watch', label: 'Watch'}, {id: 'records', label: 'Records'}]}
+    active="records" onSelect={() => {}}/>
 </main>))
 """
 
@@ -53,12 +53,10 @@ def main():
                         page.get_by_role("link", name="Open"), page.get_by_text("System default"), active]:
             expect(control).to_have_css("background-color", WHITE)
             expect(control).to_have_css("color", BLACK)
-        expect(active.locator("small")).to_have_css("color", BLACK)
         tier = page.get_by_text("T4+", exact=True)
         expect(tier).to_have_css("background-color", BLACK)
         expect(tier).to_have_css("color", WHITE)
-        parent = page.get_by_role("button", name="People & tiers", exact=False)
-        expect(parent.locator("small")).to_have_css("color", WHITE)
+        expect(page.get_by_role("tab", name="Watch")).to_have_css("color", WHITE)
         expect(page.get_by_text("Readiness", exact=True)).to_have_css("background-color", "rgb(252, 192, 26)")
         for control in page.locator("input,textarea,[role=combobox]").all():
             control.focus()

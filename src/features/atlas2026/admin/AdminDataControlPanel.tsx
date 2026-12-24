@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import AdminDataControlPanelFrame from '@/features/atlas2026/admin/components/AdminDataControlPanelFrame'
 import AdminZCodePickerOverlay from '@/features/atlas2026/admin/components/AdminZCodePickerOverlay'
 import { useAdminRegistryViewModel } from '@/features/atlas2026/admin/components/useAdminRegistryViewModel'
@@ -14,15 +13,15 @@ import AdminCalendarTestSettings from '@/features/atlas2026/admin/components/Adm
 import { useAdminPanelActions } from '@/features/atlas2026/admin/components/useAdminPanelActions'
 import type { CombinedEnrolleeRow } from '@/features/atlas2026/admin/components/types'
 import {
-  ADMIN_ACTIVE_SECTION_KEY, ADMIN_PERMISSION_INTERACTION_KEY, ADMIN_PERMISSION_RECORD_KIND_KEY,
+  ADMIN_ACTIVE_CARD_KEY, ADMIN_ACTIVE_SECTION_KEY, ADMIN_PERMISSION_INTERACTION_KEY, ADMIN_PERMISSION_RECORD_KIND_KEY,
   ADMIN_SELECTED_ENROLLEE_KEY, ADMIN_SELECTED_ORGANIZATION_KEY, ADMIN_SELECTED_PERMISSION_ROLE_KEY,
   ADMIN_SELECTED_PERSON_KEY, ADMIN_Z_CODE_OPTIONS,
-  CUSTOM_ENROLLEE_STATUS_OPTIONS, ORG_TYPE_OPTIONS, ROLE_OPTIONS, buildBlankCustomEnrollee,
+  CUSTOM_ENROLLEE_STATUS_OPTIONS, ORG_TYPE_OPTIONS, ROLE_OPTIONS, adminCardById, buildBlankCustomEnrollee,
   buildBlankIntervalAssessmentRule, buildBlankOrganization, buildBlankPerson,
-  createPortalId, formatDateLabel, formatMetricLabel,
+  cardForStoredSection, createPortalId, formatDateLabel, formatMetricLabel,
   isAdminMatrixSection, readAdminSessionValue, readPermissionInteraction, readPermissionRecordKind,
-  readStoredAdminPortalSection, writeAdminSessionValue,
-  type AdminDataControlPanelProps, type AdminMatrixSection,
+  readStoredAdminCard, readStoredAdminPortalSection, tabForSection, writeAdminSessionValue,
+  type AdminCardId, type AdminDataControlPanelProps, type AdminMatrixSection, type AdminTabId,
 } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 import { Field, RecordTable, StatusPill, ZCodeParentFilterCircle } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import LiveAccessMatrixPanel, { type LiveAccessMatrixSection } from '@/features/atlas2026/singlepane/components/LiveAccessMatrixPanel'
@@ -101,6 +100,14 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
   } = props
   const [requestedSection, setActiveSection] = useState(() => readAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY))
   const activeSection = readStoredAdminPortalSection(requestedSection, canManageSystemSettings)
+  const [requestedCard, setActiveCard] = useState<string | null>(() => {
+    const storedCard = readStoredAdminCard(readAdminSessionValue(ADMIN_ACTIVE_CARD_KEY), canManageSystemSettings)
+    if (storedCard) return storedCard
+    return cardForStoredSection(readStoredAdminPortalSection(readAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY), canManageSystemSettings))
+  })
+  const activeCard = readStoredAdminCard(requestedCard, canManageSystemSettings)
+  const activeCardDefinition = adminCardById(activeCard)
+  const activeTab: AdminTabId = activeCardDefinition?.tab || tabForSection(activeSection)
   const [selectedEnrolleeId, setSelectedEnrolleeId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_ENROLLEE_KEY) || selectedEnrollee?.id || null)
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_PERSON_KEY))
   const [selectedOrganizationId, setSelectedOrganizationId] = useState<string | null>(() => readAdminSessionValue(ADMIN_SELECTED_ORGANIZATION_KEY))
@@ -154,6 +161,10 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
   useEffect(() => {
     writeAdminSessionValue(ADMIN_ACTIVE_SECTION_KEY, requestedSection)
   }, [requestedSection])
+
+  useEffect(() => {
+    writeAdminSessionValue(ADMIN_ACTIVE_CARD_KEY, requestedCard)
+  }, [requestedCard])
 
   useEffect(() => {
     writeAdminSessionValue(ADMIN_SELECTED_ENROLLEE_KEY, selectedEnrolleeId)
@@ -265,6 +276,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     setSelectedPersonId(personId)
     setPermissionRecordKind('person')
     setActiveSection('permissions')
+    setActiveCard('people-permissions')
     const person = combinedPeople.find((entry) => entry.id === personId)
     if (!person) return
     setPersonDraft((current) => (current && current.id === person.id ? current : person))
@@ -274,18 +286,63 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     setSelectedPermissionRole(role)
     setPermissionRecordKind('role')
     setActiveSection('permissions')
+    setActiveCard('role-permissions')
   }
 
-  const overviewCards = useMemo(
-    () => [
-      { label: 'Active enrollees', value: visibleEnrollees.length, accentColor: SP_COLORS.blue },
-      { label: 'People directory', value: combinedPeople.length, accentColor: SP_COLORS.yellow },
-      { label: 'Organizations', value: combinedOrganizations.length, accentColor: SP_COLORS.deepGreen },
-      { label: 'Pending requests', value: enrollmentRequests.filter((item) => item.status === 'pending').length, accentColor: SP_COLORS.red },
-      { label: 'Pickup queue', value: navigatorProgramState.pickupQueue.filter((item) => item.status === 'available').length, accentColor: SP_COLORS.yellow },
-      { label: 'Assessment rules', value: navigatorProgramState.intervalAssessmentRules.length, accentColor: SP_COLORS.blue },
-    ],
-    [combinedOrganizations.length, combinedPeople.length, enrollmentRequests, navigatorProgramState.intervalAssessmentRules.length, navigatorProgramState.pickupQueue, visibleEnrollees.length],
+  function selectTab(tab: AdminTabId) {
+    // A tab click returns to that tab's card index.
+    setActiveCard(null)
+    switch (tab) {
+      case 'watch':
+        setActiveSection('overview')
+        return
+      case 'records':
+        setActiveSection('directory')
+        return
+      case 'assignments':
+        setActiveSection('relationships')
+        return
+      case 'program':
+        setActiveSection('assessments')
+        return
+      case 'access':
+        setActiveSection('permissions')
+        return
+      case 'system':
+        setActiveSection('settings')
+        return
+      default: {
+        const unknownTab: never = tab
+        return unknownTab
+      }
+    }
+  }
+
+  function selectCard(cardId: AdminCardId) {
+    const card = adminCardById(cardId)
+    if (!card) return
+    setActiveCard(card.id)
+    setActiveSection(card.section)
+    if (card.id === 'people-permissions') setPermissionRecordKind('person')
+    if (card.id === 'role-permissions') setPermissionRecordKind('role')
+  }
+
+  const cardCounts = useMemo(
+    () => ({
+      queue: enrollmentRequests.filter((item) => item.status === 'pending').length,
+      coverage: supervisorNavigatorCompetency.length,
+      enrollees: visibleEnrollees.length,
+      people: combinedPeople.length,
+      organizations: combinedOrganizations.length,
+      'supervisor-lines': supervisedPeople.length,
+      'enrollee-coverage': visibleEnrollees.length,
+      'org-membership': combinedPeople.length,
+      'interval-rules': navigatorProgramState.intervalAssessmentRules.length,
+      'due-monitor': (navigatorIntervalDueItems || []).filter((item) => item.status === 'open').length,
+      'people-permissions': combinedPeople.length,
+      posture: metrics.length,
+    }),
+    [combinedOrganizations.length, combinedPeople.length, enrollmentRequests, metrics.length, navigatorIntervalDueItems, navigatorProgramState.intervalAssessmentRules.length, supervisedPeople.length, supervisorNavigatorCompetency.length, visibleEnrollees.length],
   )
 
   useEffect(() => {
@@ -305,6 +362,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
     // Chart drilldown should land admins in the exact overview workflow where
     // source answer rows can be nullified/restored against the canonical records.
     setActiveSection('overview')
+    setActiveCard('survey-history')
     setSelectedDomainSurveyZCode(normalized)
     onAcknowledgeRequestedDomainSurveyZCode?.()
   }, [onAcknowledgeRequestedDomainSurveyZCode, requestedDomainSurveyZCode])
@@ -319,10 +377,11 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
 
   return (
     <>
-      <AdminDataControlPanelFrame accountSettings={accountSettings} canManageSystemSettings={canManageSystemSettings} activeSection={activeSection} onSelectSection={setActiveSection} onJumpToAssignments={() => setActiveSection('relationships')} portalMessage={portalMessage} registryError={registryError} isSavingRegistry={isSavingRegistry} overviewCards={overviewCards}>
-        {activeSection === 'settings' ? <AdminCalendarTestSettings /> : null}
-        {activeSection === 'overview' ? (
+      <AdminDataControlPanelFrame canManageSystemSettings={canManageSystemSettings} activeTab={activeTab} onSelectTab={selectTab} activeCard={activeCardDefinition} onSelectCard={selectCard} onBackToCards={() => setActiveCard(null)} cardCounts={cardCounts} portalMessage={portalMessage} registryError={registryError} isSavingRegistry={isSavingRegistry}>
+        {activeCard === 'calendar-test' ? <AdminCalendarTestSettings /> : null}
+        {activeSection === 'overview' && activeCard ? (
           <AdminOverviewSection
+            card={activeCard}
             metrics={metrics}
             enrollmentRequests={enrollmentRequests}
             selectedEnrollee={selectedEnrollee}
@@ -349,7 +408,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
           />
         ) : null}
 
-        {activeSection === 'enrollees' ? (
+        {activeCard === 'enrollees' ? (
           <AdminEnrolleesSection
             visibleEnrollees={visibleEnrollees}
             selectedEnrolleeId={selectedEnrolleeId}
@@ -374,7 +433,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
           />
         ) : null}
 
-        {activeSection === 'directory' ? (
+        {activeCard === 'people' ? (
           <AdminDirectorySection
             setPersonDraft={setPersonDraft}
             buildBlankPerson={buildBlankPerson}
@@ -400,7 +459,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
           />
         ) : null}
 
-        {activeSection === 'organizations' ? (
+        {activeCard === 'organizations' ? (
           <AdminOrganizationsSection
             setOrganizationDraft={setOrganizationDraft}
             buildBlankOrganization={buildBlankOrganization}
@@ -419,8 +478,9 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
           />
         ) : null}
 
-        {activeSection === 'relationships' ? (
+        {activeSection === 'relationships' && (activeCard === 'supervisor-lines' || activeCard === 'enrollee-coverage' || activeCard === 'org-membership') ? (
           <AdminRelationshipsSection
+            card={activeCard}
             navigators={supervisedPeople}
             supervisors={supervisors}
             handlePersonSupervisorAssignment={handlePersonSupervisorAssignment}
@@ -436,8 +496,9 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
           />
         ) : null}
 
-        {activeSection === 'assessments' ? (
+        {activeSection === 'assessments' && activeCard ? (
           <AdminAssessmentsSection
+            card={activeCard}
             setIntervalRuleDraft={setIntervalRuleDraft}
             buildBlankIntervalAssessmentRule={buildBlankIntervalAssessmentRule}
             navigatorProgramState={navigatorProgramState}
@@ -459,12 +520,16 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
             FieldComponent={Field}
           />
         ) : null}
-        {activeSection === 'permissions' ? (
+        {activeCard === 'people-permissions' || activeCard === 'role-permissions' || activeCard === 'scribe-menu' ? (
           <AdminPermissionsSection
+            card={activeCard}
             people={combinedPeople}
             rolePolicies={effectiveRegistry.rolePolicies}
             recordKind={permissionRecordKind}
-            onRecordKindChange={setPermissionRecordKind}
+            onRecordKindChange={(kind) => {
+              setPermissionRecordKind(kind)
+              setActiveCard(kind === 'role' ? 'role-permissions' : 'people-permissions')
+            }}
             interaction={permissionInteraction}
             onInteractionChange={setPermissionInteraction}
             selectedPersonId={selectedPersonId}
@@ -478,7 +543,7 @@ export default function AdminDataControlPanel(props: AdminDataControlPanelProps)
             onScribeMenuChanged={onScribeMenuChanged}
           />
         ) : null}
-        {isAdminMatrixSection(activeSection) ? (
+        {isAdminMatrixSection(activeSection) && activeCard === activeSection ? (
           <LiveAccessMatrixPanel
             section={toLiveAccessMatrixSection(activeSection)}
             dataset={accessMatrixDataset}

@@ -48,6 +48,7 @@ export type StatusPillComponentType = React.ComponentType<{ status: string }>
 
 export type FieldComponentType = React.ComponentType<{
   label: string
+  info?: string
   children: React.ReactNode
 }>
 

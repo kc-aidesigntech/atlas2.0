@@ -122,13 +122,6 @@ export default function AdminFormSchedulesCard() {
   return (
     <AtlasInsetCard className="rounded-[22px] px-5 py-5">
       <div data-form-schedules>
-        <div className="mb-4">
-          <div className="text-[22px] font-medium text-white">Form timing</div>
-          <small className="block text-[13px] text-[var(--foreground-secondary)]">
-            When each My Wallet form falls due. A form is due from the start of its latest occurrence until a record is saved. Times are
-            read in each person&apos;s local time; weeks run Monday through Sunday.
-          </small>
-        </div>
         {source === 'defaults' ? (
           <small className="mb-4 block text-[13px]" style={{ color: SP_COLORS.yellow }}>
             The schedule table was not read{reason ? `: ${reason}` : ''}. The built-in rules are shown and cannot be changed here.
@@ -308,14 +301,14 @@ export default function AdminFormSchedulesCard() {
               </small>
             ) : null}
             <div className="flex justify-end">
-              <AtlasTextButton
+              <button
+                type="button"
                 onClick={() => void saveDraft()}
                 disabled={!canSave}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+                className="text-[13px] font-medium text-[var(--atlas-signal-yellow)] disabled:opacity-50"
               >
-                {isSaving ? 'saving...' : draft ? 'save timing' : 'saved'}
-              </AtlasTextButton>
+                {isSaving ? 'Saving' : draft ? 'Save' : 'Saved'}
+              </button>
             </div>
           </div>
         </div>

@@ -1,11 +1,14 @@
 import React, { useState } from 'react'
-import { Building2, GitBranch, Trash2, Users } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { AtlasInsetCard, AtlasStatusPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { confirmLegacyDeviceReferrals } from '@/features/atlas2026/singlepane/data-access/legacyReferralReconciliation'
+import type { AdminCardId } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 import type { AdminOverviewSectionDataProps, StatusPillComponentType } from '@/features/atlas2026/admin/components/types'
+import { AdminInfoButton, AdminQuietAction } from '@/features/atlas2026/admin/components/AdminPlannerChrome'
 
 interface AdminOverviewSectionProps extends AdminOverviewSectionDataProps {
+  card: AdminCardId
   StatusPillComponent: StatusPillComponentType
 }
 
@@ -26,6 +29,7 @@ function getSurveyTypeLabel(formVersion: string) {
 }
 
 export default function AdminOverviewSection({
+  card,
   metrics,
   enrollmentRequests,
   selectedEnrollee,
@@ -76,133 +80,104 @@ export default function AdminOverviewSection({
     })
   }
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-              system posture
+  if (card === 'posture') {
+    return (
+      <div className="grid gap-3 md:grid-cols-2">
+        {metrics.map((metric) => (
+          <AtlasInsetCard key={metric.metric} className="rounded-[16px] px-4 py-3">
+            <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
+              {formatMetricLabel(metric.metric)}
             </small>
-            <div className="mt-1 text-[22px] font-medium text-white">Operational summary</div>
+            <div className="mt-1 text-[20px] font-semibold text-white">{metric.countValue}</div>
+          </AtlasInsetCard>
+        ))}
+        <AtlasInsetCard className="rounded-[16px] px-4 py-3 md:col-span-2">
+          <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">selected enrollee</small>
+          <div className="mt-1 text-[18px] font-medium text-white">
+            {selectedEnrollee ? selectedEnrollee.fullName : 'None'}
           </div>
-          <Users className="h-5 w-5 text-[var(--atlas-signal-yellow)]" />
-        </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {metrics.map((metric) => (
-            <AtlasInsetCard key={metric.metric} className="rounded-[16px] px-4 py-3">
-              <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-                {formatMetricLabel(metric.metric)}
-              </small>
-              <div className="mt-1 text-[20px] font-semibold text-white">{metric.countValue}</div>
-            </AtlasInsetCard>
-          ))}
-        </div>
-      </AtlasInsetCard>
-
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-              pending requests
-            </small>
-            <div className="mt-1 text-[22px] font-medium text-white">Queue watch</div>
-          </div>
-          <GitBranch className="h-5 w-5 text-[var(--atlas-signal-yellow)]" />
-        </div>
-        <div className="mt-4 space-y-3">
-          {enrollmentRequests.slice(0, 5).map((request) => (
-            <div key={request.id} className="rounded-[16px] border border-white/10 bg-white/5 px-4 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-[15px] font-medium text-white">{request.prospectiveEnrollee}</div>
-                  <small className="block text-[12px] text-[var(--foreground-secondary)]">
-                    {request.email || 'email not supplied'} · {formatDateLabel(request.submittedAt)}
-                  </small>
-                </div>
-                <StatusPillComponent status={request.status} />
-              </div>
-            </div>
-          ))}
-          {!enrollmentRequests.length ? (
-            <small className="text-[13px] text-[var(--foreground-secondary)]">No pending enrollment traffic is waiting right now.</small>
-          ) : null}
-          <p>Close older Atlas tabs on this device before checking legacy referrals. Only an exact, complete server match removes the device copy.</p>
-          <AtlasTextButton type="button" disabled={deviceCheck === 'checking'} onClick={async () => {
-            setDeviceCheck('checking')
-            setDeviceCheck(await confirmLegacyDeviceReferrals())
-          }}>Check legacy device referrals</AtlasTextButton>
-          <small role="status">{{
-            idle: '', checking: 'Checking…', absent: 'No old referral queue on this device.',
-            removed: 'All entries confirmed. The old device copy was removed.',
-            retained: 'Not fully confirmed. Nothing was removed or resubmitted. Contact the intake coordinator for reconciliation.'
-          }[deviceCheck]}</small>
-        </div>
-      </AtlasInsetCard>
-
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-              active selection
-            </small>
-            <div className="mt-1 text-[22px] font-medium text-white">Current enrollee focus</div>
-          </div>
-          <Building2 className="h-5 w-5 text-[var(--atlas-signal-yellow)]" />
-        </div>
-        <div className="mt-4 rounded-[18px] border border-white/10 bg-white/5 px-4 py-4">
-          <div className="text-[18px] font-medium text-white">
-            {selectedEnrollee ? selectedEnrollee.fullName : 'No enrollee selected'}
-          </div>
-          <small className="mt-2 block text-[13px] text-[var(--foreground-secondary)]">
-            {selectedEnrollee ? `${selectedEnrollee.caseId} · ${selectedEnrollee.assignedNavigator}` : 'Select an enrollee from the portal tables to inspect assignments.'}
-          </small>
-        </div>
-      </AtlasInsetCard>
-
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-          relationship health
-        </small>
-        <div className="mt-1 text-[22px] font-medium text-white">Supervisor coverage</div>
-        <div className="mt-4 space-y-3">
-          {supervisorNavigatorCompetency.map((summary) => (
-            <div key={summary.navigatorName} className="rounded-[16px] border border-white/10 bg-white/5 px-4 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-[15px] font-medium text-white">{summary.navigatorName}</div>
-                  <small className="block text-[12px] text-[var(--foreground-secondary)]">
-                    {summary.assessmentCount} assessments · last recorded {formatDateLabel(summary.lastAssessmentAtIso)}
-                  </small>
-                </div>
-                <div className="text-right">
-                  <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">rolling avg</small>
-                  <div className="text-[18px] font-semibold text-white">{summary.weightedRollingAverage}</div>
-                </div>
-              </div>
-            </div>
-          ))}
-          {!supervisorNavigatorCompetency.length ? (
-            <small className="text-[13px] text-[var(--foreground-secondary)]">Supervisor assessment records will appear here once the team starts logging them.</small>
-          ) : null}
-        </div>
-      </AtlasInsetCard>
-
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5 lg:col-span-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-              z code domain survey
-            </small>
-            <div className="mt-1 text-[22px] font-medium text-white">Response history and anomaly controls</div>
+          {selectedEnrollee ? (
             <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">
-              Review every response per Z-code, inspect the rolling average, and nullify anomalous entries without deleting source logs.
+              {selectedEnrollee.caseId} · {selectedEnrollee.assignedNavigator}
             </small>
+          ) : null}
+        </AtlasInsetCard>
+      </div>
+    )
+  }
+
+  if (card === 'queue') {
+    return (
+      <div className="space-y-3">
+        {enrollmentRequests.slice(0, 8).map((request) => (
+          <div key={request.id} className="rounded-[16px] border border-white/10 bg-white/5 px-4 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[15px] font-medium text-white">{request.prospectiveEnrollee}</div>
+                <small className="block text-[12px] text-[var(--foreground-secondary)]">
+                  {request.email || 'email not supplied'} · {formatDateLabel(request.submittedAt)}
+                </small>
+              </div>
+              <StatusPillComponent status={request.status} />
+            </div>
           </div>
-          <AtlasStatusPill color={isSavingZCodeDomainSurveyNullification ? SP_COLORS.yellow : SP_COLORS.deepGreen}>
-            {isSavingZCodeDomainSurveyNullification ? 'updating nullification' : 'ready'}
-          </AtlasStatusPill>
+        ))}
+        {!enrollmentRequests.length ? (
+          <small className="text-[13px] text-[var(--foreground-secondary)]">No pending requests.</small>
+        ) : null}
+        <div className="flex items-center gap-2 pt-2">
+          <AdminQuietAction
+            disabled={deviceCheck === 'checking'}
+            onClick={async () => {
+              setDeviceCheck('checking')
+              setDeviceCheck(await confirmLegacyDeviceReferrals())
+            }}
+          >
+            {deviceCheck === 'checking' ? 'Checking device copies' : 'Check device copies'}
+          </AdminQuietAction>
+          <AdminInfoButton
+            label="device copies"
+            text="Close older Atlas tabs on this device first. Only an exact, complete server match removes the device copy."
+          />
         </div>
+        <small role="status">{{
+          idle: '', checking: 'Checking…', absent: 'No old referral queue on this device.',
+          removed: 'All entries confirmed. The old device copy was removed.',
+          retained: 'Not fully confirmed. Nothing was removed or resubmitted. Contact the intake coordinator for reconciliation.'
+        }[deviceCheck]}</small>
+      </div>
+    )
+  }
+
+  if (card === 'coverage') {
+    return (
+      <div className="space-y-3">
+        {supervisorNavigatorCompetency.map((summary) => (
+          <div key={summary.navigatorName} className="rounded-[16px] border border-white/10 bg-white/5 px-4 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[15px] font-medium text-white">{summary.navigatorName}</div>
+                <small className="block text-[12px] text-[var(--foreground-secondary)]">
+                  {summary.assessmentCount} assessments · last recorded {formatDateLabel(summary.lastAssessmentAtIso)}
+                </small>
+              </div>
+              <div className="text-right">
+                <small className="block text-[11px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">rolling avg</small>
+                <div className="text-[18px] font-semibold text-white">{summary.weightedRollingAverage}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+        {!supervisorNavigatorCompetency.length ? (
+          <small className="text-[13px] text-[var(--foreground-secondary)]">No supervisor assessments yet.</small>
+        ) : null}
+      </div>
+    )
+  }
+
+  if (card === 'survey-history') {
+    return (
+      <div>
         {isLoadingZCodeDomainSurveyHistorySummary ? (
           <small className="mt-4 block text-[13px] text-[var(--foreground-secondary)]">Loading z-code domain survey history...</small>
         ) : null}
@@ -292,18 +267,13 @@ export default function AdminOverviewSection({
                             placeholder="reason for nullification (optional)"
                             className="atlas-admin-input"
                           />
-                          <AtlasTextButton
+                          <AdminQuietAction
                             onClick={() => void handleSetDomainSurveyNullification(entry.answerId, !entry.isNullified)}
                             disabled={isSavingZCodeDomainSurveyNullification}
-                            className="px-3 py-2 text-[12px] font-medium"
-                            style={{
-                              ['--button-border-color' as const]: entry.isNullified ? SP_COLORS.deepGreen : SP_COLORS.red,
-                              color: entry.isNullified ? SP_COLORS.deepGreen : SP_COLORS.red,
-                              opacity: isSavingZCodeDomainSurveyNullification ? 0.65 : 1
-                            } as React.CSSProperties}
+                            tone={entry.isNullified ? 'default' : 'danger'}
                           >
-                            {entry.isNullified ? 'restore answer' : 'nullify answer'}
-                          </AtlasTextButton>
+                            {entry.isNullified ? 'Restore' : 'Nullify'}
+                          </AdminQuietAction>
                         </div>
                       </div>
                     ))}
@@ -313,23 +283,13 @@ export default function AdminOverviewSection({
             </div>
           </div>
         ) : null}
-      </AtlasInsetCard>
+      </div>
+    )
+  }
 
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5 lg:col-span-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-              survey record deletion
-            </small>
-            <div className="mt-1 text-[22px] font-medium text-white">Delete residual survey submissions</div>
-            <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">
-              Remove service-capacity and domain-spectrum submissions (draft or completed) with a required deletion reason.
-            </small>
-          </div>
-          <AtlasStatusPill color={deletingServiceCapacitySubmissionId ? SP_COLORS.yellow : SP_COLORS.deepGreen}>
-            {deletingServiceCapacitySubmissionId ? 'deleting record' : 'ready'}
-          </AtlasStatusPill>
-        </div>
+  if (card === 'survey-deletion') {
+    return (
+      <div>
         {serviceCapacityDeletionError ? (
           <small className="mt-4 block text-[13px]" style={{ color: SP_COLORS.red }}>
             {serviceCapacityDeletionError}
@@ -421,7 +381,9 @@ export default function AdminOverviewSection({
             })}
           </div>
         ) : null}
-      </AtlasInsetCard>
-    </div>
-  )
+      </div>
+    )
+  }
+
+  return null
 }

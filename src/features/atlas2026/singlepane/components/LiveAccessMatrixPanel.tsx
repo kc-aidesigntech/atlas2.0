@@ -97,10 +97,7 @@ export default function LiveAccessMatrixPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <small className="block text-[12px] text-[var(--foreground-secondary)]">
-          Saves through guarded admin Remote Procedure Call (RPC) functions so relationship edits stay on the production contract.
-        </small>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <AtlasStatusPill color={isSaving ? SP_COLORS.yellow : SP_COLORS.deepGreen}>
           {isSaving ? 'saving' : 'synced'}
         </AtlasStatusPill>

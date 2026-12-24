@@ -177,14 +177,7 @@ export default function AdminRegulationReviewCalendar({
   return (
     <AtlasInsetCard className="rounded-[22px] px-5 py-5 xl:col-span-2">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="text-[22px] font-medium text-white">Weekly regulation review calendar</div>
-          <AtlasMetaText className="mt-1 block max-w-[64ch] text-[13px]">
-            Month view of active Mental Health Self-Care Agency (MH-SCA) and Stress Vulnerability Scale (SVS)
-            regulation reviews. Each enrollee appears on their next due day; completed cycles also mark the day
-            both instruments last cleared.
-          </AtlasMetaText>
-        </div>
+        <div className="text-[16px] font-medium text-white">Calendar</div>
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={cadenceFilter}

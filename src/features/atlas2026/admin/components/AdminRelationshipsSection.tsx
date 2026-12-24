@@ -1,11 +1,14 @@
 import React from 'react'
-import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import AdminPersonNameButton from '@/features/atlas2026/admin/components/AdminPersonNameButton'
 import type { AdminRelationshipsSectionDataProps } from '@/features/atlas2026/admin/components/types'
+import type { AdminCardId } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 
-interface AdminRelationshipsSectionProps extends AdminRelationshipsSectionDataProps {}
+interface AdminRelationshipsSectionProps extends AdminRelationshipsSectionDataProps {
+  card: AdminCardId
+}
 
 export default function AdminRelationshipsSection({
+  card,
   navigators,
   supervisors,
   handlePersonSupervisorAssignment,
@@ -19,11 +22,9 @@ export default function AdminRelationshipsSection({
   handlePersonOrganizationAssignment,
   onOpenPerson
 }: AdminRelationshipsSectionProps) {
-  return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 text-[22px] font-medium text-white">Supervisor to navigator</div>
-        <div className="space-y-3">
+  if (card === 'supervisor-lines') {
+    return (
+      <div className="space-y-3">
           {navigators.map((navigator) => (
             <div key={navigator.id} className="rounded-[18px] border border-white/10 bg-white/5 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -46,13 +47,14 @@ export default function AdminRelationshipsSection({
               </div>
             </div>
           ))}
-          {!navigators.length ? <small className="text-[13px] text-[var(--foreground-secondary)]">Add navigators in the directory tab to begin building reporting lines.</small> : null}
-        </div>
-      </AtlasInsetCard>
+          {!navigators.length ? <small className="text-[13px] text-[var(--foreground-secondary)]">No navigators yet.</small> : null}
+      </div>
+    )
+  }
 
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 text-[22px] font-medium text-white">Navigator to enrollee coverage</div>
-        <div className="space-y-3">
+  if (card === 'enrollee-coverage') {
+    return (
+      <div className="space-y-3">
           {visibleEnrollees.map((row) => {
             const label = row.kind === 'existing' ? row.intake.fullName || row.profile.fullName : row.record.fullName || row.record.caseId || 'untitled enrollee'
             const assignment =
@@ -103,20 +105,16 @@ export default function AdminRelationshipsSection({
                     </select>
                   )}
                 </div>
-                {row.kind === 'existing' ? (
-                  <small className="mt-2 block text-[12px] text-[var(--foreground-secondary)]">
-                    Multi-select enabled. Hold Command/Ctrl to toggle multiple navigators quickly.
-                  </small>
-                ) : null}
               </div>
             )
           })}
-        </div>
-      </AtlasInsetCard>
+      </div>
+    )
+  }
 
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5 xl:col-span-2">
-        <div className="mb-4 text-[22px] font-medium text-white">Organization ownership map</div>
-        <div className="space-y-3">
+  if (card === 'org-membership') {
+    return (
+      <div className="space-y-3">
           {combinedPeople.map((person) => (
             <div key={person.id} className="rounded-[18px] border border-white/10 bg-white/5 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -139,8 +137,9 @@ export default function AdminRelationshipsSection({
               </div>
             </div>
           ))}
-        </div>
-      </AtlasInsetCard>
-    </div>
-  )
+      </div>
+    )
+  }
+
+  return null
 }

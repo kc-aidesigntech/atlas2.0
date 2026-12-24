@@ -44,6 +44,48 @@ export type AdminPortalSection =
   | 'matrix-supervisor-navigator'
   | 'matrix-partner-ownership'
 
+export type AdminTabId = 'watch' | 'records' | 'assignments' | 'program' | 'access' | 'system'
+
+export type AdminCardId =
+  | 'posture'
+  | 'queue'
+  | 'coverage'
+  | 'survey-history'
+  | 'survey-deletion'
+  | 'enrollees'
+  | 'people'
+  | 'organizations'
+  | 'matrix-person-roles'
+  | 'matrix-partner-ownership'
+  | 'supervisor-lines'
+  | 'enrollee-coverage'
+  | 'org-membership'
+  | 'matrix-supervisor-navigator'
+  | 'matrix-navigator-enrollee'
+  | 'interval-rules'
+  | 'regulation-review'
+  | 'due-monitor'
+  | 'form-schedules'
+  | 'card-aging'
+  | 'ipscc-ledger'
+  | 'people-permissions'
+  | 'role-permissions'
+  | 'scribe-menu'
+  | 'calendar-test'
+
+export interface AdminTabDefinition {
+  id: AdminTabId
+  label: string
+}
+
+export interface AdminCardDefinition {
+  id: AdminCardId
+  tab: AdminTabId
+  label: string
+  info: string
+  section: AdminPortalSection
+}
+
 export type AdminMatrixSection = Extract<
   AdminPortalSection,
   'matrix-person-roles' | 'matrix-navigator-enrollee' | 'matrix-supervisor-navigator' | 'matrix-partner-ownership'
@@ -123,6 +165,94 @@ export interface AdminDataControlPanelProps {
   onScribeMenuChanged?: (role: AtlasRole, visible: boolean) => void
 }
 
+export const ADMIN_TABS: AdminTabDefinition[] = [
+  { id: 'watch', label: 'Watch' },
+  { id: 'records', label: 'Records' },
+  { id: 'assignments', label: 'Assignments' },
+  { id: 'program', label: 'Program' },
+  { id: 'access', label: 'Access' },
+  { id: 'system', label: 'System' }
+]
+
+export const ADMIN_CARDS: AdminCardDefinition[] = [
+  { id: 'posture', tab: 'watch', label: 'Posture', section: 'overview', info: 'Counts from the live directory, enrollments, and program records.' },
+  { id: 'queue', tab: 'watch', label: 'Queue', section: 'overview', info: 'Pending enrollment requests, and a check of leftover referral copies on this device.' },
+  { id: 'coverage', tab: 'watch', label: 'Coverage', section: 'overview', info: 'Supervisor assessment volume and rolling averages for each navigator.' },
+  { id: 'survey-history', tab: 'watch', label: 'Survey history', section: 'overview', info: 'Z-code domain survey answers. Nullify removes an answer from the average and keeps the source row.' },
+  { id: 'survey-deletion', tab: 'watch', label: 'Survey deletion', section: 'overview', info: 'Deletes a service-capacity or domain-spectrum submission after a reason is recorded.' },
+  { id: 'enrollees', tab: 'records', label: 'Enrollees', section: 'enrollees', info: 'Intake fields for live enrollments, plus draft records that stay in the admin registry.' },
+  { id: 'people', tab: 'records', label: 'People', section: 'directory', info: 'Directory records, tier standing, and sign-in approval. Tier writes go through the tier functions.' },
+  { id: 'organizations', tab: 'records', label: 'Organizations', section: 'organizations', info: 'Partner, county, and internal organizations, with a primary contact on each record.' },
+  { id: 'matrix-person-roles', tab: 'records', label: 'Tier matrix', section: 'matrix-person-roles', info: 'Set one tier per person, designations, partner or enrollee roles, and troubleshooting.' },
+  { id: 'matrix-partner-ownership', tab: 'records', label: 'Partner contacts', section: 'matrix-partner-ownership', info: 'Primary contacts for each partner organization.' },
+  { id: 'supervisor-lines', tab: 'assignments', label: 'Supervisor lines', section: 'relationships', info: 'Who supervises each navigator.' },
+  { id: 'enrollee-coverage', tab: 'assignments', label: 'Enrollee coverage', section: 'relationships', info: 'Navigator coverage for each enrollee.' },
+  { id: 'org-membership', tab: 'assignments', label: 'Organization membership', section: 'relationships', info: 'Which organization each person belongs to.' },
+  { id: 'matrix-supervisor-navigator', tab: 'assignments', label: 'Supervisor matrix', section: 'matrix-supervisor-navigator', info: 'Supervisor-to-navigator assignments on the live access matrix.' },
+  { id: 'matrix-navigator-enrollee', tab: 'assignments', label: 'Coverage matrix', section: 'matrix-navigator-enrollee', info: 'Navigator-to-enrollee coverage on the live access matrix.' },
+  { id: 'interval-rules', tab: 'program', label: 'Interval rules', section: 'assessments', info: 'Cadence, assignee, and instructions that generate recurring navigator assessments.' },
+  { id: 'regulation-review', tab: 'program', label: 'Regulation review', section: 'assessments', info: 'Forced Stress Vulnerability Scale (SVS) and Mental Health Self-Care Agency (MH-SCA) reviews. Both instruments must be completed each cycle.' },
+  { id: 'due-monitor', tab: 'program', label: 'Due items', section: 'assessments', info: 'Open and completed interval items, pickup queue, and submission counts.' },
+  { id: 'form-schedules', tab: 'program', label: 'Form timing', section: 'assessments', info: 'When each My Wallet form falls due. Times use each person\'s local clock; weeks run Monday through Sunday.' },
+  { id: 'card-aging', tab: 'program', label: 'Card aging', section: 'assessments', info: 'Event counts that move a wallet card from new to used, then to tattered.' },
+  { id: 'ipscc-ledger', tab: 'program', label: 'Encounter ledger', section: 'assessments', info: 'Individual Intentional Peer Support Core Competencies (IPSCC) encounter rows. Navigators see averages only.' },
+  { id: 'people-permissions', tab: 'access', label: 'People', section: 'permissions', info: 'A person keeps the role permissions unless an exception is set on that person.' },
+  { id: 'role-permissions', tab: 'access', label: 'Roles', section: 'permissions', info: 'What each role grants. People with the role inherit these settings unless they have an exception.' },
+  { id: 'scribe-menu', tab: 'access', label: 'Scribe menu', section: 'permissions', info: 'Whether scribe appears in the workspace menu for each role. The change shows the next time that workspace loads.' },
+  { id: 'calendar-test', tab: 'system', label: 'Calendar test', section: 'settings', info: 'Publishes one synthetic Google Calendar event. It does not read Google Calendar. Turning it off retires the test address only.' }
+]
+
+export function adminTabsForViewer(canManageSystemSettings: boolean) {
+  return canManageSystemSettings ? ADMIN_TABS : ADMIN_TABS.filter((tab) => tab.id !== 'system')
+}
+
+export function adminCardsForTab(tab: AdminTabId, canManageSystemSettings: boolean) {
+  return ADMIN_CARDS.filter((card) => card.tab === tab && (canManageSystemSettings || card.tab !== 'system'))
+}
+
+export function adminCardById(cardId: string | null): AdminCardDefinition | null {
+  return ADMIN_CARDS.find((card) => card.id === cardId) || null
+}
+
+export function tabForSection(section: AdminPortalSection): AdminTabId {
+  if (section === 'overview') return 'watch'
+  if (section === 'enrollees' || section === 'directory' || section === 'organizations' || section === 'matrix-person-roles' || section === 'matrix-partner-ownership') return 'records'
+  if (section === 'relationships' || section === 'matrix-supervisor-navigator' || section === 'matrix-navigator-enrollee') return 'assignments'
+  if (section === 'assessments') return 'program'
+  if (section === 'permissions') return 'access'
+  return 'system'
+}
+
+export function cardForStoredSection(section: AdminPortalSection): AdminCardId | null {
+  switch (section) {
+    case 'enrollees':
+      return 'enrollees'
+    case 'directory':
+      return 'people'
+    case 'organizations':
+      return 'organizations'
+    case 'matrix-person-roles':
+      return 'matrix-person-roles'
+    case 'matrix-partner-ownership':
+      return 'matrix-partner-ownership'
+    case 'matrix-supervisor-navigator':
+      return 'matrix-supervisor-navigator'
+    case 'matrix-navigator-enrollee':
+      return 'matrix-navigator-enrollee'
+    case 'settings':
+      return 'calendar-test'
+    case 'overview':
+    case 'relationships':
+    case 'assessments':
+    case 'permissions':
+      return null
+    default: {
+      const unknownSection: never = section
+      return unknownSection
+    }
+  }
+}
+
 // Matrices live under the control-center section they edit, and stay collapsed
 // until opened. Stacking all four on the admin screen made one endless page.
 export const ADMIN_SECTIONS: AdminNavEntry[] = [
@@ -176,9 +306,11 @@ export function readStoredAdminPortalSection(value: string | null, canManageSyst
   return known.find((id) => id === value) || 'overview'
 }
 
-export function parentAdminSectionId(section: AdminPortalSection): AdminPortalSection | null {
-  const parent = ADMIN_SECTIONS.find((entry) => entry.children?.some((child) => child.id === section))
-  return parent?.id || null
+export function readStoredAdminCard(value: string | null, canManageSystemSettings: boolean): AdminCardId | null {
+  const card = adminCardById(value)
+  if (!card) return null
+  if (!canManageSystemSettings && card.tab === 'system') return null
+  return card.id
 }
 
 /** The seven tiers in ladder order, then partner and enrollee. */
@@ -186,13 +318,14 @@ export const ROLE_OPTIONS: readonly AdminPortalPersonRole[] = ADMIN_PORTAL_PERSO
 export const ORG_TYPE_OPTIONS: AdminPortalOrganizationType[] = ['partner', 'internal', 'public_agency', 'community']
 export const CUSTOM_ENROLLEE_STATUS_OPTIONS: AdminPortalCustomEnrolleeRecord['status'][] = ['draft', 'active']
 export const ADMIN_ACTIVE_SECTION_KEY = 'atlas2026.admin.session.active-section'
+export const ADMIN_ACTIVE_CARD_KEY = 'atlas2026.admin.session.active-card'
 export const ADMIN_SELECTED_ENROLLEE_KEY = 'atlas2026.admin.session.selected-enrollee'
 export const ADMIN_SELECTED_PERSON_KEY = 'atlas2026.admin.session.selected-person'
 export const ADMIN_SELECTED_ORGANIZATION_KEY = 'atlas2026.admin.session.selected-organization'
 export const ADMIN_PERMISSION_INTERACTION_KEY = 'atlas2026.admin.session.permission-interaction'
 export const ADMIN_PERMISSION_RECORD_KIND_KEY = 'atlas2026.admin.session.permission-record-kind'
 export const ADMIN_SELECTED_PERMISSION_ROLE_KEY = 'atlas2026.admin.session.permission-role'
-const ADMIN_NAVIGATION_KEYS = new Set([ADMIN_ACTIVE_SECTION_KEY, ADMIN_PERMISSION_INTERACTION_KEY,
+const ADMIN_NAVIGATION_KEYS = new Set([ADMIN_ACTIVE_SECTION_KEY, ADMIN_ACTIVE_CARD_KEY, ADMIN_PERMISSION_INTERACTION_KEY,
   ADMIN_PERMISSION_RECORD_KIND_KEY, ADMIN_SELECTED_PERMISSION_ROLE_KEY])
 
 export type AdminPermissionInteraction = 'navigate' | 'edit'

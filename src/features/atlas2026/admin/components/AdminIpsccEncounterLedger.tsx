@@ -74,16 +74,7 @@ export default function AdminIpsccEncounterLedger({
   return (
     <AtlasInsetCard className="rounded-[22px] px-5 py-5 xl:col-span-2">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-            enrollee IPSCC ledger
-          </small>
-          <div className="text-[22px] font-medium text-white">Encounter submissions (admin only)</div>
-          <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">
-            Full Intentional Peer Support Core Competencies (IPSCC) responses from enrollees. Navigators only
-            see privacy-gated averages — never these individual rows.
-          </small>
-        </div>
+        <div />
         <AtlasMetricPill
           label="total submissions"
           value={chronological.length}

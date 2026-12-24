@@ -1,5 +1,5 @@
 import React from 'react'
-import { AtlasStatusPill, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { PersonTierRecord, TierDesignation, TierKey } from '@/features/atlas2026/shared/contracts'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
@@ -93,14 +93,15 @@ export default function TierStandingEditor({
           <AtlasStatusPill color="#ffffff70">no tier row</AtlasStatusPill>
         )}
         {record && !isAlum ? (
-          <AtlasTextButton
-            onClick={() => void run('alum', () => onMarkAlum(personId))}
-            disabled={isLocked}
-            className="px-3 py-[6px] text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
-          >
-            {busyKey === 'alum' ? 'saving…' : 'mark alum'}
-          </AtlasTextButton>
+          <label className="flex items-center gap-2 text-[13px] text-white">
+            <input
+              type="checkbox"
+              checked={false}
+              disabled={isLocked}
+              onChange={() => void run('alum', () => onMarkAlum(personId))}
+            />
+            {busyKey === 'alum' ? 'Saving alum' : 'Mark alum'}
+          </label>
         ) : null}
       </div>
       {record ? (
@@ -113,42 +114,27 @@ export default function TierStandingEditor({
             className="h-5 w-5 accent-white"
           />
           <span>Lucid employee</span>
-          <small className="text-[12px] text-[var(--foreground-secondary)]">A T1 employee earns the ribbon.</small>
         </label>
       ) : null}
       <div>
         <small className="mb-2 block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">designations</small>
-        <div className="flex flex-wrap gap-2">
+        <div className="space-y-2">
           {TIER_DESIGNATIONS.map((designation) => {
             const granted = Boolean(record?.designations.includes(designation))
             const chipDisabled = isLocked || (!granted && !designationsAvailable)
             return (
-              <AtlasTextButton
-                key={designation}
-                onClick={() => void run(`designation:${designation}`, () => onSetDesignation(personId, designation, !granted))}
-                disabled={chipDisabled}
-                aria-pressed={granted}
-                className="px-[14px] py-[7px] text-[13px] font-medium"
-                style={
-                  {
-                    ['--button-border-color' as const]: granted ? SP_COLORS.yellow : '#ffffff25',
-                    color: granted ? SP_COLORS.yellow : SP_COLORS.white,
-                    backgroundColor: granted ? 'rgba(252,192,26,0.08)' : 'transparent'
-                  } as React.CSSProperties
-                }
-              >
-                {busyKey === `designation:${designation}` ? 'saving…' : designationLabel(designation)}
-              </AtlasTextButton>
+              <label key={designation} className="flex items-center gap-2 text-[13px] text-white">
+                <input
+                  type="checkbox"
+                  checked={granted}
+                  disabled={chipDisabled}
+                  onChange={() => void run(`designation:${designation}`, () => onSetDesignation(personId, designation, !granted))}
+                />
+                {busyKey === `designation:${designation}` ? 'Saving' : designationLabel(designation)}
+              </label>
             )
           })}
         </div>
-        <small className="mt-2 block text-[12px] text-[var(--foreground-secondary)]">
-          {!isPersistedPerson
-            ? 'Tier standing is stored once this person exists in the database directory.'
-            : designationsAvailable
-              ? 'Designations are held alongside the tier.'
-              : 'Designations require an active tier of T2B or higher.'}
-        </small>
       </div>
       {error ? <small className="block text-[12px] text-[#ffb4b4]">{error}</small> : null}
     </div>

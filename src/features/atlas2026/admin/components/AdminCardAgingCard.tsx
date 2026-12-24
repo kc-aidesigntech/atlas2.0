@@ -1,6 +1,6 @@
 import React from 'react'
 import { Field } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
-import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import {
   WALLET_CARD_NUMBERS,
@@ -8,12 +8,6 @@ import {
   type WalletCardNumber
 } from '@/features/atlas2026/wallet/domain/cardAging'
 import { useCardAgingThresholds } from '@/features/atlas2026/wallet/hooks/useCardAgingThresholds'
-
-const EVENT_LINE: Record<WalletCardNumber, string> = {
-  'nav-001': 'Enrollee survey uses: saved Intentional Peer Support Core Competencies (IPSCC) encounters.',
-  'nav-002': 'Self-reflection uses: saved self-reflection records.',
-  'nav-003': 'C.R.E.A.T.E. uses: saved Connect, Recognize, Encourage, Acknowledge, Train, and Empower (C.R.E.A.T.E.) sessions.'
-}
 
 interface Draft {
   usedAfter: string
@@ -65,13 +59,6 @@ export default function AdminCardAgingCard() {
   return (
     <AtlasInsetCard className="rounded-[22px] px-5 py-5">
       <div data-card-aging>
-        <div className="mb-4">
-          <div className="text-[22px] font-medium text-white">Card aging</div>
-          <small className="block text-[13px] text-[var(--foreground-secondary)]">
-            A wallet card ages as its correlated events add up. Below the first number the face is new. At that number it is used. At the
-            second number it is tattered. Aging records use.
-          </small>
-        </div>
         {source === 'defaults' ? (
           <small className="mb-4 block text-[13px]" style={{ color: SP_COLORS.yellow }}>
             The aging table was not read{reason ? `: ${reason}` : ''}. The built-in numbers are shown and cannot be changed here.
@@ -91,7 +78,6 @@ export default function AdminCardAgingCard() {
                 <div className="text-[15px] font-medium text-white">
                   {cardNumber} · {stored.label}
                 </div>
-                <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">{EVENT_LINE[cardNumber]}</small>
                 <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <Field label="used after">
                     <input
@@ -113,9 +99,14 @@ export default function AdminCardAgingCard() {
                       aria-label={`${cardNumber} tattered after`}
                     />
                   </Field>
-                  <AtlasTextButton type="button" disabled={!canSave} onClick={() => void saveCard(cardNumber)}>
-                    {savingNumber === cardNumber ? 'saving' : 'save thresholds'}
-                  </AtlasTextButton>
+                  <button
+                    type="button"
+                    disabled={!canSave}
+                    onClick={() => void saveCard(cardNumber)}
+                    className="text-[13px] font-medium text-[var(--atlas-signal-yellow)] disabled:opacity-50"
+                  >
+                    {savingNumber === cardNumber ? 'Saving' : 'Save'}
+                  </button>
                 </div>
                 {problem && dirty ? (
                   <small className="mt-2 block text-[13px]" style={{ color: SP_COLORS.yellow }}>

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AtlasPanel, AtlasInsetCard, AtlasTextButton, AtlasTextLink } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import { calendarDestinations } from '@/features/atlas2026/shared/calendarDestinations'
 import {
   CalendarTestConflict, googleCalendarTestSummary, publicGoogleTestAddress, requestGoogleCalendarTest,
   type GoogleCalendarTestStatus, type GoogleCalendarTestWrite
 } from '@/features/atlas2026/singlepane/data-access/adminGoogleCalendarTestRepository'
 import { Field } from './AdminControlPanelPrimitives'
+import { AdminInfoButton, AdminQuietAction } from './AdminPlannerChrome'
 
 const sampleTime = new Intl.DateTimeFormat(undefined, {
   year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
@@ -78,39 +79,47 @@ export default function AdminCalendarTestSettings() {
   }
 
   return (
-    <AtlasPanel title="Settings" contentClassName="space-y-4">
-      <label className="flex items-center gap-3 font-semibold">
+    <div className="space-y-4">
+      <label className="flex items-center gap-3 text-[15px] text-white">
         <input type="checkbox" role="switch" checked={status?.enabled === true} disabled={busy || !status}
           aria-describedby="google-test-description" onChange={() => void change(status.enabled ? 'disable' : 'enable')} />
         Live Google Calendar subscription test
+        <AdminInfoButton
+          label="calendar test"
+          text="Turning this on publishes one synthetic event. It does not check Google Calendar. Turning it off retires this test address without changing any personal calendar subscription."
+        />
       </label>
-      <p id="google-test-description">
+      <p id="google-test-description" className="sr-only">
         Turning this on publishes one synthetic event. It does not check Google Calendar.
         Turning it off retires this test address without changing any personal calendar subscription.
       </p>
       {!status && (busy ? <p>Loading test status…</p> : (
-        <AtlasTextButton onClick={() => void refresh(controller.current.signal)}>Retry status</AtlasTextButton>
+        <AdminQuietAction onClick={() => void refresh(controller.current.signal)}>Retry status</AdminQuietAction>
       ))}
       {status?.enabled && (
         <AtlasInsetCard className="min-w-0 space-y-3">
-          <h4 className="font-semibold">Subscribe in Google Calendar</h4>
-          <p>In Google Calendar on a computer, choose Other calendars → + → From URL.
-            Paste the public test address and choose Add calendar.</p>
+          <div className="flex items-center gap-2">
+            <h4 className="font-semibold">Subscribe</h4>
+            <AdminInfoButton
+              label="subscribe"
+              text="In Google Calendar on a computer, choose Other calendars, then +, then From URL. Paste the public test address and choose Add calendar."
+            />
+          </div>
           {address ? (
             <Field label="Public test address">
               <input className="atlas-input" type="text" readOnly value={address} spellCheck={false}
                 onFocus={(event) => event.currentTarget.select()} />
             </Field>
           ) : <p>A secure public project address is not configured.</p>}
-          <div className="flex flex-wrap gap-2">
-            {address && <AtlasTextButton disabled={busy} onClick={() => void copyAddress()}>Copy public test address</AtlasTextButton>}
-            <AtlasTextLink href={calendarDestinations.googleSubscribe} target="_blank" rel="noopener noreferrer">
+          <div className="flex flex-wrap items-center gap-4">
+            {address && <AdminQuietAction disabled={busy} onClick={() => void copyAddress()}>Copy public test address</AdminQuietAction>}
+            <a href={calendarDestinations.googleSubscribe} target="_blank" rel="noopener noreferrer" className="text-[13px] text-white/70 hover:text-white">
               Open Google Calendar
-            </AtlasTextLink>
+            </a>
           </div>
-          <div aria-live="polite">
-            <h4 className="font-semibold">Sample revision {status.revision}</h4>
-            <p>Look for “{googleCalendarTestSummary}” in Google Calendar.</p>
+          <div aria-live="polite" className="space-y-1 text-[13px] text-white/80">
+            <h4 className="font-semibold text-white">Sample revision {status.revision}</h4>
+            <p>Look for “{googleCalendarTestSummary}”.</p>
             <p>Device time ({sampleTime.resolvedOptions().timeZone}):{' '}
               <time dateTime={status.starts_at}>{sampleTime.format(new Date(status.starts_at))}</time>
               {' – '}<time dateTime={status.ends_at}>{sampleTime.format(new Date(status.ends_at))}</time>
@@ -119,17 +128,19 @@ export default function AdminCalendarTestSettings() {
               ? `An administrator confirmed seeing revision ${status.revision} in Google Calendar.`
               : 'No administrator has confirmed this revision in Google Calendar.'}</p>
           </div>
-          <p>Revise the sample to move its time. Google chooses when to refresh the subscription.
-            Confirm only after the time in Google Calendar matches this revision.</p>
-          <div className="flex flex-wrap gap-2">
-            <AtlasTextButton disabled={busy} onClick={() => void change('revise')}>Revise sample</AtlasTextButton>
-            <AtlasTextButton disabled={busy || status.confirmed_revision === status.revision} onClick={() => void change('confirm')}>
+          <div className="flex flex-wrap items-center gap-4">
+            <AdminQuietAction disabled={busy} onClick={() => void change('revise')}>Revise sample</AdminQuietAction>
+            <AdminQuietAction disabled={busy || status.confirmed_revision === status.revision} onClick={() => void change('confirm')}>
               I saw this revision in Google Calendar
-            </AtlasTextButton>
+            </AdminQuietAction>
+            <AdminInfoButton
+              label="confirm revision"
+              text="Revise the sample to move its time. Google chooses when to refresh the subscription. Confirm only after the time in Google Calendar matches this revision."
+            />
           </div>
         </AtlasInsetCard>
       )}
       <p role="status">{message}</p>
-    </AtlasPanel>
+    </div>
   )
 }

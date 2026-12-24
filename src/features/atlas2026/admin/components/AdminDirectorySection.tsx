@@ -1,6 +1,5 @@
 import React from 'react'
-import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import AdminPersonNameButton from '@/features/atlas2026/admin/components/AdminPersonNameButton'
 import TierStandingEditor, { type TierStandingEditorProps } from '@/features/atlas2026/admin/components/TierStandingEditor'
@@ -65,20 +64,14 @@ export default function AdminDirectorySection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">People and role directory</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Seeded from live runtime data and extended by the admin registry for invitations, ownership, and reporting structure.
-            </small>
-          </div>
-          <AtlasTextButton
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
             onClick={() => setPersonDraft(buildBlankPerson())}
-            className="px-4 py-2 text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
           >
-            new person
-          </AtlasTextButton>
+            New person
+          </button>
         </div>
         <RecordTableComponent
           columns={['person', 'tier', 'roles', 'organization', 'status']}
@@ -132,16 +125,15 @@ export default function AdminDirectorySection({
       </AtlasInsetCard>
 
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[22px] font-medium text-white">Directory editor</div>
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           {personDraft ? (
-            <AtlasTextButton
+            <button
+              type="button"
               onClick={() => onOpenPerson(personDraft.id)}
-              className="px-3 py-2 text-[12px] font-medium"
-              style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+              className="text-[13px] font-medium text-white/70 hover:text-white"
             >
-              open permission record
-            </AtlasTextButton>
+              Permissions
+            </button>
           ) : null}
         </div>
         {personDraft ? (
@@ -190,7 +182,10 @@ export default function AdminDirectorySection({
                 className="atlas-admin-input"
               />
             </FieldComponent>
-            <FieldComponent label="tier standing">
+            <FieldComponent
+              label="tier standing"
+              info="Tier standing writes the database tier. The role checkboxes below are the directory record."
+            >
               <TierStandingEditor
                 personId={personDraft.id}
                 record={tierRecordByPersonId.get(personDraft.id) || null}
@@ -202,41 +197,32 @@ export default function AdminDirectorySection({
               />
             </FieldComponent>
             <FieldComponent label="roles">
-              <div className="flex flex-wrap gap-2">
+              <div className="space-y-2">
                 {ROLE_OPTIONS.map((role) => {
                   const isActive = personDraft.roles.includes(role)
                   return (
-                    <AtlasTextButton
-                      key={role}
-                      onClick={() =>
-                        setPersonDraft((current) =>
-                          current
-                            ? {
-                                ...current,
-                                roles: current.roles.includes(role)
-                                  ? current.roles.filter((value) => value !== role)
-                                  : [...current.roles, role]
-                              }
-                            : current
-                        )
-                      }
-                      className="px-[14px] py-[7px] text-[14px] font-medium"
-                      style={
-                        {
-                          ['--button-border-color' as const]: isActive ? SP_COLORS.yellow : '#ffffff25',
-                          color: isActive ? SP_COLORS.yellow : SP_COLORS.white,
-                          backgroundColor: isActive ? 'rgba(252,192,26,0.08)' : 'transparent'
-                        } as React.CSSProperties
-                      }
-                    >
+                    <label key={role} className="flex items-center gap-2 text-[13px] text-white">
+                      <input
+                        type="checkbox"
+                        checked={isActive}
+                        onChange={() =>
+                          setPersonDraft((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  roles: current.roles.includes(role)
+                                    ? current.roles.filter((value) => value !== role)
+                                    : [...current.roles, role]
+                                }
+                              : current
+                          )
+                        }
+                      />
                       {tierDisplayLabel(role)}
-                    </AtlasTextButton>
+                    </label>
                   )
                 })}
               </div>
-              <small className="mt-2 block text-[12px] text-[var(--foreground-secondary)]">
-                Role chips are the directory record. The tier standing above writes the database tier through fn_set_person_tier.
-              </small>
             </FieldComponent>
             <div className="grid gap-3 md:grid-cols-2">
               <FieldComponent label="organization">
@@ -275,36 +261,17 @@ export default function AdminDirectorySection({
                 mode="admin"
               />
             </FieldComponent>
-            <FieldComponent label="signup approval">
-              <div className="flex flex-wrap items-center gap-2">
-                <AtlasTextButton
-                  onClick={() =>
-                    setPersonDraft((current) =>
-                      current
-                        ? {
-                            ...current,
-                            approvalState: current.approvalState === 'approved' ? 'pending' : 'approved'
-                          }
-                        : current
-                    )
-                  }
-                  className="px-[14px] py-[7px] text-[13px] font-medium"
-                  style={
-                    {
-                      ['--button-border-color' as const]:
-                        personDraft.approvalState === 'approved' ? SP_COLORS.deepGreen : SP_COLORS.yellow,
-                      color: personDraft.approvalState === 'approved' ? SP_COLORS.deepGreen : SP_COLORS.yellow,
-                      backgroundColor:
-                        personDraft.approvalState === 'approved' ? 'rgba(69,191,85,0.12)' : 'rgba(252,192,26,0.08)'
-                    } as React.CSSProperties
-                  }
-                >
-                  {personDraft.approvalState === 'approved' ? 'approved ✓' : 'pending approval'}
-                </AtlasTextButton>
-                <small className="text-[12px] text-[var(--foreground-secondary)]">
-                  Approval decides whether this person can sign in. Permission exceptions are edited on the permission record.
-                </small>
-              </div>
+            <FieldComponent label="signup approval" info="Approval decides whether this person can sign in.">
+              <select
+                value={personDraft.approvalState}
+                onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
+                  setPersonDraft({ ...personDraft, approvalState: event.target.value as typeof personDraft.approvalState })
+                }
+                className="atlas-admin-input"
+              >
+                <option value="approved">approved</option>
+                <option value="pending">pending</option>
+              </select>
             </FieldComponent>
             <FieldComponent label="status">
               <OptionSelect
@@ -321,20 +288,20 @@ export default function AdminDirectorySection({
               />
             </FieldComponent>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <AtlasTextButton
+              <button
+                type="button"
                 onClick={() => void handleSavePersonDraft()}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+                className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
               >
-                save person
-              </AtlasTextButton>
-              <AtlasTextButton
+                Save
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleDeletePerson(personDraft)}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.red, color: SP_COLORS.red } as React.CSSProperties}
+                className="text-[13px] font-medium text-[#ff5c5c]"
               >
-                delete person
-              </AtlasTextButton>
+                Delete
+              </button>
             </div>
           </div>
         ) : (

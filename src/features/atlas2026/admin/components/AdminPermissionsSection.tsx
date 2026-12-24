@@ -1,10 +1,11 @@
 import React from 'react'
 import AdminPermissionRecordDesk from '@/features/atlas2026/admin/components/AdminPermissionRecordDesk'
 import AdminScribeMenuCard from '@/features/atlas2026/admin/components/AdminScribeMenuCard'
-import type { AdminPermissionInteraction, AdminPermissionRecordKind } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
+import type { AdminCardId, AdminPermissionInteraction, AdminPermissionRecordKind } from '@/features/atlas2026/admin/components/adminDataControlPanelModel'
 import type { AdminPortalFeaturePolicy, AdminPortalPersonRecord, AdminRoleCapabilityPolicies, AtlasRole } from '@/features/atlas2026/shared/contracts'
 
 interface AdminPermissionsSectionProps {
+  card: AdminCardId
   people: AdminPortalPersonRecord[]
   rolePolicies: AdminRoleCapabilityPolicies
   recordKind: AdminPermissionRecordKind
@@ -23,11 +24,7 @@ interface AdminPermissionsSectionProps {
 }
 
 export default function AdminPermissionsSection(props: AdminPermissionsSectionProps) {
-  const { onScribeMenuChanged, ...deskProps } = props
-  return (
-    <div className="space-y-4">
-      <AdminPermissionRecordDesk {...deskProps} />
-      <AdminScribeMenuCard onChanged={onScribeMenuChanged} />
-    </div>
-  )
+  const { card, onScribeMenuChanged, ...deskProps } = props
+  if (card === 'scribe-menu') return <AdminScribeMenuCard onChanged={onScribeMenuChanged} />
+  return <AdminPermissionRecordDesk {...deskProps} hideKindToggle />
 }

@@ -40,6 +40,7 @@ interface AdminPermissionRecordDeskProps {
   onSavePersonPolicy: (personId: string, featurePolicy: AdminPortalFeaturePolicy) => Promise<void>
   onSaveRolePolicies: (rolePolicies: AdminRoleCapabilityPolicies, role: AtlasRole) => Promise<void>
   onClearPersonExceptions: (person: AdminPortalPersonRecord) => Promise<void>
+  hideKindToggle?: boolean
 }
 
 const EMPTY_POLICY: AdminPortalFeaturePolicy = { screenToggles: {}, cardToggles: {}, actionToggles: {} }
@@ -107,7 +108,8 @@ export default function AdminPermissionRecordDesk({
   isSaving,
   onSavePersonPolicy,
   onSaveRolePolicies,
-  onClearPersonExceptions
+  onClearPersonExceptions,
+  hideKindToggle = false
 }: AdminPermissionRecordDeskProps) {
   const [query, setQuery] = useState('')
   const [exceptionsOnly, setExceptionsOnly] = useState(false)
@@ -202,27 +204,23 @@ export default function AdminPermissionRecordDesk({
 
   return (
     <div className="space-y-4">
-      <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl">
-            <div className="text-[22px] font-medium text-white">Permission records</div>
-            <small className="mt-1 block text-[13px] leading-relaxed text-[var(--foreground-secondary)]">
-              Open one person or one role at a time. A person keeps the role permissions unless you set an exception. Navigate moves between records. Edit changes the record that is open.
-            </small>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <ChoiceButton label="Navigate" selected={!editing} tone="role" onClick={() => onInteractionChange('navigate')} />
-            <ChoiceButton label="Edit" selected={editing} tone="exception" onClick={() => onInteractionChange('edit')} />
-          </div>
-        </div>
-      </AtlasInsetCard>
+      <label className="flex items-center gap-2 text-[13px] text-white">
+        <input
+          type="checkbox"
+          checked={editing}
+          onChange={(event) => onInteractionChange(event.target.checked ? 'edit' : 'navigate')}
+        />
+        Edit this record
+      </label>
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <AtlasInsetCard className="rounded-[22px] px-4 py-4">
+          {hideKindToggle ? null : (
           <div className="mb-3 flex flex-wrap gap-2">
             <ChoiceButton label="People" selected={recordKind === 'person'} tone="role" onClick={() => onRecordKindChange('person')} />
             <ChoiceButton label="Roles" selected={recordKind === 'role'} tone="role" onClick={() => onRecordKindChange('role')} />
           </div>
+          )}
           {recordKind === 'person' ? (
             <div className="space-y-2">
               <input
@@ -231,12 +229,14 @@ export default function AdminPermissionRecordDesk({
                 placeholder="Find a person"
                 className="atlas-admin-input"
               />
-              <ChoiceButton
-                label={exceptionsOnly ? 'Exceptions only' : 'All people'}
-                selected={exceptionsOnly}
-                tone="exception"
-                onClick={() => setExceptionsOnly((current) => !current)}
-              />
+              <label className="flex items-center gap-2 text-[13px] text-white">
+                <input
+                  type="checkbox"
+                  checked={exceptionsOnly}
+                  onChange={() => setExceptionsOnly((current) => !current)}
+                />
+                Exceptions only
+              </label>
               <div className="max-h-[640px] space-y-1 overflow-y-auto">
                 {indexedPeople.map(({ person, exceptionCount }) => {
                   const selected = person.id === selectedPerson?.id
@@ -301,22 +301,20 @@ export default function AdminPermissionRecordDesk({
                     {selectedPerson.email || 'no email'} · {roleListLabel(selectedPerson.roles) || 'no roles'}
                   </small>
                   {toAtlasRoles(selectedPerson.roles).length ? (
-                    <div className="mt-3">
-                      <small className="mb-2 block text-[12px] text-[var(--foreground-secondary)]">Open a role record to change what that role grants everyone.</small>
-                      <div className="flex flex-wrap gap-2">
-                        {toAtlasRoles(selectedPerson.roles).map((role) => (
-                          <ChoiceButton
-                            key={role}
-                            label={`open ${tierDisplayLabel(role)}`}
-                            selected={false}
-                            tone="role"
-                            onClick={() => {
-                              onSelectRole(role)
-                              onRecordKindChange('role')
-                            }}
-                          />
-                        ))}
-                      </div>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      {toAtlasRoles(selectedPerson.roles).map((role) => (
+                        <button
+                          key={role}
+                          type="button"
+                          className="text-[13px] text-white/70 hover:text-white"
+                          onClick={() => {
+                            onSelectRole(role)
+                            onRecordKindChange('role')
+                          }}
+                        >
+                          {tierDisplayLabel(role)}
+                        </button>
+                      ))}
                     </div>
                   ) : null}
                 </>
@@ -326,9 +324,6 @@ export default function AdminPermissionRecordDesk({
               ) : (
                 <>
                   <div className="mt-1 text-[22px] font-medium text-white">{tierDisplayLabel(selectedRole)}</div>
-                  <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">
-                    People with this role inherit these permissions unless their own record has an exception.
-                  </small>
                 </>
               )}
             </div>
@@ -354,12 +349,6 @@ export default function AdminPermissionRecordDesk({
               </AtlasTextButton>
             </div>
           </div>
-
-          {!editing ? (
-            <small className="mb-4 block text-[12px] text-[var(--foreground-secondary)]">
-              Navigate is on, so this record stays as it is. Switch to Edit to change what the role grants or to set an exception.
-            </small>
-          ) : null}
 
           {personDirty || roleDirty ? (
             <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -492,15 +481,11 @@ function CapabilityGroup({
             <div key={`${row.scope}:${row.key}`} className="grid gap-3 px-3 py-3 md:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1fr)] md:items-center">
               <div>
                 <div className="text-[14px] text-white">{row.label}</div>
-                <small className="block text-[12px] text-[var(--foreground-secondary)]">
-                  {isPersonRow
-                    ? row.isException
-                      ? `Role would ${row.roleAllowed ? 'allow' : 'block'} · ${row.roleDetail}`
-                      : row.roleDetail
-                    : row.isRoleChange
-                      ? 'This role no longer uses the shipped default.'
-                      : 'Shipped default for this role.'}
-                </small>
+                {isPersonRow && row.isException ? (
+                  <small className="block text-[12px] text-[var(--foreground-secondary)]">
+                    Role would {row.roleAllowed ? 'allow' : 'block'}
+                  </small>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <SourcePill isOverride={isOverride} fromRole={isPersonRow} />

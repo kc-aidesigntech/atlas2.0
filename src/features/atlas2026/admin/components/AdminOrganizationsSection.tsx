@@ -1,8 +1,7 @@
 import React from 'react'
-import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
 import AdminPersonNameButton from '@/features/atlas2026/admin/components/AdminPersonNameButton'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type {
   AdminOrganizationsSectionDataProps,
   FieldComponentType,
@@ -36,20 +35,14 @@ export default function AdminOrganizationsSection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">Organization registry</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Keep partner, county, and internal organizations cleanly attributed with primary contacts and member counts.
-            </small>
-          </div>
-          <AtlasTextButton
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
             onClick={() => setOrganizationDraft(buildBlankOrganization())}
-            className="px-4 py-2 text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
           >
-            new organization
-          </AtlasTextButton>
+            New organization
+          </button>
         </div>
         <RecordTableComponent
           columns={['organization', 'type', 'primary contact', 'status']}
@@ -98,7 +91,6 @@ export default function AdminOrganizationsSection({
       </AtlasInsetCard>
 
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 text-[22px] font-medium text-white">Organization editor</div>
         {organizationDraft ? (
           <div className="space-y-3">
             <FieldComponent label="name">
@@ -145,20 +137,20 @@ export default function AdminOrganizationsSection({
               />
             </FieldComponent>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <AtlasTextButton
+              <button
+                type="button"
                 onClick={() => void handleSaveOrganizationDraft()}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+                className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
               >
-                save organization
-              </AtlasTextButton>
-              <AtlasTextButton
+                Save
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleDeleteOrganization(organizationDraft)}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.red, color: SP_COLORS.red } as React.CSSProperties}
+                className="text-[13px] font-medium text-[#ff5c5c]"
               >
-                delete organization
-              </AtlasTextButton>
+                Delete
+              </button>
             </div>
           </div>
         ) : (

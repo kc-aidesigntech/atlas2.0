@@ -4,6 +4,7 @@ import { AtlasStatusPill } from '@/features/atlas2026/components/AtlasPrimitives
 import ZCodeBadge from '@/features/atlas2026/components/ZCodeBadge'
 import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { ZCodeSurveyPrompt } from '@/features/atlas2026/shared/contracts'
+import { AdminInfoButton } from '@/features/atlas2026/admin/components/AdminPlannerChrome'
 
 export function RecordTable({
   columns,
@@ -97,12 +98,18 @@ export function ZCodeOptionCard({
   )
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+export function Field({ label, info, children }: { label: string; info?: string; children: React.ReactNode }) {
   return (
-    <label className="block text-[12px] text-[var(--foreground-secondary)]">
-      <span className="mb-1.5 block uppercase tracking-[0.12em]">{label}</span>
-      {children}
-    </label>
+    <div className="block text-[12px] text-[var(--foreground-secondary)]">
+      <div className="mb-1.5 flex items-center gap-2 uppercase tracking-[0.12em]">
+        <span>{label}</span>
+        {info ? <AdminInfoButton label={label} text={info} /> : null}
+      </div>
+      <label className="block">
+        <span className="sr-only">{label}</span>
+        {children}
+      </label>
+    </div>
   )
 }
 

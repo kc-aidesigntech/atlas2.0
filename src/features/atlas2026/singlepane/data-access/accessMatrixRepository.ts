@@ -193,7 +193,8 @@ export async function loadAccessMatrixDataset(): Promise<AccessMatrixDataset> {
 export async function saveAccessMatrixPersonRoles(personId: string, roleKeys: AdminPortalPersonRole[]) {
   if (!hasSupabaseConfig || !supabase) return
   const nextRoleKeys = normalizeRoles(Array.from(new Set(roleKeys)))
-  const { error } = await (supabase as any).rpc('fn_access_matrix_save_person_roles', {
+  // The save Remote Procedure Calls (RPCs) live in atlas; the default public schema returns 404.
+  const { error } = await (supabase as any).schema('atlas').rpc('fn_access_matrix_save_person_roles', {
     target_person_id: personId,
     target_role_keys: nextRoleKeys
   })
@@ -202,7 +203,7 @@ export async function saveAccessMatrixPersonRoles(personId: string, roleKeys: Ad
 
 export async function saveAccessMatrixEnrollmentNavigators(enrollmentId: string, navigatorPersonIds: string[]) {
   if (!hasSupabaseConfig || !supabase) return
-  const { error } = await (supabase as any).rpc('fn_access_matrix_save_enrollment_navigators', {
+  const { error } = await (supabase as any).schema('atlas').rpc('fn_access_matrix_save_enrollment_navigators', {
     target_enrollment_id: enrollmentId,
     target_navigator_person_ids: normalizePersonIds(navigatorPersonIds)
   })
@@ -211,7 +212,7 @@ export async function saveAccessMatrixEnrollmentNavigators(enrollmentId: string,
 
 export async function saveAccessMatrixSupervisorAssignments(navigatorPersonId: string, supervisorPersonIds: string[]) {
   if (!hasSupabaseConfig || !supabase) return
-  const { error } = await (supabase as any).rpc('fn_access_matrix_save_navigator_supervisors', {
+  const { error } = await (supabase as any).schema('atlas').rpc('fn_access_matrix_save_navigator_supervisors', {
     target_navigator_person_id: navigatorPersonId,
     target_supervisor_person_ids: normalizePersonIds(supervisorPersonIds)
   })
@@ -220,7 +221,7 @@ export async function saveAccessMatrixSupervisorAssignments(navigatorPersonId: s
 
 export async function saveAccessMatrixPartnerPrimaryContacts(partnerId: string, primaryContactPersonIds: string[]) {
   if (!hasSupabaseConfig || !supabase) return
-  const { error } = await (supabase as any).rpc('fn_access_matrix_save_partner_contacts', {
+  const { error } = await (supabase as any).schema('atlas').rpc('fn_access_matrix_save_partner_contacts', {
     target_partner_id: partnerId,
     target_primary_contact_person_ids: normalizePersonIds(primaryContactPersonIds)
   })

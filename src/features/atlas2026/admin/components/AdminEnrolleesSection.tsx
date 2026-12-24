@@ -1,7 +1,6 @@
 import React from 'react'
-import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import { OptionSelect } from '@/features/atlas2026/admin/components/AdminControlPanelPrimitives'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import type { AdminPortalCustomEnrolleeRecord, AdminPortalPersonRecord } from '@/features/atlas2026/shared/contracts'
 import type {
   CombinedEnrolleeRow,
@@ -59,25 +58,19 @@ export default function AdminEnrolleesSection({
   return (
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">Enrollee registry</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Edit intake-facing fields, assign navigators quickly, and create draft enrollee records before they are formally onboarded.
-            </small>
-          </div>
-          <AtlasTextButton
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
             onClick={() => {
               const id = createPortalId('custom-enrollee')
               const next = { kind: 'custom' as const, id, record: buildBlankCustomEnrollee(id) }
               setEnrolleeDraft(next)
               setSelectedEnrolleeId(next.id)
             }}
-            className="px-4 py-2 text-[13px] font-medium"
-            style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+            className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]"
           >
-            new enrollee
-          </AtlasTextButton>
+            New enrollee
+          </button>
         </div>
         <RecordTableComponent
           columns={['enrollee', 'navigator', 'source', 'status']}
@@ -118,13 +111,7 @@ export default function AdminEnrolleesSection({
       </AtlasInsetCard>
 
       <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[22px] font-medium text-white">Record editor</div>
-            <small className="block text-[13px] text-[var(--foreground-secondary)]">
-              Existing records save through intake overrides. Custom drafts stay inside the admin registry until you operationalize them.
-            </small>
-          </div>
+        <div className="mb-4 flex items-start justify-end gap-3">
           {enrolleeDraft ? <StatusPillComponent status={enrolleeDraft.kind === 'existing' ? 'live record' : enrolleeDraft.record.status} /> : null}
         </div>
         {enrolleeDraft ? (
@@ -255,14 +242,9 @@ export default function AdminEnrolleesSection({
                         </button>
                       )}
                     </div>
-                    <AtlasTextButton
-                      type="button"
-                      onClick={openZCodePicker}
-                      className="px-[14px] py-[7px] text-[14px]"
-                      style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
-                    >
-                      edit z-codes
-                    </AtlasTextButton>
+                    <button type="button" onClick={openZCodePicker} className="text-[13px] font-medium text-[var(--atlas-signal-yellow)]">
+                      Edit Z-codes
+                    </button>
                   </div>
                   <div className="mt-3 text-[12px] text-[var(--foreground-secondary)]">
                     {selectedDraftZCodes.length ? selectedDraftZCodes.join(', ') : 'no z-codes selected'}
@@ -284,21 +266,21 @@ export default function AdminEnrolleesSection({
               </FieldComponent>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <AtlasTextButton
+              <button
+                type="button"
                 onClick={handleSaveEnrolleeDraft}
                 disabled={isSubmittingEnrollee}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.yellow, color: SP_COLORS.yellow } as React.CSSProperties}
+                className="text-[13px] font-medium text-[var(--atlas-signal-yellow)] disabled:opacity-50"
               >
-                {isSubmittingEnrollee ? 'saving...' : 'save enrollee'}
-              </AtlasTextButton>
-              <AtlasTextButton
+                {isSubmittingEnrollee ? 'Saving' : 'Save'}
+              </button>
+              <button
+                type="button"
                 onClick={() => void handleArchiveEnrollee(enrolleeDraft)}
-                className="px-4 py-2 text-[13px] font-medium"
-                style={{ ['--button-border-color' as const]: SP_COLORS.red, color: SP_COLORS.red } as React.CSSProperties}
+                className="text-[13px] font-medium text-[#ff5c5c]"
               >
-                archive record
-              </AtlasTextButton>
+                Archive
+              </button>
             </div>
           </div>
         ) : (

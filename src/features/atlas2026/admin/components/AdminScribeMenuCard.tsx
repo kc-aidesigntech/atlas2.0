@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react'
-import { AtlasInsetCard, AtlasTextButton } from '@/features/atlas2026/components/AtlasPrimitives'
+import { useEffect, useState } from 'react'
+import { AtlasInsetCard } from '@/features/atlas2026/components/AtlasPrimitives'
 import type { AtlasRole } from '@/features/atlas2026/shared/contracts'
-import { SP_COLORS } from '@/features/atlas2026/shared/theme'
 import { tierDisplayLabel } from '@/features/atlas2026/shared/tiers'
 import {
   emptyScribeMenuVisibility,
@@ -60,39 +59,23 @@ export default function AdminScribeMenuCard({ onChanged }: AdminScribeMenuCardPr
 
   return (
     <AtlasInsetCard className="rounded-[22px] px-5 py-5">
-      <div className="mb-4">
-        <small className="block text-[12px] uppercase tracking-[0.12em] text-[var(--foreground-secondary)]">
-          workspace menu
-        </small>
-        <div className="mt-1 text-[22px] font-medium text-white">Scribe</div>
-        <small className="mt-1 block text-[13px] text-[var(--foreground-secondary)]">
-          Show or hide scribe in the menu for each permission level. Only an administrator profile can change this.
-          Other people see the update the next time their workspace loads.
-        </small>
-      </div>
       <div className="space-y-3">
         {SCRIBE_MENU_ROLES.map((role) => {
           const visible = visibility[role]
           const isBusy = busyRole === role
           return (
-            <div key={role} className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-white/10 bg-white/5 px-4 py-3">
-              <div className="text-[15px] font-medium text-white">{tierDisplayLabel(role)}</div>
-              <AtlasTextButton
-                onClick={() => void toggleRole(role)}
-                disabled={isLoading || Boolean(busyRole)}
-                aria-pressed={visible}
-                className="px-[14px] py-[7px] text-[13px] font-medium"
-                style={
-                  {
-                    ['--button-border-color' as const]: visible ? SP_COLORS.deepGreen : '#ffffff25',
-                    color: visible ? SP_COLORS.deepGreen : SP_COLORS.white,
-                    backgroundColor: visible ? 'rgba(69,191,85,0.12)' : 'transparent'
-                  } as React.CSSProperties
-                }
-              >
-                {isBusy ? 'saving…' : visible ? 'shown in menu' : 'hidden from menu'}
-              </AtlasTextButton>
-            </div>
+            <label key={role} className="flex items-center justify-between gap-3 rounded-[18px] border border-white/10 bg-white/5 px-4 py-3 text-[15px] text-white">
+              <span>{tierDisplayLabel(role)}</span>
+              <span className="flex items-center gap-2 text-[13px] text-white/70">
+                {isBusy ? 'Saving' : visible ? 'Shown' : 'Hidden'}
+                <input
+                  type="checkbox"
+                  checked={visible}
+                  disabled={isLoading || Boolean(busyRole)}
+                  onChange={() => void toggleRole(role)}
+                />
+              </span>
+            </label>
           )
         })}
       </div>
